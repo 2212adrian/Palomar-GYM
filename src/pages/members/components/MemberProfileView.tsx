@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion } from 'motion/react';
+import { motion, useMotionValue, animate } from 'motion/react';
 import {
   X,
   ShieldAlert,
@@ -344,17 +344,46 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  // Freeform 25% - 100% Pullable Height State (Mobile touch screens only)
-  const [sheetHeightPercent, setSheetHeightPercent] = useState<number>(70);
-  const [isDraggingSheet, setIsDraggingSheet] = useState<boolean>(false);
+  // Zero-lag compositor-only pullable height state (Mobile touch screens only)
+  const getRestingSheetY = () =>
+    typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.3) : 240;
+
+  const [isSheetExpanded, setIsSheetExpanded] = useState<boolean>(false);
+  const [snappedSheetOffsetPx, setSnappedSheetOffsetPx] = useState<number>(() =>
+    getRestingSheetY()
+  );
+  const sheetY = useMotionValue<number>(
+    typeof window !== 'undefined' && window.innerWidth < 640
+      ? window.innerHeight || 800
+      : 0
+  );
   const isDraggingSheetRef = useRef<boolean>(false);
   const pointerStartYRef = useRef<number>(0);
-  const startHeightRef = useRef<number>(70);
+  const startSheetYRef = useRef<number>(getRestingSheetY());
   const hasMovedRef = useRef<boolean>(false);
+
+  // Smooth spring entry to 70% height on mobile mount, and zero offset when switching to desktop
+  useEffect(() => {
+    if (isDesktop) {
+      sheetY.set(0);
+      setIsSheetExpanded(true);
+      setSnappedSheetOffsetPx(0);
+      return;
+    }
+    const targetY = getRestingSheetY();
+    setIsSheetExpanded(false);
+    setSnappedSheetOffsetPx(targetY);
+    const controls = animate(sheetY, targetY, {
+      type: 'spring',
+      damping: 30,
+      stiffness: 340,
+      mass: 0.85,
+    });
+    return () => controls.stop();
+  }, [isDesktop, sheetY]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (isDesktop) return;
-    // Ignore right clicks or clicks on form controls
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (
@@ -370,59 +399,85 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     } catch {}
 
+    sheetY.stop();
     isDraggingSheetRef.current = true;
     hasMovedRef.current = false;
-    setIsDraggingSheet(true);
     pointerStartYRef.current = e.clientY;
-    startHeightRef.current = sheetHeightPercent;
+    startSheetYRef.current = sheetY.get();
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!isDraggingSheetRef.current) return;
-    const currentY = e.clientY;
-    const deltaPx = pointerStartYRef.current - currentY; // Moving UP = positive delta
+    const deltaY = e.clientY - pointerStartYRef.current; // Moving DOWN = positive deltaY
 
-    if (Math.abs(deltaPx) > 4) {
+    if (Math.abs(deltaY) > 4) {
       hasMovedRef.current = true;
     }
 
-    const screenH =
-      typeof window !== 'undefined' ? window.innerHeight : 800;
-    const deltaPercent = (deltaPx / screenH) * 100;
-    let nextPercent = startHeightRef.current + deltaPercent;
-    nextPercent = Math.max(15, Math.min(100, nextPercent));
-    setSheetHeightPercent(nextPercent);
+    const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const maxDragY = Math.round(screenH * 0.85);
+    const nextY = Math.max(0, Math.min(maxDragY, startSheetYRef.current + deltaY));
+    // Pure compositor transform update: zero React re-renders or DOM height reflows
+    sheetY.set(nextY);
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
     if (!isDraggingSheetRef.current) return;
     isDraggingSheetRef.current = false;
-    setIsDraggingSheet(false);
 
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {}
 
-    // If it was just a quick tap without dragging, cycle snap points
+    const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const currentY = sheetY.get();
+    const restingY = Math.round(screenH * 0.3);
+
+    // Quick tap without dragging: toggle between 70% resting and 100% expanded
     if (!hasMovedRef.current) {
-      setSheetHeightPercent((prev) => {
-        if (prev <= 70) return 100;
-        return 70;
+      const expanding = currentY > screenH * 0.12;
+      const targetY = expanding ? 0 : restingY;
+      setIsSheetExpanded(expanding);
+      setSnappedSheetOffsetPx(targetY);
+      animate(sheetY, targetY, {
+        type: 'spring',
+        damping: 30,
+        stiffness: 360,
+        mass: 0.85,
       });
       return;
     }
 
-setSheetHeightPercent((current) => {
-      // Pulling below 55% dismisses the sheet
-      if (current < 55) {
+    const visiblePercent = ((screenH - currentY) / screenH) * 100;
+
+    // Pulling below 55% dismisses the sheet cleanly
+    if (visiblePercent < 55) {
+      animate(sheetY, screenH, {
+        duration: 0.18,
+        ease: 'easeIn',
+      }).then(() => {
         onClose();
-        return current;
-      }
-      // Pulling near the top snaps to 100% full screen
-      if (current > 90) return 100;
-      // Otherwise stay hanging right where released (between 55% and 100%)
-      return Math.round(current);
-    });
+      });
+      return;
+    }
+
+    // Pulling near the top (> 90%) snaps to full screen
+    if (visiblePercent > 90) {
+      setIsSheetExpanded(true);
+      setSnappedSheetOffsetPx(0);
+      animate(sheetY, 0, {
+        type: 'spring',
+        damping: 30,
+        stiffness: 360,
+        mass: 0.85,
+      });
+      return;
+    }
+
+    // Stay resting smoothly right where released (between 55% and 90%)
+    const clampedY = Math.round(currentY);
+    setIsSheetExpanded(false);
+    setSnappedSheetOffsetPx(clampedY);
   };
 
   // Inline Profile Edit State
@@ -1624,21 +1679,26 @@ setSheetHeightPercent((current) => {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[250] flex items-end sm:items-center justify-center sm:justify-end bg-black/70 backdrop-blur-xs font-body text-xs text-(--color-text)"
+      className="fixed inset-0 z-[250] flex items-end sm:items-center justify-center sm:justify-end bg-black/70 sm:backdrop-blur-xs font-body text-xs text-(--color-text)"
       onClick={onClose}
     >
       <motion.div
-        initial={isDesktop ? { x: '100%' } : { y: '100%' }}
-        animate={isDesktop ? { x: 0 } : { y: 0 }}
+        initial={isDesktop ? { x: '100%' } : false}
+        animate={isDesktop ? { x: 0 } : undefined}
         exit={isDesktop ? { x: '100%' } : { y: '100%' }}
         transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-        style={isDesktop ? { height: '100%' } : { height: `${sheetHeightPercent}dvh` }}
-        className={`w-full sm:max-w-2xl lg:max-w-3xl xl:max-w-4xl bg-white dark:bg-[#16181a] border-t sm:border-t-0 sm:border-l border-(--border-color) shadow-2xl flex flex-col overflow-hidden relative sm:!h-full select-none ${
-          isDraggingSheet
-            ? '!transition-none'
-            : 'transition-[height,border-radius] duration-200 ease-out'
-        } ${
-          sheetHeightPercent >= 98 || isDesktop
+        style={
+          isDesktop
+            ? { height: '100%' }
+            : {
+                y: sheetY,
+                height: '100dvh',
+                paddingBottom: `${snappedSheetOffsetPx}px`,
+                willChange: 'transform',
+              }
+        }
+        className={`w-full sm:max-w-2xl lg:max-w-3xl xl:max-w-4xl bg-white dark:bg-[#16181a] border-t sm:border-t-0 sm:border-l border-(--border-color) shadow-2xl flex flex-col overflow-hidden relative sm:!h-full sm:!pb-0 [contain:layout_style] select-none transition-[border-radius] duration-200 ease-out ${
+          isSheetExpanded || isDesktop
             ? 'h-[100dvh] max-h-[100dvh] rounded-none'
             : 'rounded-t-3xl sm:rounded-none'
         }`}
@@ -3518,7 +3578,20 @@ setSheetHeightPercent((current) => {
                 disabled={isOffline || (!isAdmin && hasActiveSubscription)}
                 onClick={() => {
                   setActiveTab('Overview');
-                  if (sheetHeightPercent <= 30) setSheetHeightPercent(70);
+                  if (!isDesktop) {
+                    const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
+                    if (sheetY.get() > screenH * 0.5) {
+                      const restingY = getRestingSheetY();
+                      setIsSheetExpanded(false);
+                      setSnappedSheetOffsetPx(restingY);
+                      animate(sheetY, restingY, {
+                        type: 'spring',
+                        damping: 30,
+                        stiffness: 360,
+                        mass: 0.85,
+                      });
+                    }
+                  }
                   const parsed = parseFullName(localMember.full_name || '');
                   setEditLastName(parsed.lastName);
                   setEditFirstName(parsed.firstName);

@@ -39,6 +39,7 @@ import {
   Coins,
   Smartphone,
   User,
+  Landmark,
 } from 'lucide-react';
 import type {
   DashboardTab,
@@ -1564,13 +1565,13 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
               <div>
                 <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white uppercase font-heading flex items-center gap-2">
-                  Official Reports & Operations Export Center
+                  Official Reports & Compliance Export Hub
                   <span className="text-[10px] bg-blue-100 text-[#123c73] dark:bg-blue-900/60 dark:text-blue-300 px-2 py-0.5 rounded-full font-extrabold">
-                    5 Formats Ready
+                    6 Formats Ready
                   </span>
                 </h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Generate cash balancing logs, retail sales journals, attendance registers, and membership contract exports for internal operations and audits.
+                  Generate BIR VAT/tax journals, cash balancing logs, retail sales registers, attendance logs, and membership contract exports.
                 </p>
               </div>
 
@@ -1588,7 +1589,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
             </div>
 
             {/* Quick Report Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
               {/* 1. CASH SESSIONS REPORT */}
               <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#161920] hover:border-amber-500 transition-all flex flex-col justify-between">
                 <div>
@@ -1701,6 +1702,34 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Generate Contracts</span>
+                </button>
+              </div>
+
+              {/* 5. BIR TAX & VAT REPORT */}
+              <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#161920] hover:border-emerald-500 transition-all flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10px] uppercase font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 rounded">
+                      BIR & VAT
+                    </span>
+                    <Landmark className="w-4 h-4 text-slate-400" />
+                  </div>
+                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    BIR Tax & VAT Sales Journal
+                  </h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    VATable net sales, 12% Output VAT or 3% Non-VAT summary for Sales, Logbook, or Both.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setSelectedReportType('bir');
+                    setIsExportModalOpen(true);
+                  }}
+                  className="mt-4 w-full py-2 bg-slate-100 dark:bg-[#1e232d] hover:bg-emerald-600 hover:text-white text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Generate BIR Tax</span>
                 </button>
               </div>
             </div>

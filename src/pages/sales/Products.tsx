@@ -1999,70 +1999,92 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
         !isNavFloatingOpen &&
         selectedProductIds.length >= 1 &&
         createPortal(
-          <ProductBulkActions
-            selectedCount={selectedProductIds.length}
-            onClear={resetActionState}
-            onPrint={() => setShowPrintModal(true)}
-            onBulkEdit={handleBulkEditClick}
-            onRestock={() => setShowRestockModal(true)}
-            onBulkDelete={() => setShowBulkDeleteModal(true)}
-            isHidden={isNavFloatingOpen}
-            isMultiSelect={isMultiSelect}
-            onToggleMultiSelect={() => {
-              setIsMultiSelect((prev) => {
-                const next = !prev;
-                if (!next && selectedProductIds.length > 1) {
-                  setSelectedProductIds([selectedProductIds[0]]);
+          (() => {
+            const singleSelected =
+              selectedProductIds.length === 1
+                ? products.find((p) => p.id === selectedProductIds[0])
+                : null;
+            return (
+              <ProductBulkActions
+                selectedCount={selectedProductIds.length}
+                selectedSummary={
+                  singleSelected
+                    ? {
+                        name: singleSelected.product_name,
+                        barcode: singleSelected.barcode_id || singleSelected.manufacturer_barcode,
+                        price: Number(singleSelected.selling_price || 0),
+                        stockText: singleSelected.has_stock_limit
+                          ? `${singleSelected.stock_quantity} in stock`
+                          : 'Unlimited stock',
+                      }
+                    : null
                 }
-                return next;
-              });
-            }}
-            barcodeSlot={
-              selectedProductIds.length === 1 ? (() => {
-                const selectedItem = products.find(
-                  (p) => p.id === selectedProductIds[0]
-                );
-                if (!selectedItem || !selectedItem.barcode_id) return null;
-                return (
-                  <div
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setBarcodeModalProduct(selectedItem);
-                      setActiveBarcodeTab('system');
-                    }}
-                    className="w-full bg-white dark:bg-slate-900 p-3 sm:p-3.5 rounded-2xl border border-slate-300 dark:border-white/15 shadow-2xl flex flex-col items-center justify-center cursor-pointer hover:ring-2 hover:ring-cyan-500 transition-all select-none group"
-                    title="Click to view full screen barcode"
-                  >
-                    <div className="w-full flex items-center justify-between gap-3">
-                      <div className="w-12 h-12 sm:w-14 sm:h-14 aspect-square rounded-xl overflow-hidden shrink-0 border border-slate-200 dark:border-white/10 bg-slate-100 flex items-center justify-center shadow-xs">
-                        <ProductImage
-                          src={selectedItem.image_url}
-                          alt={selectedItem.product_name}
-                          className="w-full h-full object-cover"
-                          fallbackLetter={selectedItem.product_name[0]}
-                          fallbackClassName="w-full h-full flex items-center justify-center bg-slate-900 text-white font-black text-base"
-                        />
+                onOpenBarcode={
+                  singleSelected
+                    ? () => {
+                        setBarcodeModalProduct(singleSelected);
+                        setActiveBarcodeTab('system');
+                      }
+                    : undefined
+                }
+                onClear={resetActionState}
+                onPrint={() => setShowPrintModal(true)}
+                onBulkEdit={handleBulkEditClick}
+                onRestock={() => setShowRestockModal(true)}
+                onBulkDelete={() => setShowBulkDeleteModal(true)}
+                isHidden={isNavFloatingOpen}
+                isMultiSelect={isMultiSelect}
+                onToggleMultiSelect={() => {
+                  setIsMultiSelect((prev) => {
+                    const next = !prev;
+                    if (!next && selectedProductIds.length > 1) {
+                      setSelectedProductIds([selectedProductIds[0]]);
+                    }
+                    return next;
+                  });
+                }}
+                barcodeSlot={
+                  singleSelected && singleSelected.barcode_id ? (
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setBarcodeModalProduct(singleSelected);
+                        setActiveBarcodeTab('system');
+                      }}
+                      className="w-full bg-white dark:bg-slate-900 p-3 sm:p-3.5 rounded-2xl border border-slate-300 dark:border-white/15 shadow-2xl flex flex-col items-center justify-center cursor-pointer hover:ring-2 hover:ring-cyan-500 transition-all select-none group"
+                      title="Click to view full screen barcode"
+                    >
+                      <div className="w-full flex items-center justify-between gap-3">
+                        <div className="w-12 h-12 sm:w-14 sm:h-14 aspect-square rounded-xl overflow-hidden shrink-0 border border-slate-200 dark:border-white/10 bg-slate-100 flex items-center justify-center shadow-xs">
+                          <ProductImage
+                            src={singleSelected.image_url}
+                            alt={singleSelected.product_name}
+                            className="w-full h-full object-cover"
+                            fallbackLetter={singleSelected.product_name[0]}
+                            fallbackClassName="w-full h-full flex items-center justify-center bg-slate-900 text-white font-black text-base"
+                          />
+                        </div>
+
+                        <div className="flex-1 min-w-0 bg-white rounded-lg p-1.5 flex flex-col items-center justify-center overflow-x-auto border border-slate-200 dark:border-slate-700 shadow-inner">
+                          <BarcodeComponent
+                            value={singleSelected.barcode_id}
+                            width={1.8}
+                            height={42}
+                            margin={4}
+                            displayValue={true}
+                          />
+                        </div>
                       </div>
 
-                      <div className="flex-1 min-w-0 bg-white rounded-lg p-1.5 flex flex-col items-center justify-center overflow-x-auto border border-slate-200 dark:border-slate-700 shadow-inner">
-                        <BarcodeComponent
-                          value={selectedItem.barcode_id}
-                          width={1.8}
-                          height={42}
-                          margin={4}
-                          displayValue={true}
-                        />
-                      </div>
+                      <span className="text-[9px] font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider mt-1.5 text-center block group-hover:underline">
+                        Tap to enlarge barcode for phone camera
+                      </span>
                     </div>
-
-                    <span className="text-[9px] font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider mt-1.5 text-center block group-hover:underline">
-                      Tap to enlarge barcode for phone camera
-                    </span>
-                  </div>
-                );
-              })() : null
-            }
-          />,
+                  ) : null
+                }
+              />
+            );
+          })(),
           document.body
         )}
 
@@ -2255,7 +2277,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                         return next;
                       });
                     }}
-                    className={`p-4 border rounded-2xl relative flex flex-col gap-3 transition-all duration-200 cursor-pointer ${
+                    className={`capacitor-list-card p-4 border rounded-2xl relative flex flex-col gap-3 transition-all duration-200 cursor-pointer ${
                       isDeleted
                         ? '!bg-rose-500/15 border-rose-500 opacity-75 pointer-events-none'
                         : isAdded

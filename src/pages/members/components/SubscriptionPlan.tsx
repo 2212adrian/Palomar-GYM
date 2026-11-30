@@ -4438,18 +4438,18 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
                   e.currentTarget.click();
                 }
               }}
-              className={`group rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-11 min-h-[150px] sm:min-h-[240px] md:min-h-[340px] border-2 transition-all flex flex-col items-center justify-between text-center gap-3 sm:gap-6 shadow-lg ${
+              className={`group rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-11 min-h-[150px] sm:min-h-[240px] md:min-h-[340px] border-2 transition-all duration-200 flex flex-col items-center justify-between text-center gap-3 sm:gap-6 shadow-lg ${
                 isOffline || !isSessionOpen
                   ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
-                  : 'bg-linear-to-b from-blue-500/10 via-(--bg-card) to-(--bg-card) border-blue-500/30 hover:border-blue-500 hover:shadow-blue-500/15 cursor-pointer active:scale-[0.99]'
+                  : 'bg-linear-to-b from-blue-500/10 via-(--bg-card) to-(--bg-card) md:hover:from-blue-500/22 md:hover:via-blue-500/[0.08] md:hover:to-blue-500/[0.03] dark:md:hover:from-blue-500/25 dark:md:hover:via-blue-950/35 dark:md:hover:to-(--bg-card) border-blue-500/30 hover:border-blue-500 hover:shadow-blue-500/15 cursor-pointer active:scale-[0.99]'
               }`}
             >
               <div className="flex-1 flex flex-col items-center justify-center gap-2.5 sm:gap-5">
                 <div
-                  className={`w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl border flex items-center justify-center transition-transform group-hover:scale-105 ${
+                  className={`w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl border flex items-center justify-center transition-all group-hover:scale-105 ${
                     isOffline || !isSessionOpen
                       ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
-                      : 'bg-blue-600/15 text-blue-600 dark:text-blue-400 border-blue-500/30 shadow-md shadow-blue-500/10'
+                      : 'bg-blue-600/15 group-hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 border-blue-500/30 shadow-md shadow-blue-500/10'
                   }`}
                 >
                   <QrCode className="w-7 h-7 sm:w-10 sm:h-10 lg:w-12 lg:h-12" />
@@ -4472,7 +4472,7 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowRegQrModal(true)}
-                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-heading text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition-all whitespace-nowrap shrink-0"
+                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-heading text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition-all whitespace-nowrap shrink-0"
                 >
                   <Smartphone className="w-3.5 h-3.5 shrink-0" />
                   <span>Show Reg QR</span>
@@ -4482,7 +4482,7 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
                   onClick={handleCopyRegLink}
                   title="Copy Online Registration Link"
                   aria-label="Copy Online Registration Link"
-                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-(--border-color) bg-(--bg-input) hover:bg-(--bg-page) active:scale-95 text-(--color-text)/80 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-(--border-color) bg-(--bg-input) hover:bg-slate-200 dark:hover:bg-zinc-800 active:scale-95 text-(--color-text)/80 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all whitespace-nowrap shrink-0"
                 >
                   {hasCopiedRegLink ? (
                     <>
@@ -4499,14 +4499,17 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
               </div>
             </div>
 
-            {/* RIGHT BIG ICON BUTTON: NO PHONE — OPENS PLAN SELECTION SCREEN */}
+            {/* RIGHT BIG ICON BUTTON: NO PHONE — OPENS PLAN SELECTION SCREEN & REFRESHES RATES */}
             <button
               type="button"
-              onClick={() => setPlansView('counter-plans')}
-              className="group rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-11 min-h-[150px] sm:min-h-[240px] md:min-h-[340px] border-2 transition-all flex flex-col items-center justify-between text-center gap-3 sm:gap-6 shadow-lg cursor-pointer active:scale-[0.99] bg-linear-to-b from-emerald-500/10 via-(--bg-card) to-(--bg-card) border-emerald-500/30 hover:border-emerald-500 hover:shadow-emerald-500/15"
+              onClick={() => {
+                setPlansView('counter-plans');
+                fetchSettings();
+              }}
+              className="group rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-11 min-h-[150px] sm:min-h-[240px] md:min-h-[340px] border-2 transition-all duration-200 flex flex-col items-center justify-between text-center gap-3 sm:gap-6 shadow-lg cursor-pointer active:scale-[0.99] bg-linear-to-b from-emerald-500/10 via-(--bg-card) to-(--bg-card) md:hover:from-emerald-500/22 md:hover:via-emerald-500/[0.08] md:hover:to-emerald-500/[0.03] dark:md:hover:from-emerald-500/25 dark:md:hover:via-emerald-950/35 dark:md:hover:to-(--bg-card) border-emerald-500/30 hover:border-emerald-500 hover:shadow-emerald-500/15"
             >
               <div className="flex-1 flex flex-col items-center justify-center gap-2.5 sm:gap-5">
-                <div className="w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/10 flex items-center justify-center transition-transform group-hover:scale-105">
+                <div className="w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl bg-emerald-500/15 group-hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/10 flex items-center justify-center transition-all group-hover:scale-105">
                   <UserPlus className="w-7 h-7 sm:w-10 sm:h-10 lg:w-12 lg:h-12" />
                 </div>
 
@@ -4547,148 +4550,139 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
               </button>
 
               <div className="text-left sm:text-right min-w-0">
-                <h4 className="font-heading text-sm sm:text-base font-extrabold uppercase tracking-wider text-slate-900 dark:text-white leading-snug">
-                  Choose Monthly or Yearly Plan
+                <h4 className="font-heading text-sm sm:text-base font-extrabold uppercase tracking-wider text-slate-900 dark:text-white leading-snug flex items-center sm:justify-end gap-2">
+                  <span>Choose Monthly or Yearly Plan</span>
+                  {isLoadingSettings && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500 shrink-0" />
+                  )}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  Register customer directly at the front desk
+                  {isLoadingSettings
+                    ? 'Syncing latest membership rates...'
+                    : 'Register customer directly at the front desk'}
                 </p>
               </div>
             </div>
 
-            {isLoadingSettings ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 lg:gap-7 select-none">
-                {[1, 2].map((idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 sm:p-7 rounded-2xl sm:rounded-3xl bg-(--bg-card) border border-(--border-color) animate-pulse flex flex-col justify-between h-56 sm:h-72 shadow-md text-left"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex justify-between items-center">
-                        <div className="h-3 w-32 bg-slate-300 dark:bg-zinc-800 rounded-md" />
-                        <div className="h-5 w-5 bg-slate-300 dark:bg-zinc-800 rounded-full" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 lg:gap-7 select-none text-left">
+              {/* MONTHLY PLAN CARD */}
+              <motion.div
+                whileHover={
+                  !isLoadingSettings && !isOffline && isMonthlyValid && isSessionOpen
+                    ? { y: -4, scale: 1.01 }
+                    : {}
+                }
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                onClick={() => {
+                  if (isLoadingSettings) return;
+                  if (isOffline) {
+                    toast.error(
+                      'Subscriptions locked: Internet connection required to enroll or renew plans.',
+                      { toastId: 'offline-enroll-block' }
+                    );
+                    return;
+                  }
+                  if (!isSessionOpen) {
+                    toast.warning(
+                      'Cannot register member: Cash drawer session is closed. Open a cash session in Cash Management first.'
+                    );
+                    return;
+                  }
+                  if (isMonthlyValid) {
+                    setModalConfig({
+                      isOpen: true,
+                      mode: 'Manual',
+                      plan: 'Monthly Membership',
+                    });
+                  }
+                }}
+                className={`group relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
+                  isLoadingSettings
+                    ? 'bg-gradient-to-b from-emerald-500/[0.06] via-(--bg-card) to-(--bg-card) border-emerald-500/25 cursor-wait'
+                    : isOffline || !isSessionOpen
+                      ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
+                      : isMonthlyValid
+                        ? 'bg-gradient-to-b from-emerald-500/[0.08] via-(--bg-card) to-(--bg-card) md:hover:from-emerald-500/20 md:hover:via-emerald-500/[0.07] md:hover:to-emerald-500/[0.03] dark:md:hover:from-emerald-500/24 dark:md:hover:via-emerald-950/35 dark:md:hover:to-(--bg-card) border-emerald-500/30 hover:border-emerald-500/80 hover:shadow-emerald-500/15 cursor-pointer'
+                        : 'border-rose-500/30 bg-rose-500/5 cursor-not-allowed opacity-75 select-none'
+                }`}
+              >
+                {/* Ambient Glow */}
+                <div className="absolute -top-16 -right-16 w-36 h-36 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none group-hover:bg-emerald-500/25 transition-all" />
+
+                <div className="space-y-2.5 sm:space-y-4 relative z-10">
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                          <CheckCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          Free Daily Entry
+                        </span>
+                        {isOffline ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
+                            <Lock className="w-2.5 h-2.5" /> Locked Offline
+                          </span>
+                        ) : !isSessionOpen ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
+                            <Lock className="w-2.5 h-2.5" /> Session Closed
+                          </span>
+                        ) : null}
                       </div>
-                      <div className="h-6 w-48 bg-slate-300 dark:bg-zinc-800 rounded-lg" />
-                      <div className="space-y-1.5 pt-1">
-                        <div className="h-3 w-full bg-slate-300 dark:bg-zinc-800 rounded" />
-                        <div className="h-3 w-4/5 bg-slate-300 dark:bg-zinc-800 rounded" />
-                        <div className="h-3 w-2/3 bg-slate-300 dark:bg-zinc-800 rounded" />
-                      </div>
+
+                      <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase tracking-wider font-extrabold leading-tight">
+                        Monthly Plan (30 Days)
+                      </h4>
                     </div>
-                    <div className="flex justify-between items-end border-t border-(--border-color) pt-4">
-                      <div className="h-8 w-24 bg-slate-300 dark:bg-zinc-800 rounded-lg" />
-                      <div className="h-9 w-28 bg-slate-300 dark:bg-zinc-800 rounded-xl" />
+
+                    <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-500/15 group-hover:bg-emerald-500/25 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm shrink-0 transition-colors">
+                      <Award className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 lg:gap-7 select-none text-left">
-                {/* MONTHLY PLAN CARD */}
-                <motion.div
-                  whileHover={
-                    !isOffline && isMonthlyValid && isSessionOpen
-                      ? { y: -4, scale: 1.01 }
-                      : {}
-                  }
-                  transition={{ duration: 0.25, ease: 'easeOut' }}
-                  onClick={() => {
-                    if (isOffline) {
-                      toast.error(
-                        'Subscriptions locked: Internet connection required to enroll or renew plans.',
-                        { toastId: 'offline-enroll-block' }
-                      );
-                      return;
-                    }
-                    if (!isSessionOpen) {
-                      toast.warning(
-                        'Cannot register member: Cash drawer session is closed. Open a cash session in Cash Management first.'
-                      );
-                      return;
-                    }
-                    if (isMonthlyValid) {
-                      setModalConfig({
-                        isOpen: true,
-                        mode: 'Manual',
-                        plan: 'Monthly Membership',
-                      });
-                    }
-                  }}
-                  className={`group relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
-                    isOffline
-                      ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
-                      : !isSessionOpen
-                        ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
-                        : isMonthlyValid
-                          ? 'bg-gradient-to-b from-emerald-500/[0.07] via-(--bg-card) to-(--bg-card) border-emerald-500/30 hover:border-emerald-500/70 hover:shadow-emerald-500/10 cursor-pointer'
-                          : 'border-rose-500/30 bg-rose-500/5 cursor-not-allowed opacity-75 select-none'
-                  }`}
-                >
-                  {/* Ambient Glow */}
-                  <div className="absolute -top-16 -right-16 w-36 h-36 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none group-hover:bg-emerald-500/25 transition-all" />
 
-                  <div className="space-y-2.5 sm:space-y-4 relative z-10">
-                    <div className="flex justify-between items-start gap-2">
-                      <div className="space-y-1 sm:space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-                            <CheckCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                            Free Daily Entry
-                          </span>
-                          {isOffline ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
-                              <Lock className="w-2.5 h-2.5" /> Locked Offline
-                            </span>
-                          ) : !isSessionOpen ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
-                              <Lock className="w-2.5 h-2.5" /> Session Closed
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase tracking-wider font-extrabold leading-tight">
-                          Monthly Plan (30 Days)
-                        </h4>
-                      </div>
-
-                      <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm shrink-0">
-                        <Award className="w-4 h-4 sm:w-5 sm:h-5" />
-                      </div>
-                    </div>
-
-                    {/* Rate Comparison Box */}
-                    <div className="rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 bg-slate-900/5 dark:bg-black/30 border border-slate-200/80 dark:border-white/5 space-y-1.5 sm:space-y-2">
-                      <div className="flex items-center justify-between text-[10px] sm:text-[11px]">
-                        <span className="text-slate-500 dark:text-slate-400 font-medium">
-                          Normal Walk-In Fee:
-                        </span>
+                  {/* Rate Comparison Box */}
+                  <div className="rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 bg-slate-900/5 dark:bg-black/30 border border-slate-200/80 dark:border-white/5 space-y-1.5 sm:space-y-2">
+                    <div className="flex items-center justify-between text-[10px] sm:text-[11px]">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium">
+                        Normal Walk-In Fee:
+                      </span>
+                      {isLoadingSettings ? (
+                        <span className="inline-block h-3.5 w-20 rounded bg-slate-300/70 dark:bg-zinc-700 animate-pulse" />
+                      ) : (
                         <span className="font-mono line-through text-slate-400 dark:text-slate-500">
                           {regularWalkInRate !== null
                             ? `₱${regularWalkInRate.toLocaleString()} / visit`
                             : '--'}
                         </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold pt-1.5 border-t border-slate-200 dark:border-white/10">
-                        <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                          <Check className="w-3 h-3 stroke-3" /> With Monthly Plan:
-                        </span>
-                        <span className="font-mono text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-black">
-                          ₱0 / FREE
-                        </span>
-                      </div>
+                      )}
                     </div>
-
-                    <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed">
-                      Best for customers who work out often. Pay once and enter free every day for 30 days.
-                    </p>
+                    <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold pt-1.5 border-t border-slate-200 dark:border-white/10">
+                      <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                        <Check className="w-3 h-3 stroke-3" /> With Monthly Plan:
+                      </span>
+                      <span className="font-mono text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-black">
+                        ₱0 / FREE
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Price Footer & CTA Button */}
-                  <div className="flex justify-between items-end border-t border-slate-200/80 dark:border-white/10 pt-3 mt-3 sm:pt-4 sm:mt-5 relative z-10 gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block">
-                        Plan Price
-                      </span>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed">
+                    Best for customers who work out often. Pay once and enter free every day for 30 days.
+                  </p>
+                </div>
+
+                {/* Price Footer & CTA Button */}
+                <div className="flex justify-between items-end border-t border-slate-200/80 dark:border-white/10 pt-3 mt-3 sm:pt-4 sm:mt-5 relative z-10 gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block">
+                      Plan Price
+                    </span>
+                    {isLoadingSettings ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="inline-block h-7 w-24 rounded-lg bg-emerald-500/15 dark:bg-emerald-500/20 animate-pulse" />
+                        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                          / 30 Days
+                        </span>
+                      </div>
+                    ) : (
                       <span
                         className={`text-xl sm:text-2xl lg:text-3xl font-mono font-black tracking-tight ${
                           isMonthlyValid
@@ -4703,139 +4697,156 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
                           / 30 Days
                         </span>
                       </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isOffline || !isMonthlyValid || !isSessionOpen}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isOffline) {
-                          toast.error(
-                            'Subscriptions locked: Internet connection required to enroll or renew plans.',
-                            { toastId: 'offline-enroll-block' }
-                          );
-                          return;
-                        }
-                        if (!isSessionOpen) {
-                          toast.warning(
-                            'Cannot register subscription: Cash drawer session is closed. Open a cash session in Cash Management first.'
-                          );
-                          return;
-                        }
-                        if (isMonthlyValid) {
-                          setModalConfig({
-                            isOpen: true,
-                            mode: 'Manual',
-                            plan: 'Monthly Membership',
-                          });
-                        }
-                      }}
-                      className={`py-2 px-3.5 sm:py-2.5 sm:px-5 font-bold rounded-xl text-[10px] font-heading tracking-wider uppercase border-none transition-all shadow-md whitespace-nowrap shrink-0 ${
-                        isOffline || !isSessionOpen || !isMonthlyValid
-                          ? 'bg-neutral-800 text-neutral-400 cursor-not-allowed opacity-60'
-                          : 'bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white cursor-pointer shadow-emerald-600/20'
-                      }`}
-                    >
-                      {isOffline ? (
-                        <span className="flex items-center gap-1">
-                          <Lock className="w-3 h-3" /> Locked Offline
-                        </span>
-                      ) : !isSessionOpen ? (
-                        'Session Closed'
-                      ) : isMonthlyValid ? (
-                        'Register Monthly'
-                      ) : (
-                        'Unavailable'
-                      )}
-                    </button>
+                    )}
                   </div>
-                </motion.div>
 
-                {/* YEARLY PLAN CARD */}
-                <motion.div
-                  whileHover={
-                    !isOffline && isYearlyValid && isSessionOpen
-                      ? { y: -4, scale: 1.01 }
-                      : {}
+                  <button
+                    type="button"
+                    disabled={isLoadingSettings || isOffline || !isMonthlyValid || !isSessionOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isLoadingSettings) return;
+                      if (isOffline) {
+                        toast.error(
+                          'Subscriptions locked: Internet connection required to enroll or renew plans.',
+                          { toastId: 'offline-enroll-block' }
+                        );
+                        return;
+                      }
+                      if (!isSessionOpen) {
+                        toast.warning(
+                          'Cannot register subscription: Cash drawer session is closed. Open a cash session in Cash Management first.'
+                        );
+                        return;
+                      }
+                      if (isMonthlyValid) {
+                        setModalConfig({
+                          isOpen: true,
+                          mode: 'Manual',
+                          plan: 'Monthly Membership',
+                        });
+                      }
+                    }}
+                    className={`py-2 px-3.5 sm:py-2.5 sm:px-5 font-bold rounded-xl text-[10px] font-heading tracking-wider uppercase border-none transition-all shadow-md whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
+                      isLoadingSettings
+                        ? 'bg-emerald-600/80 text-white cursor-wait opacity-90'
+                        : isOffline || !isSessionOpen || !isMonthlyValid
+                          ? 'bg-neutral-800 text-neutral-400 cursor-not-allowed opacity-60'
+                          : 'bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 active:scale-95 text-white cursor-pointer shadow-emerald-600/20'
+                    }`}
+                  >
+                    {isLoadingSettings ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        <span>Loading...</span>
+                      </>
+                    ) : isOffline ? (
+                      <span className="flex items-center gap-1">
+                        <Lock className="w-3 h-3" /> Locked Offline
+                      </span>
+                    ) : !isSessionOpen ? (
+                      'Session Closed'
+                    ) : isMonthlyValid ? (
+                      'Register Monthly'
+                    ) : (
+                      'Unavailable'
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+
+              {/* YEARLY PLAN CARD */}
+              <motion.div
+                whileHover={
+                  !isLoadingSettings && !isOffline && isYearlyValid && isSessionOpen
+                    ? { y: -4, scale: 1.01 }
+                    : {}
+                }
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                onClick={() => {
+                  if (isLoadingSettings) return;
+                  if (isOffline) {
+                    toast.error(
+                      'Subscriptions locked: Internet connection required to enroll or renew plans.',
+                      { toastId: 'offline-enroll-block' }
+                    );
+                    return;
                   }
-                  transition={{ duration: 0.25, ease: 'easeOut' }}
-                  onClick={() => {
-                    if (isOffline) {
-                      toast.error(
-                        'Subscriptions locked: Internet connection required to enroll or renew plans.',
-                        { toastId: 'offline-enroll-block' }
-                      );
-                      return;
-                    }
-                    if (!isSessionOpen) {
-                      toast.warning(
-                        'Cannot register member: Cash drawer session is closed. Open a cash session in Cash Management first.'
-                      );
-                      return;
-                    }
-                    if (isYearlyValid) {
-                      setModalConfig({
-                        isOpen: true,
-                        mode: 'Manual',
-                        plan: 'Yearly Membership',
-                      });
-                    }
-                  }}
-                  className={`group relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
-                    isOffline
+                  if (!isSessionOpen) {
+                    toast.warning(
+                      'Cannot register member: Cash drawer session is closed. Open a cash session in Cash Management first.'
+                    );
+                    return;
+                  }
+                  if (isYearlyValid) {
+                    setModalConfig({
+                      isOpen: true,
+                      mode: 'Manual',
+                      plan: 'Yearly Membership',
+                    });
+                  }
+                }}
+                className={`group relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
+                  isLoadingSettings
+                    ? 'bg-gradient-to-b from-blue-500/[0.06] via-(--bg-card) to-(--bg-card) border-blue-500/25 cursor-wait'
+                    : isOffline || !isSessionOpen
                       ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
-                      : !isSessionOpen
-                        ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
-                        : isYearlyValid
-                          ? 'bg-gradient-to-b from-blue-500/[0.07] via-(--bg-card) to-(--bg-card) border-blue-500/30 hover:border-blue-500/70 hover:shadow-blue-500/10 cursor-pointer'
-                          : 'border-rose-500/30 bg-rose-500/5 cursor-not-allowed opacity-75 select-none'
-                  }`}
-                >
-                  {/* Ambient Glow */}
-                  <div className="absolute -top-16 -right-16 w-36 h-36 bg-blue-500/15 rounded-full blur-3xl pointer-events-none group-hover:bg-blue-500/25 transition-all" />
+                      : isYearlyValid
+                        ? 'bg-gradient-to-b from-blue-500/[0.08] via-(--bg-card) to-(--bg-card) md:hover:from-blue-500/20 md:hover:via-blue-500/[0.07] md:hover:to-blue-500/[0.03] dark:md:hover:from-blue-500/24 dark:md:hover:via-blue-950/35 dark:md:hover:to-(--bg-card) border-blue-500/30 hover:border-blue-500/80 hover:shadow-blue-500/15 cursor-pointer'
+                        : 'border-rose-500/30 bg-rose-500/5 cursor-not-allowed opacity-75 select-none'
+                }`}
+              >
+                {/* Ambient Glow */}
+                <div className="absolute -top-16 -right-16 w-36 h-36 bg-blue-500/15 rounded-full blur-3xl pointer-events-none group-hover:bg-blue-500/25 transition-all" />
 
-                  <div className="space-y-2.5 sm:space-y-4 relative z-10">
-                    <div className="flex justify-between items-start gap-2">
-                      <div className="space-y-1 sm:space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30">
-                            <CheckCircle className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                            1-Year Discount Pass
-                          </span>
-                          {isOffline ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
-                              <Lock className="w-2.5 h-2.5" /> Locked Offline
-                            </span>
-                          ) : !isSessionOpen ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
-                              <Lock className="w-2.5 h-2.5" /> Session Closed
-                            </span>
-                          ) : null}
-                        </div>
-                        <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase tracking-wider font-extrabold leading-tight">
-                          Yearly Plan (1 Year)
-                        </h4>
-                      </div>
-                      <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-sm shrink-0">
-                        <Award className="w-4 h-4 sm:w-5 sm:h-5" />
-                      </div>
-                    </div>
-
-                    {/* Rate Comparison Box */}
-                    <div className="rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 bg-slate-900/5 dark:bg-black/30 border border-slate-200/80 dark:border-white/5 space-y-1.5 sm:space-y-2">
-                      <div className="flex items-center justify-between text-[10px] sm:text-[11px]">
-                        <span className="text-slate-500 dark:text-slate-400 font-medium">
-                          Normal Walk-In Fee:
+                <div className="space-y-2.5 sm:space-y-4 relative z-10">
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30">
+                          <CheckCircle className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                          1-Year Discount Pass
                         </span>
+                        {isOffline ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
+                            <Lock className="w-2.5 h-2.5" /> Locked Offline
+                          </span>
+                        ) : !isSessionOpen ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-600 border border-amber-500/30">
+                            <Lock className="w-2.5 h-2.5" /> Session Closed
+                          </span>
+                        ) : null}
+                      </div>
+                      <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase tracking-wider font-extrabold leading-tight">
+                        Yearly Plan (1 Year)
+                      </h4>
+                    </div>
+                    <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-blue-500/15 group-hover:bg-blue-500/25 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-sm shrink-0 transition-colors">
+                      <Award className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </div>
+                  </div>
+
+                  {/* Rate Comparison Box */}
+                  <div className="rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 bg-slate-900/5 dark:bg-black/30 border border-slate-200/80 dark:border-white/5 space-y-1.5 sm:space-y-2">
+                    <div className="flex items-center justify-between text-[10px] sm:text-[11px]">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium">
+                        Normal Walk-In Fee:
+                      </span>
+                      {isLoadingSettings ? (
+                        <span className="inline-block h-3.5 w-20 rounded bg-slate-300/70 dark:bg-zinc-700 animate-pulse" />
+                      ) : (
                         <span className="font-mono line-through text-slate-400 dark:text-slate-500">
                           ₱{regularWalkInRate?.toLocaleString()} / visit
                         </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold pt-1.5 border-t border-slate-200 dark:border-white/10">
-                        <span className="text-blue-700 dark:text-blue-400 flex items-center gap-1">
-                          <Check className="w-3 h-3 stroke-3" /> With Yearly Plan:
-                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold pt-1.5 border-t border-slate-200 dark:border-white/10">
+                      <span className="text-blue-700 dark:text-blue-400 flex items-center gap-1">
+                        <Check className="w-3 h-3 stroke-3" /> With Yearly Plan:
+                      </span>
+                      {isLoadingSettings ? (
+                        <span className="inline-block h-4 w-24 rounded bg-blue-500/15 dark:bg-blue-500/20 animate-pulse" />
+                      ) : (
                         <span className="font-mono text-blue-600 dark:text-blue-400 text-xs sm:text-sm font-black">
                           ₱{yearlyCheckInFee?.toLocaleString()} / visit
                           {yearlyDiscountPercentage !== null &&
@@ -4845,25 +4856,34 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
                               </span>
                             )}
                         </span>
-                      </div>
+                      )}
                     </div>
-
-                    <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed">
-                      Pay one yearly fee to get a lower entrance price
-                      {yearlyDiscountPercentage !== null &&
-                      yearlyDiscountPercentage > 0
-                        ? ` (${yearlyDiscountPercentage}% off)`
-                        : ''}{' '}
-                      every time they visit for 1 whole year.
-                    </p>
                   </div>
 
-                  {/* Price Footer & CTA Button */}
-                  <div className="flex justify-between items-end border-t border-slate-200/80 dark:border-white/10 pt-3 mt-3 sm:pt-4 sm:mt-5 relative z-10 gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block">
-                        Yearly Fee
-                      </span>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed">
+                    Pay one yearly fee to get a lower entrance price
+                    {yearlyDiscountPercentage !== null &&
+                    yearlyDiscountPercentage > 0
+                      ? ` (${yearlyDiscountPercentage}% off)`
+                      : ''}{' '}
+                    every time they visit for 1 whole year.
+                  </p>
+                </div>
+
+                {/* Price Footer & CTA Button */}
+                <div className="flex justify-between items-end border-t border-slate-200/80 dark:border-white/10 pt-3 mt-3 sm:pt-4 sm:mt-5 relative z-10 gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block">
+                      Yearly Fee
+                    </span>
+                    {isLoadingSettings ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="inline-block h-7 w-24 rounded-lg bg-blue-500/15 dark:bg-blue-500/20 animate-pulse" />
+                        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                          / 1 Year
+                        </span>
+                      </div>
+                    ) : (
                       <span
                         className={`text-xl sm:text-2xl lg:text-3xl font-mono font-black tracking-tight ${
                           isYearlyValid
@@ -4878,56 +4898,64 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
                           / 1 Year
                         </span>
                       </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isOffline || !isYearlyValid || !isSessionOpen}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isOffline) {
-                          toast.error(
-                            'Subscriptions locked: Internet connection required to enroll or renew plans.',
-                            { toastId: 'offline-enroll-block' }
-                          );
-                          return;
-                        }
-                        if (!isSessionOpen) {
-                          toast.warning(
-                            'Cash drawer is closed. Paid subscriptions cannot be transacted.'
-                          );
-                          return;
-                        }
-                        if (isYearlyValid) {
-                          setModalConfig({
-                            isOpen: true,
-                            mode: 'Manual',
-                            plan: 'Yearly Membership',
-                          });
-                        }
-                      }}
-                      className={`py-2 px-3.5 sm:py-2.5 sm:px-5 font-bold rounded-xl text-[10px] font-heading tracking-wider uppercase border-none transition-all shadow-md whitespace-nowrap shrink-0 ${
-                        isOffline || !isSessionOpen || !isYearlyValid
-                          ? 'bg-neutral-800 text-neutral-400 cursor-not-allowed opacity-60'
-                          : 'bg-(--color-primary) hover:bg-(--color-primary-hover) active:scale-95 text-white cursor-pointer'
-                      }`}
-                    >
-                      {isOffline ? (
-                        <span className="flex items-center gap-1">
-                          <Lock className="w-3 h-3" /> Locked Offline
-                        </span>
-                      ) : !isSessionOpen ? (
-                        'Session Closed'
-                      ) : isYearlyValid ? (
-                        'Register Yearly'
-                      ) : (
-                        'Unavailable'
-                      )}
-                    </button>
+                    )}
                   </div>
-                </motion.div>
-              </div>
-            )}
+
+                  <button
+                    type="button"
+                    disabled={isLoadingSettings || isOffline || !isYearlyValid || !isSessionOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isLoadingSettings) return;
+                      if (isOffline) {
+                        toast.error(
+                          'Subscriptions locked: Internet connection required to enroll or renew plans.',
+                          { toastId: 'offline-enroll-block' }
+                        );
+                        return;
+                      }
+                      if (!isSessionOpen) {
+                        toast.warning(
+                          'Cash drawer is closed. Paid subscriptions cannot be transacted.'
+                        );
+                        return;
+                      }
+                      if (isYearlyValid) {
+                        setModalConfig({
+                          isOpen: true,
+                          mode: 'Manual',
+                          plan: 'Yearly Membership',
+                        });
+                      }
+                    }}
+                    className={`py-2 px-3.5 sm:py-2.5 sm:px-5 font-bold rounded-xl text-[10px] font-heading tracking-wider uppercase border-none transition-all shadow-md whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
+                      isLoadingSettings
+                        ? 'bg-blue-600/80 text-white cursor-wait opacity-90'
+                        : isOffline || !isSessionOpen || !isYearlyValid
+                          ? 'bg-neutral-800 text-neutral-400 cursor-not-allowed opacity-60'
+                          : 'bg-(--color-primary) hover:bg-(--color-primary-hover) active:scale-95 text-white cursor-pointer shadow-blue-600/20'
+                    }`}
+                  >
+                    {isLoadingSettings ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        <span>Loading...</span>
+                      </>
+                    ) : isOffline ? (
+                      <span className="flex items-center gap-1">
+                        <Lock className="w-3 h-3" /> Locked Offline
+                      </span>
+                    ) : !isSessionOpen ? (
+                      'Session Closed'
+                    ) : isYearlyValid ? (
+                      'Register Yearly'
+                    ) : (
+                      'Unavailable'
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -2301,7 +2301,7 @@ const chipCounts = useMemo(() => {
                                 return next;
                               });
                             }}
-                            className={`p-3.5 rounded-2xl border transition-all select-none space-y-2.5 relative ${
+                            className={`capacitor-list-card p-3.5 rounded-2xl border transition-all select-none space-y-2.5 relative ${
                               isSelected
                                 ? 'bg-blue-500/10 dark:bg-blue-500/15 border-blue-500 shadow-md ring-1 ring-blue-500'
                                 : isSuspended

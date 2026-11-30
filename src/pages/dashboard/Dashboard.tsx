@@ -46,10 +46,13 @@ export const Dashboard: React.FC = () => {
   const [timeRange, setTimeRange] = useState<TimeRangeFilter>('month');
   const [isReportsModalOpen, setIsReportsModalOpen] = useState(false);
 
-  // Pull-to-refresh state for Dashboard cards container
-  const [pullDistance, setPullDistance] = useState(0);
+  // Pull-to-refresh state & zero-rerender DOM refs for Dashboard cards container
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const touchStartY = useRef<number | null>(null);
+  const pullDistanceRef = useRef<number>(0);
+  const pullContainerRef = useRef<HTMLDivElement | null>(null);
+  const pullIconRef = useRef<SVGSVGElement | null>(null);
+  const pullLabelRef = useRef<HTMLSpanElement | null>(null);
 
   // Reactive Network Connection State
   const [isOffline, setIsOffline] = useState<boolean>(
@@ -143,7 +146,35 @@ export const Dashboard: React.FC = () => {
     }
   }, [isOffline, loadActiveSession, loadData]);
 
-  // Pull-to-refresh touch handlers for Dashboard cards container
+  const applyPullIndicatorDOM = useCallback(
+    (distance: number, refreshing: boolean) => {
+      pullDistanceRef.current = distance;
+      const container = pullContainerRef.current;
+      const icon = pullIconRef.current;
+      const label = pullLabelRef.current;
+      if (container) {
+        const targetH = Math.max(distance, refreshing ? 48 : 0);
+        container.style.height = `${targetH}px`;
+        container.style.opacity = targetH > 0 ? String(Math.min(Math.max(distance, refreshing ? 48 : 0) / 35, 1)) : '0';
+        container.style.paddingTop = targetH > 0 ? '4px' : '0px';
+        container.style.paddingBottom = targetH > 0 ? '4px' : '0px';
+      }
+      if (icon && !refreshing) {
+        icon.style.transform = `rotate(${Math.min(distance * 4, 360)}deg)`;
+      } else if (icon && refreshing) {
+        icon.style.transform = '';
+      }
+      if (label && !refreshing) {
+        label.textContent =
+          distance >= 48 ? 'Release to refresh' : 'Pull down to refresh';
+      } else if (label && refreshing) {
+        label.textContent = 'Re-validating session & refreshing...';
+      }
+    },
+    []
+  );
+
+  // Pull-to-refresh touch handlers for Dashboard cards container (zero re-renders while dragging)
   const handleTouchStart = (e: React.TouchEvent) => {
     if (window.scrollY <= 15 && !isPullRefreshing && !isLoading && !isOffline) {
       touchStartY.current = e.touches[0].clientY;
@@ -157,25 +188,24 @@ export const Dashboard: React.FC = () => {
     const currentY = e.touches[0].clientY;
     const deltaY = currentY - touchStartY.current;
     if (deltaY > 0 && window.scrollY <= 15) {
-      // Elastic rubber-band resistance
       const distance = Math.min(Math.pow(deltaY, 0.82) * 1.8, 80);
-      setPullDistance(distance);
-    } else if (deltaY <= 0) {
-      setPullDistance(0);
+      applyPullIndicatorDOM(distance, false);
+    } else if (deltaY <= 0 && pullDistanceRef.current > 0) {
+      applyPullIndicatorDOM(0, false);
     }
   };
 
   const handleTouchEnd = async () => {
     if (touchStartY.current === null) return;
     touchStartY.current = null;
-    if (pullDistance >= 48 && !isPullRefreshing && !isOffline) {
+    if (pullDistanceRef.current >= 48 && !isPullRefreshing && !isOffline) {
       setIsPullRefreshing(true);
-      setPullDistance(48); // Pin during re-validation & refresh
+      applyPullIndicatorDOM(48, true);
       await handleRefreshDashboard();
       setIsPullRefreshing(false);
-      setPullDistance(0);
+      applyPullIndicatorDOM(0, false);
     } else {
-      setPullDistance(0);
+      applyPullIndicatorDOM(0, false);
     }
   };
 
@@ -326,38 +356,30 @@ const currentDateFormatted = format(new Date(), 'EEEE, MMMM dd, yyyy');
           onTouchEnd={handleTouchEnd}
         >
           {/* Animated Pull-To-Refresh Indicator */}
-          {(pullDistance > 0 || isPullRefreshing) && (
-            <div
-              className="overflow-hidden transition-[height,opacity] duration-150 flex justify-center items-center py-1 select-none"
-              style={{
-                height: `${Math.max(pullDistance, isPullRefreshing ? 48 : 0)}px`,
-                opacity: Math.min(pullDistance / 35, 1),
-              }}
-            >
-              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#161920] border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-xs">
-                <RotateCcw
-                  className={`w-3.5 h-3.5 ${
-                    isPullRefreshing || isLoading
-                      ? 'animate-spin text-[#123c73] dark:text-blue-400'
-                      : 'text-slate-500 transition-transform duration-100'
-                  }`}
-                  style={{
-                    transform:
-                      !isPullRefreshing && !isLoading
-                        ? `rotate(${Math.min(pullDistance * 4, 360)}deg)`
-                        : undefined,
-                  }}
-                />
-                <span>
-                  {isPullRefreshing || isLoading
-                    ? 'Re-validating session & refreshing...'
-                    : pullDistance >= 48
-                    ? 'Release to refresh'
-                    : 'Pull down to refresh'}
-                </span>
-              </div>
+          <div
+            ref={pullContainerRef}
+            className="overflow-hidden transition-[height,opacity] duration-150 flex justify-center items-center select-none"
+            style={{
+              height: isPullRefreshing ? '48px' : '0px',
+              opacity: isPullRefreshing ? 1 : 0,
+            }}
+          >
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#161920] border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-xs">
+              <RotateCcw
+                ref={pullIconRef}
+                className={`w-3.5 h-3.5 ${
+                  isPullRefreshing || isLoading
+                    ? 'animate-spin text-[#123c73] dark:text-blue-400'
+                    : 'text-slate-500 transition-transform duration-100'
+                }`}
+              />
+              <span ref={pullLabelRef}>
+                {isPullRefreshing || isLoading
+                  ? 'Re-validating session & refreshing...'
+                  : 'Pull down to refresh'}
+              </span>
             </div>
-          )}
+          </div>
 
           <TopSummaryCards
             metrics={metrics}

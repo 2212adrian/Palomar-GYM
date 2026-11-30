@@ -26,6 +26,7 @@ import {
   ChevronUp,
   Banknote,
   Coins,
+  Landmark,
 } from 'lucide-react';
 import { downloadExportFile } from '../../../utils/fileDownloader';
 import { toast } from 'react-toastify';
@@ -33,6 +34,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { supabase } from '../../../lib/supabase/client';
 import { logAudit } from '../../../lib/supabase/audit';
+import { getEffectiveRates } from '../../../lib/ratesService';
 import type {
   TopProductMetric,
   RevenueTimelinePoint,
@@ -193,7 +195,25 @@ export type ReportCategoryType =
   | 'attendance'
   | 'subscriptions'
   | 'combined'
+  | 'bir'
   | 'inventory';
+
+export type BirSourceFilter = 'both' | 'sales' | 'logbook';
+
+interface BirTaxRow {
+  id: string;
+  timestamp: string;
+  orNumber: string;
+  stream: 'POS Sales' | 'Logbook Walk-In' | 'Membership Plan' | 'ID Card Fee';
+  description: string;
+  customer: string;
+  paymentMethod: string;
+  status: 'Valid' | 'Voided';
+  grossAmount: number;
+  vatableSales: number;
+  outputVat: number;
+  vatExemptSales: number;
+}
 
 interface ReportsExportModalProps {
   isOpen: boolean;
@@ -242,12 +262,41 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
   const [isLoadingLive, setIsLoadingLive] = useState(false);
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
+  // BIR Tax & VAT Filters and Live Business Tax Config
+  const [birSourceFilter, setBirSourceFilter] = useState<BirSourceFilter>('both');
+  const [birTaxMode, setBirTaxMode] = useState<'vat' | 'non_vat'>('vat');
+  const [birTin, setBirTin] = useState<string>(() => {
+    try {
+      return localStorage.getItem('palomar_bir_tin') || '000-000-000-000';
+    } catch {
+      return '000-000-000-000';
+    }
+  });
+  const [birConfig, setBirConfig] = useState<{
+    ratesVatEnabled: boolean;
+    vatPercentage: number;
+    gymName: string;
+    gymAddress: string;
+  }>({
+    ratesVatEnabled: true,
+    vatPercentage: 12,
+    gymName: 'WOLF PALOMAR FITNESS GYM',
+    gymAddress: 'Registered Fitness Facility',
+  });
+
   // Live category datasets loaded from Supabase
   const [liveSalesData, setLiveSalesData] = useState<any[]>([]);
   const [liveAttendanceData, setLiveAttendanceData] = useState<any[]>([]);
   const [liveSubsData, setLiveSubsData] = useState<any[]>([]);
   const [liveCombinedData, setLiveCombinedData] = useState<any[]>([]);
   const [liveCashData, setLiveCashData] = useState<any[]>([]);
+  const [liveBirData, setLiveBirData] = useState<BirTaxRow[]>([]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('palomar_bir_tin', birTin);
+    } catch {}
+  }, [birTin]);
 
   // Sync initialType whenever the modal opens or selected type changes
   useEffect(() => {
@@ -390,6 +439,34 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
         ],
         filePrefix: 'Consolidated_Financial_Summary',
         icon: TrendingUp,
+      },
+      {
+        id: 'bir',
+        title: 'BIR Tax & VAT Sales Journal (RR 9-2009 / VAT Summary)',
+        shortLabel: 'BIR Tax & VAT',
+        badge: 'VAT / Tax Compliance',
+        description:
+          'Philippine BIR-aligned Sales & Tax Journal with selectable stream scope (Sales, Logbook, or Both), separating Gross Sales, Less Voided transactions, VATable Sales, 12% Output VAT (or Non-VAT 3% Percentage Tax Sec. 116), and OR sequence.',
+        legalPurpose:
+          'BIR Form 2550M/2550Q VAT filing or Form 2551Q Percentage Tax preparation, Z-reading gross-to-net audit, and external tax inspection.',
+        explanation: {
+          what: 'Itemized tax compliance journal separating VATable net sales, Output VAT (12% or configured rate), VAT-exempt/Non-VAT totals, and voided entries.',
+          when: 'Use for monthly/quarterly BIR tax filing preparation, Z-reading tax reconciliation, or capstone audit defense.',
+          includes: 'Official Receipt #, transaction stream (Sales / Logbook / Both), taxpayer TIN, Gross vs Voided reconciliation, VATable Sales, Output VAT, and Cash/GCash breakdown.',
+        },
+        columns: [
+          'OR / Receipt #',
+          'Date & Time',
+          'Stream',
+          'Description / Customer',
+          'Status',
+          'Gross (₱)',
+          'VATable Sales (₱)',
+          'Output VAT (₱)',
+          'Payment',
+        ],
+        filePrefix: 'BIR_Sales_VAT_Journal',
+        icon: Landmark,
       },
     ],
     []
@@ -794,13 +871,232 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
           b.date.localeCompare(a.date)
         );
         setLiveCombinedData(combinedList);
+
+        // ─── 7. BIR TAX & VAT JOURNAL (SALES, LOGBOOK, OR BOTH) ───
+      } else if (reportType === 'bir') {
+        const [ratesRes, effectiveRates, gymRes] = await Promise.all([
+          supabase
+            .from('rates_config')
+            .select('vat_enabled, vat_percentage')
+            .eq('id', 1)
+            .maybeSingle(),
+          getEffectiveRates().catch(() => null),
+          supabase
+            .from('gym_profile')
+            .select('gym_name, gym_address')
+            .eq('id', 1)
+            .maybeSingle(),
+        ]);
+
+        let cachedRates: any = null;
+        try {
+          const rawCache = localStorage.getItem('palomar_rates_config_cache');
+          if (rawCache) cachedRates = JSON.parse(rawCache);
+        } catch {}
+
+        const rawPct =
+          ratesRes.data?.vat_percentage ??
+          effectiveRates?.vat_percentage ??
+          cachedRates?.vat_percentage;
+        const parsedPct = Number(rawPct);
+        const vatPct =
+          Number.isFinite(parsedPct) && parsedPct > 0 ? parsedPct : 12;
+
+        const ratesVatEnabled = Boolean(
+          ratesRes.data?.vat_enabled ??
+            effectiveRates?.vat_enabled ??
+            cachedRates?.vat_enabled ??
+            true
+        );
+
+        setBirConfig({
+          ratesVatEnabled,
+          vatPercentage: vatPct,
+          gymName:
+            gymRes.data?.gym_name?.trim() || 'WOLF PALOMAR FITNESS GYM',
+          gymAddress:
+            gymRes.data?.gym_address?.trim() || 'Registered Fitness Facility',
+        });
+
+        const includeSales =
+          birSourceFilter === 'both' || birSourceFilter === 'sales';
+        const includeLogbook =
+          birSourceFilter === 'both' || birSourceFilter === 'logbook';
+
+        const [salesRes, attRes, subsRes, rcptRes] = await Promise.all([
+          includeSales
+            ? supabase
+                .from('sales')
+                .select(
+                  'id, receipt_no, product_name, total_amount, payment_method, reference_number, created_at, deleted_at'
+                )
+                .gte('created_at', startIso)
+                .lte('created_at', endIso)
+            : Promise.resolve({ data: [] as any[] }),
+          includeLogbook
+            ? supabase
+                .from('attendance')
+                .select(
+                  'id, check_in_time, entry_fee, receipt_number, customer_type, customer_name, plan_name, payment_method, gcash_ref_no, deleted_at'
+                )
+                .gte('check_in_time', startIso)
+                .lte('check_in_time', endIso)
+            : Promise.resolve({ data: [] as any[] }),
+          includeLogbook
+            ? supabase
+                .from('subscriptions')
+                .select(
+                  'id, created_at, price, receipt_number, plan_type, payment_method, gcash_ref_no, voided_at, members(full_name)'
+                )
+                .gte('created_at', startIso)
+                .lte('created_at', endIso)
+            : Promise.resolve({ data: [] as any[] }),
+          includeLogbook
+            ? supabase
+                .from('receipts')
+                .select(
+                  'id, customer_name, customer_type, amount, gcash_ref_no, payment_method, payment_status, item_description, created_at'
+                )
+                .gte('created_at', startIso)
+                .lte('created_at', endIso)
+            : Promise.resolve({ data: [] as any[] }),
+        ]);
+
+        const divisor = 1 + vatPct / 100;
+        const computeTaxSplit = (gross: number, isVoided: boolean) => {
+          if (isVoided || gross <= 0) {
+            return { vatableSales: 0, outputVat: 0, vatExemptSales: 0 };
+          }
+          const vatable = gross / divisor;
+          return {
+            vatableSales: vatable,
+            outputVat: gross - vatable,
+            vatExemptSales: 0,
+          };
+        };
+
+        const rows: BirTaxRow[] = [];
+        const attReceiptSet = new Set<string>();
+        const subReceiptSet = new Set<string>();
+
+        (salesRes.data || []).forEach((s: any) => {
+          const gross = Number(s.total_amount || 0);
+          if (gross <= 0) return;
+          const isVoided = Boolean(s.deleted_at);
+          const tax = computeTaxSplit(gross, isVoided);
+          rows.push({
+            id: `sale-${s.id}`,
+            timestamp: s.created_at,
+            orNumber:
+              s.receipt_no || `POS-${String(s.id).slice(0, 8).toUpperCase()}`,
+            stream: 'POS Sales',
+            description: String(s.product_name || 'Retail POS Sale').trim(),
+            customer: 'Walk-In / Retail Customer',
+            paymentMethod: formatPaymentWithRef(
+              s.payment_method,
+              s.reference_number
+            ),
+            status: isVoided ? 'Voided' : 'Valid',
+            grossAmount: gross,
+            ...tax,
+          });
+        });
+
+        (attRes.data || []).forEach((a: any) => {
+          if (a.receipt_number) attReceiptSet.add(String(a.receipt_number));
+          if (a.id) attReceiptSet.add(String(a.id));
+          const gross = Number(a.entry_fee || 0);
+          if (gross <= 0) return;
+          const isVoided = Boolean(a.deleted_at);
+          const tax = computeTaxSplit(gross, isVoided);
+          rows.push({
+            id: `att-${a.id}`,
+            timestamp: a.check_in_time,
+            orNumber:
+              a.receipt_number || `LOG-${String(a.id).slice(0, 8).toUpperCase()}`,
+            stream: 'Logbook Walk-In',
+            description: a.plan_name || a.customer_type || 'Gym Entry Pass',
+            customer: (a.customer_name || 'Walk-In Guest').trim(),
+            paymentMethod: formatPaymentWithRef(
+              a.payment_method,
+              a.gcash_ref_no
+            ),
+            status: isVoided ? 'Voided' : 'Valid',
+            grossAmount: gross,
+            ...tax,
+          });
+        });
+
+        (subsRes.data || []).forEach((sub: any) => {
+          if (sub.receipt_number) subReceiptSet.add(String(sub.receipt_number));
+          if (sub.id) subReceiptSet.add(String(sub.id));
+          const gross = Number(sub.price || 0);
+          if (gross <= 0) return;
+          const isVoided = Boolean(sub.voided_at);
+          const tax = computeTaxSplit(gross, isVoided);
+          rows.push({
+            id: `sub-${sub.id}`,
+            timestamp: sub.created_at,
+            orNumber:
+              sub.receipt_number ||
+              `SUB-${String(sub.id).slice(0, 8).toUpperCase()}`,
+            stream: 'Membership Plan',
+            description: sub.plan_type
+              ? `${String(sub.plan_type).toUpperCase()} Membership`
+              : 'Membership Subscription',
+            customer: sub.members?.full_name || 'Member',
+            paymentMethod: formatPaymentWithRef(
+              sub.payment_method,
+              sub.gcash_ref_no
+            ),
+            status: isVoided ? 'Voided' : 'Valid',
+            grossAmount: gross,
+            ...tax,
+          });
+        });
+
+        (rcptRes.data || []).forEach((r: any) => {
+          if (r.payment_status && r.payment_status !== 'Paid') return;
+          const rId = String(r.id || '');
+          if (attReceiptSet.has(rId) || subReceiptSet.has(rId)) return;
+          const descLower = String(r.item_description || '').toLowerCase();
+          const isCard =
+            r.customer_type === 'Card' ||
+            descLower.includes('card') ||
+            descLower.includes('id');
+          if (!isCard) return;
+          const gross = Number(r.amount || 0);
+          if (gross <= 0) return;
+          const tax = computeTaxSplit(gross, false);
+          rows.push({
+            id: `rcpt-${r.id}`,
+            timestamp: r.created_at,
+            orNumber: `CRD-${String(r.id).slice(0, 8).toUpperCase()}`,
+            stream: 'ID Card Fee',
+            description: r.item_description || 'Member Physical ID Card',
+            customer: r.customer_name || 'Member',
+            paymentMethod: formatPaymentWithRef(
+              r.payment_method,
+              r.gcash_ref_no
+            ),
+            status: 'Valid',
+            grossAmount: gross,
+            ...tax,
+          });
+        });
+
+        rows.sort(
+          (a, b) =>
+            new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+        );
+        setLiveBirData(rows);
       }
     } catch (err) {
       console.warn('Error loading live export dataset:', err);
     } finally {
       setIsLoadingLive(false);
     }
-  }, [isOpen, reportType, startDate, endDate]);
+  }, [isOpen, reportType, startDate, endDate, birSourceFilter]);
 
   useEffect(() => {
     loadCategoryData();
@@ -841,6 +1137,96 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
     setStartDate(format(s, 'yyyy-MM-dd'));
     setEndDate(format(e, 'yyyy-MM-dd'));
   };
+
+  // Reactive BIR tax split driven by Rates & Payments vat_percentage and selected Tax Regime
+  const computedBirRows = useMemo<BirTaxRow[]>(() => {
+    const isVatMode = birTaxMode === 'vat';
+    const pct = birConfig.vatPercentage > 0 ? birConfig.vatPercentage : 12;
+    const divisor = 1 + pct / 100;
+
+    return liveBirData.map((row) => {
+      if (row.status === 'Voided' || row.grossAmount <= 0) {
+        return {
+          ...row,
+          vatableSales: 0,
+          outputVat: 0,
+          vatExemptSales: 0,
+        };
+      }
+      if (isVatMode) {
+        const vatable = row.grossAmount / divisor;
+        return {
+          ...row,
+          vatableSales: vatable,
+          outputVat: row.grossAmount - vatable,
+          vatExemptSales: 0,
+        };
+      }
+      return {
+        ...row,
+        vatableSales: 0,
+        outputVat: 0,
+        vatExemptSales: row.grossAmount,
+      };
+    });
+  }, [liveBirData, birTaxMode, birConfig.vatPercentage]);
+
+  // Philippine BIR Tax & Z-Reading Summary
+  const birSummary = useMemo(() => {
+    const isVatMode = birTaxMode === 'vat';
+    let grossAll = 0;
+    let voidedTotal = 0;
+    let voidedCount = 0;
+    let validCount = 0;
+    let totalVatableSales = 0;
+    let totalOutputVat = 0;
+    let totalVatExemptSales = 0;
+    let cashTotal = 0;
+    let gcashTotal = 0;
+
+    computedBirRows.forEach((r) => {
+      grossAll += r.grossAmount;
+      if (r.status === 'Voided') {
+        voidedTotal += r.grossAmount;
+        voidedCount += 1;
+      } else {
+        validCount += 1;
+        totalVatableSales += r.vatableSales;
+        totalOutputVat += r.outputVat;
+        totalVatExemptSales += r.vatExemptSales;
+        if (r.paymentMethod.toLowerCase().includes('gcash')) {
+          gcashTotal += r.grossAmount;
+        } else {
+          cashTotal += r.grossAmount;
+        }
+      }
+    });
+
+    const netValidGross = grossAll - voidedTotal;
+    const percentageTax3Pct = !isVatMode ? netValidGross * 0.03 : 0;
+    const chronological = [...computedBirRows].sort(
+      (a, b) =>
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+    const beginningOr = chronological[0]?.orNumber || '-';
+    const endingOr = chronological[chronological.length - 1]?.orNumber || '-';
+
+    return {
+      grossAll,
+      voidedTotal,
+      voidedCount,
+      validCount,
+      netValidGross,
+      totalVatableSales,
+      totalOutputVat,
+      totalVatExemptSales,
+      percentageTax3Pct,
+      cashTotal,
+      gcashTotal,
+      beginningOr,
+      endingOr,
+    };
+  }, [computedBirRows, birTaxMode]);
 
   // Metrics for Current Category
   const categoryStats = useMemo(() => {
@@ -899,6 +1285,17 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
         label: 'Subscription Revenue',
         secondary: `${liveSubsData.length} Membership Contracts`,
       };
+    } else if (reportType === 'bir') {
+      const isVatMode = birTaxMode === 'vat';
+      const taxText = isVatMode
+        ? `${birConfig.vatPercentage}% Output VAT: ₱${birSummary.totalOutputVat.toFixed(2)}`
+        : `3% Sec. 116 Tax: ₱${birSummary.percentageTax3Pct.toFixed(2)}`;
+      return {
+        count: computedBirRows.length,
+        totalValue: birSummary.netValidGross,
+        label: 'Net Taxable Gross Sales',
+        secondary: `${taxText} • ${birSummary.validCount} Valid / ${birSummary.voidedCount} Void`,
+      };
     } else {
       const gross = liveCombinedData.reduce(
         (acc, r) => acc + r.totalRevenue,
@@ -922,6 +1319,10 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
     liveAttendanceData,
     liveSubsData,
     liveCombinedData,
+    computedBirRows,
+    birSummary,
+    birTaxMode,
+    birConfig,
   ]);
 
   // ─── 1. EXPORT TO CSV (EXCEL COMPATIBLE) ───
@@ -993,6 +1394,31 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
           const payment = formatPaymentWithRef(s.payment_method, subRef);
           csvContent += `"${cid}","${s.members?.full_name || 'Member'}","${s.plan_type ? s.plan_type.toUpperCase() : 'Standard Plan'}","${Number(s.price || 0).toFixed(2)}","${s.start_date || s.created_at}","${s.end_date || 'Ongoing'}","${payment}"\n`;
         });
+      } else if (reportType === 'bir') {
+        const isVatMode = birTaxMode === 'vat';
+        const streamLabel =
+          birSourceFilter === 'both'
+            ? 'Both (Sales & Logbook)'
+            : birSourceFilter === 'sales'
+              ? 'POS Sales Only'
+              : 'Logbook & Memberships Only';
+        const taxRegimeLabel = isVatMode
+          ? `VAT-Registered (${birConfig.vatPercentage}% Output VAT - Rates & Payments)`
+          : 'Non-VAT (3% Percentage Tax Sec. 116 / Form 2551Q)';
+        csvContent += `Registered Business: ${birConfig.gymName} (${birConfig.gymAddress})\n`;
+        csvContent += `TIN: ${birTin || '000-000-000-000'} | Tax Regime: ${taxRegimeLabel} | Revenue Stream: ${streamLabel}\n`;
+        csvContent += `OR Sequence: ${birSummary.beginningOr} to ${birSummary.endingOr}\n`;
+        csvContent += `Gross Sales: PHP ${birSummary.grossAll.toFixed(2)} | Less Voided: PHP ${birSummary.voidedTotal.toFixed(2)} | Net Valid Sales: PHP ${birSummary.netValidGross.toFixed(2)}\n`;
+        if (isVatMode) {
+          csvContent += `VATable Sales (Net of VAT): PHP ${birSummary.totalVatableSales.toFixed(2)} | ${birConfig.vatPercentage}% Output VAT: PHP ${birSummary.totalOutputVat.toFixed(2)} | VAT-Exempt: PHP ${birSummary.totalVatExemptSales.toFixed(2)}\n`;
+        } else {
+          csvContent += `Non-VAT Exempt Sales: PHP ${birSummary.totalVatExemptSales.toFixed(2)} | Estimated 3% Percentage Tax (Sec. 116): PHP ${birSummary.percentageTax3Pct.toFixed(2)}\n`;
+        }
+        csvContent += `Tender Reconciliation -> Cash: PHP ${birSummary.cashTotal.toFixed(2)} | GCash: PHP ${birSummary.gcashTotal.toFixed(2)}\n\n`;
+        csvContent += `"OR / Receipt #","Date & Time","Stream","Description","Customer","Status","Gross Amount (PHP)","VATable Sales (PHP)","Output VAT (PHP)","VAT-Exempt / Non-VAT (PHP)","Payment Method"\n`;
+        computedBirRows.forEach((r) => {
+          csvContent += `"${r.orNumber}","${format(new Date(r.timestamp), 'yyyy-MM-dd HH:mm:ss')}","${r.stream}","${String(r.description).replace(/"/g, '""')}","${String(r.customer).replace(/"/g, '""')}","${r.status}","${r.grossAmount.toFixed(2)}","${r.vatableSales.toFixed(2)}","${r.outputVat.toFixed(2)}","${r.vatExemptSales.toFixed(2)}","${r.paymentMethod}"\n`;
+        });
       } else {
         csvContent += `"Date","Sales (PHP)","Logbook (PHP)","Subscription (PHP)","Total Revenue (PHP)","Transaction Count"\n`;
         liveCombinedData.forEach((r) => {
@@ -1000,7 +1426,7 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
         });
       }
 
-      const filename = `PalomarGym_${selectedCategoryMeta.filePrefix}_${startDate}_to_${endDate}.csv`;
+      const filename = `PalomarGym_${selectedCategoryMeta.filePrefix}_${reportType === 'bir' ? `${birSourceFilter}_` : ''}${startDate}_to_${endDate}.csv`;
       await downloadExportFile(csvContent, filename, 'text/csv;charset=utf-8;');
       toast.success(`Exported ${filename} successfully!`);
 
@@ -1519,6 +1945,152 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
           y -= 13;
         });
 
+        // BIR TAX & VAT JOURNAL PDF
+      } else if (reportType === 'bir') {
+        const isVatMode = birTaxMode === 'vat';
+        const streamLabel =
+          birSourceFilter === 'both'
+            ? 'Both (POS Sales + Logbook & Memberships)'
+            : birSourceFilter === 'sales'
+              ? 'POS Sales Only'
+              : 'Logbook & Memberships Only';
+        const taxRegimeLabel = isVatMode
+          ? `VAT-Registered (${birConfig.vatPercentage}% Output VAT)`
+          : 'Non-VAT (3% Percentage Tax Sec. 116 / BIR Form 2551Q)';
+
+        // BIR Taxpayer Compliance & Z-Reading Reconciliation Box
+        page.drawRectangle({
+          x: 25,
+          y: y - 48,
+          width: width - 50,
+          height: 50,
+          color: rgb(0.95, 0.97, 1),
+          borderColor: rgb(0.07, 0.23, 0.45),
+          borderWidth: 0.75,
+        });
+        page.drawText(
+          safePdfText(
+            `TAXPAYER: ${birConfig.gymName}  |  TIN: ${birTin || '000-000-000-000'}  |  TAX REGIME: ${taxRegimeLabel}`
+          ),
+          { x: 35, y: y - 12, size: 7.5, font: fontBold, color: rgb(0.07, 0.23, 0.45) }
+        );
+        page.drawText(
+          safePdfText(
+            `STREAM SCOPE: ${streamLabel}  |  OR SEQUENCE: ${birSummary.beginningOr} TO ${birSummary.endingOr}  |  ADDRESS: ${birConfig.gymAddress}`
+          ).slice(0, 128),
+          { x: 35, y: y - 24, size: 6.8, font, color: rgb(0.25, 0.25, 0.25) }
+        );
+        page.drawText(
+          safePdfText(
+            isVatMode
+              ? `GROSS: PHP ${birSummary.grossAll.toFixed(2)}  |  LESS VOID: PHP ${birSummary.voidedTotal.toFixed(2)}  |  NET VALID: PHP ${birSummary.netValidGross.toFixed(2)}  |  VATABLE: PHP ${birSummary.totalVatableSales.toFixed(2)}  |  ${birConfig.vatPercentage}% VAT: PHP ${birSummary.totalOutputVat.toFixed(2)}  |  CASH: PHP ${birSummary.cashTotal.toFixed(2)}  |  GCASH: PHP ${birSummary.gcashTotal.toFixed(2)}`
+              : `GROSS: PHP ${birSummary.grossAll.toFixed(2)}  |  LESS VOID: PHP ${birSummary.voidedTotal.toFixed(2)}  |  NET VALID: PHP ${birSummary.netValidGross.toFixed(2)}  |  NON-VAT EXEMPT: PHP ${birSummary.totalVatExemptSales.toFixed(2)}  |  3% TAX DUE: PHP ${birSummary.percentageTax3Pct.toFixed(2)}  |  CASH: PHP ${birSummary.cashTotal.toFixed(2)}  |  GCASH: PHP ${birSummary.gcashTotal.toFixed(2)}`
+          ),
+          { x: 35, y: y - 38, size: 6.8, font: fontBold, color: rgb(0.06, 0.48, 0.28) }
+        );
+        y -= 58;
+
+        const headers = [
+          { label: 'OR / RECEIPT #', x: 30 },
+          { label: 'DATE / TIME', x: 120 },
+          { label: 'STREAM', x: 205 },
+          { label: 'DESCRIPTION / CUSTOMER', x: 295 },
+          { label: 'STATUS', x: 465 },
+          { label: 'GROSS (PHP)', x: 515 },
+          { label: 'VATABLE (PHP)', x: 585 },
+          { label: 'OUTPUT VAT', x: 660 },
+          { label: 'PAYMENT', x: 730 },
+        ];
+        drawTableHeaders(headers);
+
+        computedBirRows.forEach((row, idx) => {
+          if (checkPageBreak()) drawTableHeaders(headers);
+          if (idx % 2 === 1) {
+            page.drawRectangle({
+              x: 25,
+              y: y - 3,
+              width: width - 50,
+              height: 13,
+              color: rgb(0.97, 0.98, 0.99),
+            });
+          }
+          const isVoided = row.status === 'Voided';
+          page.drawText(safePdfText(row.orNumber).slice(0, 16), {
+            x: 30,
+            y,
+            size: 6.3,
+            font: fontBold,
+            color: rgb(0.07, 0.23, 0.45),
+          });
+          page.drawText(
+            safePdfText(format(new Date(row.timestamp), 'yyyy-MM-dd HH:mm')),
+            { x: 120, y, size: 6.3, font, color: rgb(0.3, 0.3, 0.3) }
+          );
+          page.drawText(safePdfText(row.stream).slice(0, 15), {
+            x: 205,
+            y,
+            size: 6.3,
+            font,
+            color: rgb(0.2, 0.2, 0.2),
+          });
+          page.drawText(
+            safePdfText(`${row.description} - ${row.customer}`).slice(0, 32),
+            { x: 295, y, size: 6.3, font, color: rgb(0.1, 0.1, 0.1) }
+          );
+          page.drawText(safePdfText(row.status), {
+            x: 465,
+            y,
+            size: 6.3,
+            font: fontBold,
+            color: isVoided ? rgb(0.85, 0.2, 0.2) : rgb(0.06, 0.6, 0.35),
+          });
+          page.drawText(safePdfText(row.grossAmount.toFixed(2)), {
+            x: 515,
+            y,
+            size: 6.3,
+            font,
+            color: isVoided ? rgb(0.55, 0.55, 0.55) : rgb(0.1, 0.1, 0.1),
+          });
+          page.drawText(safePdfText(row.vatableSales.toFixed(2)), {
+            x: 585,
+            y,
+            size: 6.3,
+            font,
+            color: rgb(0.2, 0.2, 0.2),
+          });
+          page.drawText(safePdfText(row.outputVat.toFixed(2)), {
+            x: 660,
+            y,
+            size: 6.3,
+            font: fontBold,
+            color: rgb(0.07, 0.23, 0.45),
+          });
+          page.drawText(safePdfText(row.paymentMethod).slice(0, 20), {
+            x: 730,
+            y,
+            size: 6.3,
+            font,
+            color: rgb(0.3, 0.3, 0.3),
+          });
+          y -= 13;
+        });
+
+        // Signatory block on final page for BIR / Capstone Audit Defense
+        if (y < 65) {
+          page = pdfDoc.addPage([841.89, 595.28]);
+          y = height - 45;
+        } else {
+          y -= 18;
+        }
+        page.drawText(
+          safePdfText('Prepared By (Cashier / Staff): __________________________'),
+          { x: 40, y, size: 7.5, font: fontBold, color: rgb(0.2, 0.2, 0.2) }
+        );
+        page.drawText(
+          safePdfText('Verified By (Authorized Proprietor / CPA): __________________________'),
+          { x: 420, y, size: 7.5, font: fontBold, color: rgb(0.2, 0.2, 0.2) }
+        );
+
         // CONSOLIDATED SUMMARY PDF
       } else {
         const headers = [
@@ -1639,10 +2211,10 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
               Select Report Category
             </label>
             <span className="text-[10px] text-slate-500 font-mono">
-              5 Formats Available
+              6 Formats Available
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 select-none">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 select-none">
             {reportCategories.map((cat) => {
               const Icon = cat.icon;
               const isSelected = reportType === cat.id;
@@ -1728,6 +2300,138 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
               </p>
             </div>
           </div>
+
+          {/* BIR TAX & VAT CONTROLS (SOURCE STREAM, TAXPAYER TIN & TAX SUMMARY) */}
+          {reportType === 'bir' && (
+            <div className="p-3.5 rounded-xl bg-white dark:bg-zinc-950 border border-blue-200 dark:border-blue-900/60 space-y-3 shadow-xs">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-heading font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 block">
+                    Revenue Stream Included in BIR Journal:
+                  </span>
+                  <div className="inline-flex flex-wrap gap-1.5 select-none">
+                    {(
+                      [
+                        { id: 'both', label: 'Both (Sales & Logbook)' },
+                        { id: 'sales', label: 'Sales Only' },
+                        { id: 'logbook', label: 'Logbook Only' },
+                      ] as { id: BirSourceFilter; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setBirSourceFilter(opt.id)}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                          birSourceFilter === opt.id
+                            ? 'bg-[#123c73] text-white border-[#123c73] shadow-xs'
+                            : 'bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Registered TIN (BIR)
+                    </label>
+                    <input
+                      type="text"
+                      value={birTin}
+                      onChange={(e) => setBirTin(e.target.value)}
+                      placeholder="000-000-000-000"
+                      className="w-40 text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-[#123c73]"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Tax Regime (Rates &amp; Payments: {birConfig.vatPercentage}% VAT)
+                    </span>
+                    <div className="inline-flex rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-900 p-0.5 select-none">
+                      <button
+                        type="button"
+                        onClick={() => setBirTaxMode('vat')}
+                        className={`px-2.5 py-1 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${
+                          birTaxMode === 'vat'
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        VAT ({birConfig.vatPercentage}%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBirTaxMode('non_vat')}
+                        className={`px-2.5 py-1 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${
+                          birTaxMode === 'non_vat'
+                            ? 'bg-[#123c73] text-white shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        Non-VAT (3% Sec. 116)
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {!birConfig.ratesVatEnabled && birTaxMode === 'vat' && (
+                <p className="text-[10.5px] text-amber-600 dark:text-amber-400 font-medium">
+                  Note: Thermal receipt VAT breakdown is currently OFF in Rates &amp; Payments, so BIR reporting is using your configured {birConfig.vatPercentage}% VAT Percentage directly.
+                </p>
+              )}
+
+              {/* Tax Reconciliation KPI Mini-Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                <div className="p-2 rounded-lg bg-slate-50 dark:bg-zinc-900/80 border border-slate-200/70 dark:border-zinc-800">
+                  <span className="text-[9px] font-bold uppercase text-slate-400 block">
+                    Gross (Incl. Void)
+                  </span>
+                  <span className="text-xs font-mono font-black text-slate-800 dark:text-slate-100">
+                    ₱{birSummary.grossAll.toFixed(2)}
+                  </span>
+                </div>
+                <div className="p-2 rounded-lg bg-rose-500/5 border border-rose-500/20">
+                  <span className="text-[9px] font-bold uppercase text-rose-500 block">
+                    Less: Voided ({birSummary.voidedCount})
+                  </span>
+                  <span className="text-xs font-mono font-black text-rose-600 dark:text-rose-400">
+                    -₱{birSummary.voidedTotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="p-2 rounded-lg bg-blue-500/5 border border-blue-500/20">
+                  <span className="text-[9px] font-bold uppercase text-blue-600 dark:text-blue-400 block">
+                    {birTaxMode === 'vat' ? 'VATable Sales (Net)' : 'Non-VAT Exempt Sales'}
+                  </span>
+                  <span className="text-xs font-mono font-black text-[#123c73] dark:text-blue-300">
+                    ₱
+                    {(birTaxMode === 'vat'
+                      ? birSummary.totalVatableSales
+                      : birSummary.totalVatExemptSales
+                    ).toFixed(2)}
+                  </span>
+                </div>
+                <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                  <span className="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-400 block">
+                    {birTaxMode === 'vat'
+                      ? `${birConfig.vatPercentage}% Output VAT`
+                      : '3% Sec. 116 Tax Due'}
+                  </span>
+                  <span className="text-xs font-mono font-black text-emerald-700 dark:text-emerald-300">
+                    ₱
+                    {(birTaxMode === 'vat'
+                      ? birSummary.totalOutputVat
+                      : birSummary.percentageTax3Pct
+                    ).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
@@ -2073,6 +2777,58 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
                           </td>
                           <td className="p-2.5">
                             {row.transactionCount} transactions
+                          </td>
+                        </tr>
+                      ))}
+
+                    {/* BIR TAX & VAT JOURNAL PREVIEW */}
+                    {reportType === 'bir' &&
+                      computedBirRows.slice(0, 10).map((row) => (
+                        <tr
+                          key={row.id}
+                          className={`hover:bg-slate-50 dark:hover:bg-zinc-900/50 ${
+                            row.status === 'Voided' ? 'opacity-65' : ''
+                          }`}
+                        >
+                          <td className="p-2.5 font-mono text-xs font-bold text-[#123c73] dark:text-blue-400 whitespace-nowrap">
+                            {row.orNumber}
+                          </td>
+                          <td className="p-2.5 text-slate-500 whitespace-nowrap">
+                            {format(new Date(row.timestamp), 'yyyy-MM-dd HH:mm')}
+                          </td>
+                          <td className="p-2.5 whitespace-nowrap">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-bold">
+                              {row.stream}
+                            </span>
+                          </td>
+                          <td className="p-2.5 max-w-[200px] truncate">
+                            <span className="font-bold">{row.description}</span>
+                            <span className="text-slate-400 block text-[10px] truncate">
+                              {row.customer}
+                            </span>
+                          </td>
+                          <td className="p-2.5 whitespace-nowrap">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                row.status === 'Voided'
+                                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              }`}
+                            >
+                              {row.status}
+                            </span>
+                          </td>
+                          <td className="p-2.5 font-mono font-bold">
+                            ₱{row.grossAmount.toFixed(2)}
+                          </td>
+                          <td className="p-2.5 font-mono">
+                            ₱{row.vatableSales.toFixed(2)}
+                          </td>
+                          <td className="p-2.5 font-mono font-bold text-[#123c73] dark:text-blue-400">
+                            ₱{row.outputVat.toFixed(2)}
+                          </td>
+                          <td className="p-2.5 font-medium whitespace-nowrap">
+                            {row.paymentMethod}
                           </td>
                         </tr>
                       ))}

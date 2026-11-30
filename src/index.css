@@ -906,11 +906,51 @@ select:focus {
   }
 }
 
-/* Native Capacitor platform specific tuning */
+/* Native Capacitor platform specific tuning (applies to both phones and Android/iOS tablets) */
 html.is-capacitor {
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+html.is-capacitor *,
+html.is-capacitor *::before,
+html.is-capacitor *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.is-capacitor a,
+html.is-capacitor button,
+html.is-capacitor input,
+html.is-capacitor select,
+html.is-capacitor textarea,
+html.is-capacitor [role="button"],
+html.is-capacitor .cursor-pointer {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.is-capacitor .blur-3xl,
+html.is-capacitor .blur-2xl {
+  filter: none !important;
+  opacity: 0.35;
+}
+
+html.is-capacitor .shadow-2xl {
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.28) !important;
+}
+
+html.is-capacitor main,
+html.is-capacitor .overflow-y-auto,
+html.is-capacitor .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+html.is-capacitor .capacitor-list-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 155px;
 }
 
 /* Ensure zero IME composition lag, instant backspace/erase, and clean text selection inside Capacitor Android inputs */

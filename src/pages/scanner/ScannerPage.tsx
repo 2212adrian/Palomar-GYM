@@ -36,7 +36,7 @@ import {
   FlashlightOff,
   Barcode as BarcodeIcon,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useMotionValue, animate } from 'motion/react';
 import { toast } from 'react-toastify';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -161,11 +161,19 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     quantity: number;
   } | null>(null);
   const [isCartModalOpen, setIsCartModalOpen] = useState(false);
-  const [cartSheetHeight, setCartSheetHeight] = useState<number>(72);
-  const [isDraggingCartSheet, setIsDraggingCartSheet] = useState<boolean>(false);
+  const [isMobileCartViewport, setIsMobileCartViewport] = useState<boolean>(
+    typeof window !== 'undefined' ? window.innerWidth < 640 : true
+  );
+  const [isCartSheetExpanded, setIsCartSheetExpanded] = useState<boolean>(false);
+  const getRestingCartY = () =>
+    typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.28) : 220;
+  const [snappedCartOffsetPx, setSnappedCartOffsetPx] = useState<number>(() =>
+    getRestingCartY()
+  );
+  const cartSheetY = useMotionValue<number>(getRestingCartY());
   const isDraggingCartRef = useRef<boolean>(false);
   const cartPointerStartYRef = useRef<number>(0);
-  const cartStartHeightRef = useRef<number>(72);
+  const cartStartYRef = useRef<number>(getRestingCartY());
   const cartHasMovedRef = useRef<boolean>(false);
   const [salePaymentMethod, setSalePaymentMethod] = useState<'Cash' | 'GCash'>(
     'Cash'
@@ -203,13 +211,21 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
 
   const [isSubmittingCheckIn, setIsSubmittingCheckIn] = useState(false);
 
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobileCartViewport(window.innerWidth < 640);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   // Reset states when opened/closed
   useEffect(() => {
     if (!isOpen) {
       setProductCart([]);
       setLastScannedProduct(null);
       setIsCartModalOpen(false);
-      setCartSheetHeight(72);
+      setIsCartSheetExpanded(false);
       setScanResult(null);
       setScanFeedback('idle');
       setIsSwitchingCamera(false);
@@ -218,14 +234,30 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   }, [isOpen]);
 
   useEffect(() => {
-    if (isCartModalOpen) {
-      setCartSheetHeight(72);
-      setIsDraggingCartSheet(false);
-      isDraggingCartRef.current = false;
+    if (!isCartModalOpen) return;
+    isDraggingCartRef.current = false;
+    if (!isMobileCartViewport) {
+      cartSheetY.set(0);
+      setSnappedCartOffsetPx(0);
+      setIsCartSheetExpanded(false);
+      return;
     }
-  }, [isCartModalOpen]);
+    const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const restingY = Math.round(screenH * 0.28);
+    setIsCartSheetExpanded(false);
+    setSnappedCartOffsetPx(restingY);
+    cartSheetY.set(screenH);
+    const controls = animate(cartSheetY, restingY, {
+      type: 'spring',
+      damping: 30,
+      stiffness: 340,
+      mass: 0.85,
+    });
+    return () => controls.stop();
+  }, [isCartModalOpen, isMobileCartViewport, cartSheetY]);
 
   const handleCartPointerDown = (e: React.PointerEvent) => {
+    if (!isMobileCartViewport) return;
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (
@@ -241,53 +273,80 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     } catch {}
 
+    cartSheetY.stop();
     isDraggingCartRef.current = true;
     cartHasMovedRef.current = false;
-    setIsDraggingCartSheet(true);
     cartPointerStartYRef.current = e.clientY;
-    cartStartHeightRef.current = cartSheetHeight;
+    cartStartYRef.current = cartSheetY.get();
   };
 
   const handleCartPointerMove = (e: React.PointerEvent) => {
     if (!isDraggingCartRef.current) return;
-    const currentY = e.clientY;
-    const deltaPx = cartPointerStartYRef.current - currentY;
+    const deltaY = e.clientY - cartPointerStartYRef.current;
 
-    if (Math.abs(deltaPx) > 4) {
+    if (Math.abs(deltaY) > 4) {
       cartHasMovedRef.current = true;
     }
 
     const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const deltaPercent = (deltaPx / screenH) * 100;
-    const nextPercent = Math.max(
-      20,
-      Math.min(96, cartStartHeightRef.current + deltaPercent)
-    );
-    setCartSheetHeight(nextPercent);
+    const maxDragY = Math.round(screenH * 0.85);
+    const nextY = Math.max(0, Math.min(maxDragY, cartStartYRef.current + deltaY));
+    cartSheetY.set(nextY);
   };
 
   const handleCartPointerUp = (e: React.PointerEvent) => {
     if (!isDraggingCartRef.current) return;
     isDraggingCartRef.current = false;
-    setIsDraggingCartSheet(false);
 
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {}
 
+    const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const currentY = cartSheetY.get();
+    const restingY = Math.round(screenH * 0.28);
+
     if (!cartHasMovedRef.current) {
-      setCartSheetHeight((prev) => (prev <= 75 ? 96 : 72));
+      const expanding = currentY > screenH * 0.12;
+      const targetY = expanding ? 0 : restingY;
+      setIsCartSheetExpanded(expanding);
+      setSnappedCartOffsetPx(targetY);
+      animate(cartSheetY, targetY, {
+        type: 'spring',
+        damping: 30,
+        stiffness: 360,
+        mass: 0.85,
+      });
       return;
     }
 
-    setCartSheetHeight((current) => {
-      if (current < 48) {
+    const visiblePercent = ((screenH - currentY) / screenH) * 100;
+
+    if (visiblePercent < 48) {
+      animate(cartSheetY, screenH, {
+        duration: 0.18,
+        ease: 'easeIn',
+      }).then(() => {
         setIsCartModalOpen(false);
-        return 72;
-      }
-      if (current > 88) return 96;
-      return Math.round(current);
-    });
+      });
+      return;
+    }
+
+    if (visiblePercent > 88) {
+      setIsCartSheetExpanded(true);
+      setSnappedCartOffsetPx(0);
+      animate(cartSheetY, 0, {
+        type: 'spring',
+        damping: 30,
+        stiffness: 360,
+        mass: 0.85,
+      });
+      return;
+    }
+
+    const clampedY = Math.round(currentY);
+    setIsCartSheetExpanded(false);
+    setSnappedCartOffsetPx(clampedY);
   };
 
   // Fetch rates
@@ -2021,18 +2080,23 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
           >
             <motion.div
               key="scanner-cart-sheet"
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
+              initial={isMobileCartViewport ? false : { y: 24, opacity: 0 }}
+              animate={isMobileCartViewport ? undefined : { y: 0, opacity: 1 }}
+              exit={isMobileCartViewport ? { y: '100%' } : { y: 24, opacity: 0 }}
               transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              style={{ height: `${cartSheetHeight}dvh` }}
+              style={
+                isMobileCartViewport
+                  ? {
+                      y: cartSheetY,
+                      height: '100dvh',
+                      paddingBottom: `${snappedCartOffsetPx}px`,
+                      willChange: 'transform',
+                    }
+                  : undefined
+              }
               onClick={(e) => e.stopPropagation()}
-              className={`w-full sm:max-w-lg sm:!h-auto sm:max-h-[85vh] bg-zinc-900 border-t sm:border border-emerald-500/40 shadow-2xl flex flex-col overflow-hidden relative text-left ${
-                isDraggingCartSheet
-                  ? '!transition-none'
-                  : 'transition-[height,border-radius] duration-200 ease-out'
-              } ${
-                cartSheetHeight >= 95
+              className={`w-full sm:max-w-lg sm:!h-auto sm:max-h-[85vh] sm:!pb-0 bg-zinc-900 border-t sm:border border-emerald-500/40 shadow-2xl flex flex-col overflow-hidden relative text-left [contain:layout_style] transition-[border-radius] duration-200 ease-out ${
+                isCartSheetExpanded
                   ? 'rounded-none sm:rounded-3xl'
                   : 'rounded-t-3xl sm:rounded-3xl'
               }`}
