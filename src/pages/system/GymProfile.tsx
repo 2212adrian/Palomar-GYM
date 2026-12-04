@@ -462,10 +462,13 @@ export const GymProfile: React.FC = () => {
 
   const handleOpenLivePreview = () => {
     try {
-      const win = window.open('/login?preview=true', '_blank');
-      if (!win || win.closed || typeof win.closed === 'undefined') {
-        window.location.href = '/login?preview=true';
-      }
+      const link = document.createElement('a');
+      link.href = '/login?preview=true';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     } catch {
       window.location.href = '/login?preview=true';
     }

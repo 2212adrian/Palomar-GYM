@@ -10,6 +10,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
+import { useModalDraftStore } from '../../stores/useModalDraftStore';
 import { supabase } from '../../lib/supabase/client';
 import { logAudit } from '../../lib/supabase/audit';
 import { useResponsiveItemsPerPage } from '../../lib/useResponsiveItemsPerPage';
@@ -102,11 +103,7 @@ export const IncidentReports: React.FC = () => {
 
   // Safe, case-insensitive role check
   const roleString = String(
-    profile?.role ||
-      user?.app_metadata?.role ||
-      user?.user_metadata?.role ||
-      (user as any)?.role ||
-      ''
+    profile?.role || user?.app_metadata?.role || ''
   )
     .toLowerCase()
     .trim();
@@ -238,6 +235,25 @@ export const IncidentReports: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  useEffect(() => {
+    if (!showModal || isEditing) return;
+    useModalDraftStore.getState().setDraft(location.pathname, 'incident-create', {
+      formTitle,
+      formDescription,
+      formPriority,
+      formTags,
+    });
+  }, [showModal, isEditing, location.pathname, formTitle, formDescription, formPriority, formTags]);
+
+  const clearIncidentCreateDraft = useCallback(() => {
+    useModalDraftStore.getState().clearDraft(location.pathname, 'incident-create');
+    setFormTitle('');
+    setFormDescription('');
+    setFormPriority('Medium');
+    setFormTags([]);
+    setTagInput('');
+  }, [location.pathname]);
+
   const openCreateModal = useCallback(() => {
     if (isAdmin) {
       toast.info(
@@ -246,12 +262,26 @@ export const IncidentReports: React.FC = () => {
       return;
     }
     setIsEditing(false);
-    setFormTitle('');
-    setFormDescription('');
-    setFormPriority('Medium');
-    setFormTags([]);
+    const saved = useModalDraftStore.getState().getDraft<{
+      formTitle?: string;
+      formDescription?: string;
+      formPriority?: 'Low' | 'Medium' | 'High';
+      formTags?: string[];
+    }>(location.pathname, 'incident-create');
+
+    if (saved) {
+      setFormTitle(saved.formTitle || '');
+      setFormDescription(saved.formDescription || '');
+      setFormPriority(saved.formPriority || 'Medium');
+      setFormTags(Array.isArray(saved.formTags) ? saved.formTags : []);
+    } else {
+      setFormTitle('');
+      setFormDescription('');
+      setFormPriority('Medium');
+      setFormTags([]);
+    }
     setShowModal(true);
-  }, [isAdmin]);
+  }, [isAdmin, location.pathname]);
 
   // Load members for emergency lookup and member selection (powered by IndexedDB cache)
   const fetchMembersForLookup = async () => {
@@ -700,6 +730,7 @@ export const IncidentReports: React.FC = () => {
           toast.success('Incident report saved offline (queued for sync).');
         }
 
+        if (!isEditing) clearIncidentCreateDraft();
         setShowModal(false);
       } catch {
         toast.error('Failed to stage offline incident report.');
@@ -773,45 +804,113 @@ export const IncidentReports: React.FC = () => {
         }
       }
 
+      if (!isEditing) clearIncidentCreateDraft();
       setShowModal(false);
       sessionStorage.removeItem(cacheKey);
       fetchIncidentReports();
       useNotificationStore
         .getState()
         .fetchNotifications(user?.email, roleString, true);
-    } catch {
-      // Graceful offline fallback if network drops during submission
+    } catch (err: any) {
+      const errCode = String(err?.code || '').toUpperCase();
+      const errStatus = Number(err?.status || err?.statusCode || 0);
+      const errMsg = String(err?.message || '').toLowerCase();
+      const isPermissionOrDbError =
+        errCode === '42501' ||
+        errCode.startsWith('PGRST') ||
+        errCode === '23505' ||
+        errCode === '23503' ||
+        errStatus === 400 ||
+        errStatus === 401 ||
+        errStatus === 403 ||
+        errMsg.includes('permission') ||
+        errMsg.includes('policy') ||
+        errMsg.includes('rls') ||
+        errMsg.includes('violates') ||
+        errMsg.includes('forbidden') ||
+        errMsg.includes('unauthorized');
+      const isTransientNetError =
+        !isPermissionOrDbError &&
+        ((typeof navigator !== 'undefined' && !navigator.onLine) ||
+          errMsg.includes('failed to fetch') ||
+          errMsg.includes('networkerror') ||
+          errMsg.includes('network request failed') ||
+          errMsg.includes('err_internet_disconnected') ||
+          errMsg.includes('load failed') ||
+          errMsg.includes('timeout') ||
+          errMsg.includes('econnrefused'));
+
+      if (!isTransientNetError) {
+        toast.error(
+          err?.message || 'Permission denied or submission failed. Please verify your access and data.'
+        );
+        return;
+      }
+
+      // Graceful offline fallback only if genuine network drop during submission
       try {
-        const offlineId = `offline-inc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        const newReport: IncidentReport = {
-          id: offlineId,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          created_by: user?.id || 'offline-user',
-          staff_name: staffName,
-          title: titleClean,
-          description: descClean,
-          tags: formTags,
-          status: 'Unread',
-          priority: formPriority,
-          is_archived: false,
-          read_at: null,
-          read_by: null,
-        };
+        if (isEditing && selectedReport) {
+          const updatedReport: IncidentReport = {
+            ...selectedReport,
+            title: titleClean,
+            description: descClean,
+            priority: formPriority,
+            tags: formTags,
+            updated_at: new Date().toISOString(),
+          };
+          await stagePendingTransaction({
+            type: 'incident_update',
+            payload: {
+              id: selectedReport.id,
+              title: titleClean,
+              description: descClean,
+              priority: formPriority,
+              tags: formTags,
+              updated_at: updatedReport.updated_at,
+            },
+          });
+          const updatedList = reports.map((r) =>
+            r.id === selectedReport.id ? updatedReport : r
+          );
+          setReports(updatedList);
+          setSelectedReport(updatedReport);
+          sessionStorage.setItem(cacheKey, JSON.stringify(updatedList));
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(updatedList));
+          } catch {}
+          toast.success('Report updated offline (queued for sync).');
+        } else {
+          const offlineId = `offline-inc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          const newReport: IncidentReport = {
+            id: offlineId,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            created_by: user?.id || 'offline-user',
+            staff_name: staffName,
+            title: titleClean,
+            description: descClean,
+            tags: formTags,
+            status: 'Unread',
+            priority: formPriority,
+            is_archived: false,
+            read_at: null,
+            read_by: null,
+          };
 
-        stagePendingTransaction({
-          type: 'incident_create',
-          payload: newReport,
-        });
+          await stagePendingTransaction({
+            type: 'incident_create',
+            payload: newReport,
+          });
 
-        const updatedList = [newReport, ...reports];
-        setReports(updatedList);
-        sessionStorage.setItem(cacheKey, JSON.stringify(updatedList));
-        try {
-          localStorage.setItem(cacheKey, JSON.stringify(updatedList));
-        } catch {}
+          const updatedList = [newReport, ...reports];
+          setReports(updatedList);
+          sessionStorage.setItem(cacheKey, JSON.stringify(updatedList));
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(updatedList));
+          } catch {}
 
-        toast.success('Incident report saved offline (queued for sync).');
+          toast.success('Incident report saved offline (queued for sync).');
+        }
         setShowModal(false);
       } catch {
         toast.error('Submission failed. Please verify your data.');
@@ -917,10 +1016,41 @@ export const IncidentReports: React.FC = () => {
             : r
         )
       );
-    } catch {
-      // Fallback: If network failed during status change, stage offline
+    } catch (err: any) {
+      const errCode = String(err?.code || '').toUpperCase();
+      const errStatus = Number(err?.status || err?.statusCode || 0);
+      const errMsg = String(err?.message || '').toLowerCase();
+      const isPermissionOrDbError =
+        errCode === '42501' ||
+        errCode.startsWith('PGRST') ||
+        errStatus === 400 ||
+        errStatus === 401 ||
+        errStatus === 403 ||
+        errMsg.includes('permission') ||
+        errMsg.includes('policy') ||
+        errMsg.includes('rls') ||
+        errMsg.includes('violates') ||
+        errMsg.includes('forbidden') ||
+        errMsg.includes('unauthorized');
+      const isTransientNetError =
+        !isPermissionOrDbError &&
+        ((typeof navigator !== 'undefined' && !navigator.onLine) ||
+          errMsg.includes('failed to fetch') ||
+          errMsg.includes('networkerror') ||
+          errMsg.includes('network request failed') ||
+          errMsg.includes('err_internet_disconnected') ||
+          errMsg.includes('load failed') ||
+          errMsg.includes('timeout') ||
+          errMsg.includes('econnrefused'));
+
+      if (!isTransientNetError) {
+        toast.error(err?.message || 'Permission denied or failed to update report status.');
+        return;
+      }
+
+      // Fallback only if genuine network drop during status change
       try {
-        stagePendingTransaction({
+        await stagePendingTransaction({
           type: 'incident_update',
           payload: {
             id,
@@ -2757,12 +2887,15 @@ const handleBulkAction = async (
         createPortal(
           <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
             <div
-              className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+              className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs"
               onClick={() => setShowModal(false)}
             />
-            <div className="bg-white dark:bg-[#161920] border border-slate-200 dark:border-white/10 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden relative z-10 max-h-[90vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-white/5 flex items-center justify-between shrink-0">
-                <h3 className="font-heading text-xs tracking-widest uppercase text-slate-900 dark:text-slate-100">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="modal-readable-surface bg-white dark:bg-[#17191c] border border-slate-300/90 dark:border-slate-700/80 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden relative z-10 max-h-[90vh] flex flex-col"
+            >
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+                <h3 className="font-heading text-xs sm:text-sm font-black tracking-widest uppercase text-slate-900 dark:text-slate-100">
                   {isEditing
                     ? 'Modify Incident Report'
                     : 'Draft New Incident Report'}
@@ -2935,8 +3068,11 @@ const handleBulkAction = async (
                 <div className="flex items-center justify-end gap-2 border-t border-slate-200 dark:border-white/5 pt-4 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setShowModal(false)}
-                    className="px-4 py-2 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-300 bg-white dark:bg-slate-800 hover:opacity-90 rounded-xl text-[10px] font-heading tracking-wider uppercase cursor-pointer"
+                    onClick={() => {
+                      if (!isEditing) clearIncidentCreateDraft();
+                      setShowModal(false);
+                    }}
+                    className="px-4 py-2 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:opacity-90 rounded-xl text-[10px] font-heading tracking-wider uppercase cursor-pointer"
                   >
                     Cancel
                   </button>

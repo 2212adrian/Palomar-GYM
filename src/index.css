@@ -993,39 +993,41 @@ html.is-capacitor [contenteditable='true'] {
   }
 }
 
+/* Global modal readability contrast safeguards (light & dark) */
+.modal-readable-surface label,
+.modal-readable-surface .text-slate-400 {
+  color: #475569;
+}
+
+.dark .modal-readable-surface label,
+.dark .modal-readable-surface .text-slate-400,
+.dark .modal-readable-surface .text-slate-500 {
+  color: #cbd5e1;
+}
+
 @media (min-width: 768px) {
-  /* Standard readable desktop baseline (applied unless Compact is chosen) */
+  /* Lift sub-11px labels slightly for legibility without breaking container geometry */
   html:not(.display-scale-compact) .text-\[8px\],
   html:not(.display-scale-compact) .text-\[8\.5px\],
   html:not(.display-scale-compact) .text-\[9px\],
   html:not(.display-scale-compact) .text-\[9\.5px\],
   html:not(.display-scale-compact) .text-\[10px\],
   html:not(.display-scale-compact) .text-\[10\.5px\] {
-    font-size: 0.75rem !important; /* 12px at Standard, ~14px on Projector */
-    line-height: 1.35 !important;
+    font-size: 0.7rem !important;
+    line-height: 1.3 !important;
   }
 
   html:not(.display-scale-compact) .text-\[11px\] {
-    font-size: 0.8125rem !important; /* 13px at Standard, ~15px on Projector */
-    line-height: 1.4 !important;
+    font-size: 0.75rem !important;
+    line-height: 1.35 !important;
   }
 
-  /* Projector / Large mode boosts body copy & table readability cleanly */
+  /* Avoid double-scaling text-xs / text-sm in projector mode since --desktop-root-size already scales rem */
   html.display-scale-projector body {
     font-size: 1rem;
   }
 
-  html.display-scale-projector .text-xs {
-    font-size: 0.875rem !important; /* ~16px on projector */
-    line-height: 1.45 !important;
-  }
-
-  html.display-scale-projector .text-sm {
-    font-size: 0.96rem !important;
-    line-height: 1.5 !important;
-  }
-
-  /* Sharpen faint gray labels so text never washes out on bright projectors */
+  /* Sharpen faint gray labels so text never washes out on bright projectors or modals */
   html:not(.dark):not(.display-scale-compact) .text-slate-400 {
     color: #475569 !important;
   }
@@ -1043,4 +1045,140 @@ html.is-capacitor [contenteditable='true'] {
     -webkit-backdrop-filter: blur(4px) !important;
   }
 }
+
+/* ==========================================================
+   QR CAMERA CONTAINER OVERRIDES (Extracted from modal JSX)
+   ========================================================== */
+#product-form-qr-reader,
+#fast-intake-qr-reader {
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+#product-form-qr-reader__scan_region,
+#fast-intake-qr-reader__scan_region {
+  width: 100% !important;
+  height: 100% !important;
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  background: transparent !important;
+}
+
+#product-form-qr-reader video,
+#fast-intake-qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: 1rem !important;
+}
+
+#qr-shaded-region,
+#product-form-qr-reader__scan_region svg,
+#product-form-qr-reader__scan_region img,
+#product-form-qr-reader__dashboard,
+#product-form-qr-reader__dashboard_section,
+#product-form-qr-reader__header_message,
+#fast-intake-qr-reader__scan_region svg,
+#fast-intake-qr-reader__scan_region img,
+#fast-intake-qr-reader__dashboard,
+#fast-intake-qr-reader__dashboard_section,
+#fast-intake-qr-reader__header_message {
+  display: none !important;
+}
+
+/* ==========================================================
+   AUTH / LOGIN KEYFRAMES (Extracted from inline HTML styles)
+   ========================================================== */
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes liquidFloat1 {
+  0%,
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(30px, -40px) scale(1.12);
+  }
+}
+@keyframes liquidFloat2 {
+  0%,
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(-35px, 25px) scale(1.18);
+  }
+}
+@keyframes greetingProgress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-liquid-1 {
+  animation: liquidFloat1 16s ease-in-out infinite;
+}
+.animate-liquid-2 {
+  animation: liquidFloat2 20s ease-in-out infinite;
+}
+
+/* ==========================================================
+   DIRECTION-AWARE PAGE TRANSITIONS (Extracted from SystemLayout)
+   ========================================================== */
+@keyframes pageSlideDown {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -48px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pageSlideUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 48px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.page-slide-down {
+  animation: pageSlideDown 480ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  will-change: transform, opacity;
+}
+
+.page-slide-up {
+  animation: pageSlideUp 480ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  will-change: transform, opacity;
+}
+
 

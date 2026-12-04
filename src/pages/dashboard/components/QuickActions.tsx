@@ -69,11 +69,11 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
           </div>
 
           <div className="mt-2.5 min-w-0">
-            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between">
-              <span className="truncate">Scan Member</span>
+            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between gap-1.5">
+              <span className="break-words">Scan Member</span>
               <ArrowRight className="w-3 h-3 opacity-70 group-hover:translate-x-1 group-hover:opacity-100 transition-all shrink-0" />
             </div>
-            <p className="text-[10px] text-blue-100 opacity-90 truncate mt-0.5">
+            <p className="text-[10px] text-blue-100 opacity-90 leading-snug break-words mt-0.5">
               QR / Card Entry
             </p>
           </div>
@@ -83,7 +83,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
         <button
           id="btn-quick-new-sale"
           onClick={onNewSaleClick || (() => navigate('/sales'))}
-          className="group col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-blue-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-blue-300 dark:hover:border-blue-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer"
+          className="group col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-blue-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-blue-300 dark:hover:border-blue-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer min-w-0"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="w-8 h-8 rounded-lg bg-blue-100/80 dark:bg-blue-950/60 text-[#123c73] dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -92,11 +92,11 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
           </div>
 
           <div className="mt-2.5 min-w-0">
-            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between">
-              <span className="truncate">POS Sale</span>
+            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between gap-1.5">
+              <span className="break-words">POS Sale</span>
               <ArrowRight className="w-3 h-3 text-slate-400 group-hover:translate-x-1 group-hover:text-[#123c73] dark:group-hover:text-blue-400 transition-all shrink-0" />
             </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+            <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-snug break-words mt-0.5">
               Retail & Drinks
             </p>
           </div>
@@ -106,7 +106,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
         <button
           id="btn-quick-add-member"
           onClick={onAddMemberClick || (() => navigate('/members/list'))}
-          className="group col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-emerald-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer"
+          className="group col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-emerald-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer min-w-0"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="w-8 h-8 rounded-lg bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -115,11 +115,11 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
           </div>
 
           <div className="mt-2.5 min-w-0">
-            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between">
-              <span className="truncate">Member List</span>
+            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between gap-1.5">
+              <span className="break-words">Member List</span>
               <ArrowRight className="w-3 h-3 text-slate-400 group-hover:translate-x-1 group-hover:text-emerald-600 transition-all shrink-0" />
             </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+            <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-snug break-words mt-0.5">
               Add / Manage
             </p>
           </div>
@@ -129,7 +129,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
         <button
           id="btn-quick-new-subscription"
           onClick={onNewSubscriptionClick || (() => navigate('/logbook'))}
-          className="group col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-sky-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-sky-300 dark:hover:border-sky-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer"
+          className="group col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-sky-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-sky-300 dark:hover:border-sky-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer min-w-0"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="w-8 h-8 rounded-lg bg-sky-100/80 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -138,11 +138,11 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
           </div>
 
           <div className="mt-2.5 min-w-0">
-            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between">
-              <span className="truncate">Subscriptions</span>
+            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between gap-1.5">
+              <span className="break-words">Subscriptions</span>
               <ArrowRight className="w-3 h-3 text-slate-400 group-hover:translate-x-1 group-hover:text-sky-600 transition-all shrink-0" />
             </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+            <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-snug break-words mt-0.5">
               Plans & Logbook
             </p>
           </div>
@@ -152,7 +152,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
         <button
           id="btn-quick-cash-register"
           onClick={onCashRegisterClick || (() => navigate('/cash'))}
-          className="group col-span-2 sm:col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-amber-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-amber-300 dark:hover:border-amber-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer"
+          className="group col-span-2 sm:col-span-1 bg-slate-50 dark:bg-[#1e232d] hover:bg-amber-50/70 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 hover:border-amber-300 dark:hover:border-amber-500/40 transition-all text-left flex flex-col justify-between active:scale-[0.97] cursor-pointer min-w-0"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="w-8 h-8 rounded-lg bg-amber-100/80 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -170,11 +170,11 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
           </div>
 
           <div className="mt-2.5 min-w-0">
-            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between">
-              <span className="truncate">Cash Drawer</span>
+            <div className="text-xs font-black uppercase font-heading leading-tight flex items-center justify-between gap-1.5">
+              <span className="break-words">Cash Drawer</span>
               <ArrowRight className="w-3 h-3 text-slate-400 group-hover:translate-x-1 group-hover:text-amber-600 transition-all shrink-0" />
             </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+            <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-snug break-words mt-0.5">
               In / Out & Balancing
             </p>
           </div>

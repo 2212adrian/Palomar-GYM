@@ -511,56 +511,12 @@ export default function Settings() {
 
   return (
     <div
-      className={`mx-auto pt-4 pb-1 ${
+      className={`mx-auto pt-3 pb-1 ${
         activeTabId === 'audit' ? 'px-0 sm:px-3' : 'px-4 sm:px-3'
-      } xl:pt-4 xl:px-4 xl:pb-2 max-w-full w-full h-auto xl:h-[calc(100vh-7.5rem)] xl:max-h-[820px] xl:min-h-[580px] flex flex-col overflow-visible xl:overflow-hidden relative`}
+      } xl:pt-2 xl:px-4 xl:pb-1 max-w-full w-full h-auto xl:h-[calc(100vh-8.75rem)] xl:max-h-[760px] xl:min-h-[480px] flex flex-col overflow-visible xl:overflow-hidden relative`}
     >
-      <style>{`
-        @keyframes pageSlideDown {
-          0% {
-            opacity: 0;
-            transform: translate3d(0, -48px, 0);
-          }
-          100% {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
-        @keyframes pageSlideUp {
-          0% {
-            opacity: 0;
-            transform: translate3d(0, 48px, 0);
-          }
-          100% {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
-        .page-slide-down {
-          animation: pageSlideDown 480ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
-          will-change: transform, opacity;
-        }
-        .page-slide-up {
-          animation: pageSlideUp 480ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
-          will-change: transform, opacity;
-        }
-        @keyframes slideUp {
-          from {
-            opacity: 0;
-            transform: translateY(8px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-slide-up {
-          animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-      `}</style>
-
       {/* Header */}
-      <div className="hidden xl:flex items-center justify-between gap-4 mb-6 shrink-0">
+      <div className="hidden xl:flex items-center justify-between gap-4 mb-4 shrink-0">
         <div>
           <h1 className="text-xl font-heading tracking-widest text-slate-900 dark:text-slate-100 uppercase">
             System Settings
@@ -583,13 +539,16 @@ export default function Settings() {
             }
             aria-label="Toggle Light Theme"
             aria-pressed={theme === 'light'}
-            className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
+            className={`group h-11 px-3 rounded-xl border flex items-center justify-center transition-all duration-300 cursor-pointer active:scale-95 overflow-hidden ${
               theme === 'light'
                 ? 'bg-blue-600 text-white border-blue-500 shadow-[0_0_16px_rgba(37,99,235,0.65)] ring-2 ring-blue-500/35'
                 : 'bg-white dark:bg-zinc-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-zinc-800 hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 shadow-none'
             }`}
           >
             <Sun className="w-4 h-4 shrink-0" />
+            <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[140px] group-hover:opacity-100 group-hover:ml-2 group-focus-visible:max-w-[140px] group-focus-visible:opacity-100 group-focus-visible:ml-2 whitespace-nowrap text-xs font-semibold transition-all duration-300">
+              Light Theme
+            </span>
           </button>
 
           <button
@@ -610,13 +569,16 @@ export default function Settings() {
             }
             aria-label="Toggle Standard Heading Font"
             aria-pressed={isSystemHeadingFont}
-            className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
+            className={`group h-11 px-3 rounded-xl border flex items-center justify-center transition-all duration-300 cursor-pointer active:scale-95 overflow-hidden ${
               isSystemHeadingFont
                 ? 'bg-blue-600 text-white border-blue-500 shadow-[0_0_16px_rgba(37,99,235,0.65)] ring-2 ring-blue-500/35'
                 : 'bg-white dark:bg-zinc-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-zinc-800 hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 shadow-none'
             }`}
           >
             <Type className="w-4 h-4 shrink-0" />
+            <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[150px] group-hover:opacity-100 group-hover:ml-2 group-focus-visible:max-w-[150px] group-focus-visible:opacity-100 group-focus-visible:ml-2 whitespace-nowrap text-xs font-semibold transition-all duration-300">
+              Standard Heading
+            </span>
           </button>
 
           <button
@@ -637,7 +599,7 @@ export default function Settings() {
             }
             aria-label="Toggle Battery Saving Mode"
             aria-pressed={isBatterySaver}
-            className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
+            className={`group h-11 px-3 rounded-xl border flex items-center justify-center transition-all duration-300 cursor-pointer active:scale-95 overflow-hidden ${
               isBatterySaver
                 ? 'bg-blue-600 text-white border-blue-500 shadow-[0_0_16px_rgba(37,99,235,0.65)] ring-2 ring-blue-500/35'
                 : 'bg-white dark:bg-zinc-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-zinc-800 hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 shadow-none'
@@ -648,12 +610,15 @@ export default function Settings() {
                 isBatterySaver ? 'fill-white text-white' : ''
               }`}
             />
+            <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[165px] group-hover:opacity-100 group-hover:ml-2 group-focus-visible:max-w-[165px] group-focus-visible:opacity-100 group-focus-visible:ml-2 whitespace-nowrap text-xs font-semibold transition-all duration-300">
+              Battery Saving Mode
+            </span>
           </button>
         </div>
       </div>
 
       {/* Main Split-View Area */}
-      <div className="flex flex-col xl:flex-row gap-8 flex-1 min-h-0 overflow-visible xl:overflow-hidden">
+      <div className="flex flex-col xl:flex-row gap-6 flex-1 min-h-0 overflow-visible xl:overflow-hidden">
         {/* Mobile / Tablet Navigation List (Clean flow, no overscroll-contain trapping) */}
         <div
           className={`${
@@ -665,10 +630,10 @@ export default function Settings() {
           </div>
           <div className="flex items-center justify-between gap-3 px-2 sm:px-0 mb-4">
             <div className="min-w-0">
-              <h1 className="text-base font-heading tracking-widest text-slate-900 dark:text-slate-100 uppercase truncate">
+              <h1 className="text-base font-heading tracking-widest text-slate-900 dark:text-slate-100 uppercase break-words">
                 System Settings
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
                 Quick preferences &amp; modules
               </p>
             </div>

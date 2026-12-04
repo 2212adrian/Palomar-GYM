@@ -23,6 +23,7 @@ import {
 import { toast } from 'react-toastify';
 import { useCashSessionStore } from '../../stores/useCashSessionStore';
 import { useAuthStore } from '../../stores/authStore';
+import { useModalDraftStore } from '../../stores/useModalDraftStore';
 import { isSuperAdmin } from '../../constants/auth';
 import {
   openCashSession,
@@ -155,6 +156,12 @@ export const CashManagementPage: React.FC = () => {
       });
 
       toast.info('Cash request rejected.');
+      useModalDraftStore
+        .getState()
+        .clearDraft(
+          typeof window !== 'undefined' ? window.location.pathname : '/cash',
+          `cash-reject:${rejectingTxId}`
+        );
       setRejectingTxId(null);
       setRejectReason('');
       await refreshTransactions();
@@ -386,9 +393,9 @@ export const CashManagementPage: React.FC = () => {
   }, [history, mobileHistoryPage]);
 
   return (
-    <div className="space-y-5 sm:space-y-6 pb-1 font-body text-slate-900 dark:text-white max-w-7xl mx-auto px-1 sm:px-0">
+    <div className="space-y-3 lg:space-y-3.5 pb-1 font-body text-slate-900 dark:text-white max-w-7xl mx-auto px-1 sm:px-0">
       {/* Top Banner & Status Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#12151c] border border-slate-200/90 dark:border-white/10 shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#12151c] border border-slate-200/90 dark:border-white/10 shadow-xs">
         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
           <div
             className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform ${
@@ -612,8 +619,13 @@ export const CashManagementPage: React.FC = () => {
                       type="button"
                       disabled={isProcessingApproval}
                       onClick={() => {
+                        const routePath =
+                          typeof window !== 'undefined' ? window.location.pathname : '/cash';
+                        const savedNote = useModalDraftStore
+                          .getState()
+                          .getDraft<string>(routePath, `cash-reject:${tx.id}`);
                         setRejectingTxId(tx.id);
-                        setRejectReason('');
+                        setRejectReason(savedNote ?? '');
                       }}
                       className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 active:scale-95"
                     >
@@ -657,7 +669,17 @@ export const CashManagementPage: React.FC = () => {
                 rows={2}
                 placeholder="e.g. Unverified receipt, wrong amount, customer payment should be in Logbook..."
                 value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setRejectReason(val);
+                  if (rejectingTxId) {
+                    const routePath =
+                      typeof window !== 'undefined' ? window.location.pathname : '/cash';
+                    useModalDraftStore
+                      .getState()
+                      .setDraft(routePath, `cash-reject:${rejectingTxId}`, val);
+                  }
+                }}
                 autoComplete="off"
                 spellCheck={false}
                 autoCorrect="off"
@@ -668,7 +690,17 @@ export const CashManagementPage: React.FC = () => {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setRejectingTxId(null)}
+                onClick={() => {
+                  if (rejectingTxId) {
+                    const routePath =
+                      typeof window !== 'undefined' ? window.location.pathname : '/cash';
+                    useModalDraftStore
+                      .getState()
+                      .clearDraft(routePath, `cash-reject:${rejectingTxId}`);
+                  }
+                  setRejectReason('');
+                  setRejectingTxId(null);
+                }}
                 className="flex-1 py-2 text-xs"
               >
                 Cancel
@@ -693,7 +725,7 @@ export const CashManagementPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveCashTab('ledger')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-heading font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-heading font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
               activeCashTab === 'ledger'
                 ? 'bg-(--color-primary) text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -705,7 +737,7 @@ export const CashManagementPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveCashTab('history')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-heading font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-heading font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
               activeCashTab === 'history'
                 ? 'bg-(--color-primary) text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -732,11 +764,11 @@ export const CashManagementPage: React.FC = () => {
       {(!isAdmin || activeCashTab === 'ledger') && (
         <>
           {isSessionOpen ? (
-            <div className="space-y-6">
+            <div className="space-y-3.5">
               <CashMetricsCards metrics={metrics} />
 
-              <div className="space-y-3">
-                <div>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-heading font-black uppercase tracking-wider text-slate-900 dark:text-white">
                     SESSION ACTIVITY LEDGER
                   </h3>
@@ -748,15 +780,16 @@ export const CashManagementPage: React.FC = () => {
                   transactions={transactions}
                   isLoading={isLoading}
                   onRefresh={refreshTransactions}
-                />              </div>
+                />
+              </div>
             </div>
           ) : (
             /* Closed State */
-            <div className="bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/10 rounded-2xl p-5 sm:p-8 shadow-xs">
+            <div className="bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-xs">
               {isOffline ? (
-                <div className="max-w-md mx-auto text-center py-8 space-y-4">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto shadow-xs">
-                    <WifiOff className="w-7 h-7 sm:w-8 sm:h-8" />
+                <div className="max-w-md mx-auto text-center py-4 space-y-3">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto shadow-xs">
+                    <WifiOff className="w-6 h-6 sm:w-7 sm:h-7" />
                   </div>
 
                   <div className="space-y-1.5">
@@ -774,26 +807,26 @@ export const CashManagementPage: React.FC = () => {
                   </div>
                 </div>
               ) : isAdmin ? (
-                <div className="max-w-xl mx-auto text-center space-y-6">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-blue-600/10 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 flex items-center justify-center mx-auto transition-transform hover:scale-105">
-                    <Wallet className="w-7 h-7 sm:w-8 sm:h-8" />
+                <div className="max-w-xl mx-auto text-center space-y-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-600/10 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 flex items-center justify-center mx-auto transition-transform hover:scale-105">
+                    <Wallet className="w-6 h-6" />
                   </div>
 
                   <div>
-                    <h3 className="text-lg sm:text-xl font-heading font-black text-slate-900 dark:text-white">
+                    <h3 className="text-base sm:text-lg font-heading font-black text-slate-900 dark:text-white">
                       START NEW CASH SESSION
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-md mx-auto">
                       Start today's cash session by setting the physical opening float in the cash drawer.
                     </p>
                   </div>
 
                   <form
                     onSubmit={handleStartSession}
-                    className="space-y-4 sm:space-y-5 text-left"
+                    className="space-y-3 text-left"
                   >
                     <div>
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center justify-between mb-1.5">
                         <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                           Opening Float Amount (₱) *
                         </label>
@@ -828,18 +861,18 @@ export const CashManagementPage: React.FC = () => {
                           autoComplete="off"
                           spellCheck={false}
                           autoCorrect="off"
-                          className="w-full pl-10 pr-4 py-3 sm:py-3.5 bg-slate-50 dark:bg-[#0c0e12] border border-slate-200 dark:border-white/10 rounded-2xl text-xl font-heading font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-[#0c0e12] border border-slate-200 dark:border-white/10 rounded-2xl text-lg sm:text-xl font-heading font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-2">
                         {lastCountedCash !== null && (
                           <button
                             type="button"
                             onClick={() =>
                               setOpeningFloatInput(lastCountedCash.toString())
                             }
-                            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-150 active:scale-95 flex items-center gap-1.5 ${
+                            className={`px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold transition-all duration-150 active:scale-95 flex items-center gap-1.5 ${
                               openingFloatInput === lastCountedCash.toString()
                                 ? 'bg-emerald-600 text-white shadow-xs'
                                 : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
@@ -855,7 +888,7 @@ export const CashManagementPage: React.FC = () => {
                             type="button"
                             key={preset}
                             onClick={() => setOpeningFloatInput(preset.toString())}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-150 active:scale-95 ${
+                            className={`px-3 py-1 rounded-xl text-xs font-bold transition-all duration-150 active:scale-95 ${
                               openingFloatInput === preset.toString()
                                 ? 'bg-(--color-primary) text-white shadow-xs'
                                 : 'bg-slate-100 hover:bg-slate-200 dark:bg-[#161920] dark:hover:bg-[#1e232d] text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/10'
@@ -868,25 +901,25 @@ export const CashManagementPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
                         Session Notes (Optional)
                       </label>
                       <textarea
-                        rows={2}
+                        rows={1}
                         placeholder="e.g. Morning shift opener, change fund replenished..."
                         value={openingNotes}
                         onChange={(e) => setOpeningNotes(e.target.value)}
                         autoComplete="off"
                         spellCheck={false}
                         autoCorrect="off"
-                        className="w-full px-4 py-3 bg-slate-50 dark:bg-[#0c0e12] border border-slate-200 dark:border-white/10 rounded-2xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                        className="w-full px-3.5 py-2 bg-slate-50 dark:bg-[#0c0e12] border border-slate-200 dark:border-white/10 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
                       />
                     </div>
 
                     <Button
                       type="submit"
                       loading={isOpeningSession}
-                      className="w-full py-3.5 sm:py-4 text-xs sm:text-sm font-heading font-black tracking-wider shadow-sm transition-all duration-150 active:scale-[0.99] bg-(--color-primary) hover:bg-(--color-primary-hover) text-white"
+                      className="w-full py-2.5 sm:py-3 text-xs sm:text-sm font-heading font-black tracking-wider shadow-sm transition-all duration-150 active:scale-[0.99] bg-(--color-primary) hover:bg-(--color-primary-hover) text-white"
                     >
                       <Play className="w-4 h-4 mr-1.5" />
                       OPEN TODAY'S CASH SESSION
@@ -894,9 +927,9 @@ export const CashManagementPage: React.FC = () => {
                   </form>
                 </div>
               ) : (
-                <div className="max-w-md mx-auto text-center py-8 space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto">
-                    <Lock className="w-7 h-7" />
+                <div className="max-w-md mx-auto text-center py-4 space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6" />
                   </div>
                   <h3 className="text-base font-heading font-black">
                     CASH SESSION IS CURRENTLY CLOSED
@@ -996,7 +1029,7 @@ export const CashManagementPage: React.FC = () => {
                           <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
                             Staff / Handler
                           </p>
-                          <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          <p className="font-semibold text-slate-800 dark:text-slate-200 break-words leading-snug">
                             {singleStaff
                               ? opened || closed || '-'
                               : `${opened} → ${closed}`}
@@ -1006,7 +1039,7 @@ export const CashManagementPage: React.FC = () => {
                           <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
                             Float → Counted
                           </p>
-                          <p className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                          <p className="font-mono font-bold text-slate-700 dark:text-slate-300 tabular-nums">
                             ₱{Number(s.opening_float || 0).toFixed(2)} →{' '}
                             <span className="text-slate-900 dark:text-white">
                               ₱{Number(s.closing_actual_cash || 0).toFixed(2)}
@@ -1015,8 +1048,8 @@ export const CashManagementPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <span className="truncate">
+                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-2">
+                        <span className="break-words">
                           Closed:{' '}
                           {s.closed_at
                             ? format(new Date(s.closed_at), 'MMM d, h:mm a')

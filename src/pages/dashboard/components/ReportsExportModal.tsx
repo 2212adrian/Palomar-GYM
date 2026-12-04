@@ -40,6 +40,7 @@ import type {
   RevenueTimelinePoint,
 } from '../types';
 import { formatPHP } from '../dashboardService';
+import { sanitizeCsvCell } from '../../../lib/securityUtils';
 
 // Helper to format payment method and GCash reference
 const formatPaymentWithRef = (
@@ -1332,14 +1333,27 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
       let csvContent = '\uFEFF'; // UTF-8 BOM for Microsoft Excel
       const nowStr = format(new Date(), 'yyyy-MM-dd HH:mm:ss');
 
-      csvContent += `WOLF PALOMAR FITNESS GYM - ${selectedCategoryMeta.title.toUpperCase()}\n`;
-      csvContent += `Generated On: ${nowStr}\n`;
-      csvContent += `Reporting Period: ${startDate} to ${endDate}\n`;
-      csvContent += `Total Records: ${categoryStats.count} | Summary Value: PHP ${categoryStats.totalValue.toFixed(2)}\n`;
-      csvContent += `Report Category: ${selectedCategoryMeta.badge}\n\n`;
+      const csvRow = (cells: unknown[]) => cells.map(sanitizeCsvCell).join(',') + '\n';
+
+      csvContent += csvRow([`WOLF PALOMAR FITNESS GYM - ${selectedCategoryMeta.title.toUpperCase()}`]);
+      csvContent += csvRow([`Generated On: ${nowStr}`]);
+      csvContent += csvRow([`Reporting Period: ${startDate} to ${endDate}`]);
+      csvContent += csvRow([`Total Records: ${categoryStats.count} | Summary Value: PHP ${categoryStats.totalValue.toFixed(2)}`]);
+      csvContent += csvRow([`Report Category: ${selectedCategoryMeta.badge}`]) + '\n';
 
       if (reportType === 'cash') {
-        csvContent += `"Session #","Opened At","Closed At","Opened By","Closed By","Opening Float (PHP)","Expected Cash (PHP)","Counted Cash (PHP)","Discrepancy (PHP)","Denomination Breakdown"\n`;
+        csvContent += csvRow([
+          'Session #',
+          'Opened At',
+          'Closed At',
+          'Opened By',
+          'Closed By',
+          'Opening Float (PHP)',
+          'Expected Cash (PHP)',
+          'Counted Cash (PHP)',
+          'Discrepancy (PHP)',
+          'Denomination Breakdown',
+        ]);
         liveCashData.forEach((s) => {
           const isClosed = s.status === 'closed' || Boolean(s.closed_at);
           const disc = s.discrepancy !== null && s.discrepancy !== undefined ? Number(s.discrepancy) : null;
@@ -1362,24 +1376,71 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
               ? Number(s.closing_actual_cash).toFixed(2)
               : '-';
           const denoms = getSessionDenominations(s);
-          csvContent += `"${s.session_number}","${s.opened_at || ''}","${s.closed_at || 'In Progress'}","${s.opened_by_name || '-'}","${s.closed_by_name || '-'}","${Number(s.opening_float || 0).toFixed(2)}","${expectedStr}","${countedStr}","${discStr}","${denoms}"\n`;
+          csvContent += csvRow([
+            s.session_number,
+            s.opened_at || '',
+            s.closed_at || 'In Progress',
+            s.opened_by_name || '-',
+            s.closed_by_name || '-',
+            Number(s.opening_float || 0).toFixed(2),
+            expectedStr,
+            countedStr,
+            discStr,
+            denoms,
+          ]);
         });
       } else if (reportType === 'sales') {
-        csvContent += `"Barcode ID","Product Name","Unit Selling Price (PHP)","Units Sold","Gross Sales (PHP)","Current Stock"\n`;
+        csvContent += csvRow([
+          'Barcode ID',
+          'Product Name',
+          'Unit Selling Price (PHP)',
+          'Units Sold',
+          'Gross Sales (PHP)',
+          'Current Stock',
+        ]);
         liveSalesData.forEach((p) => {
-          csvContent += `"${p.barcode}","${p.name}","${p.price.toFixed(2)}","${p.sold}","${p.revenue.toFixed(2)}","${p.stock}"\n`;
+          csvContent += csvRow([
+            p.barcode,
+            p.name,
+            p.price.toFixed(2),
+            p.sold,
+            p.revenue.toFixed(2),
+            p.stock,
+          ]);
         });
       } else if (reportType === 'attendance') {
-        csvContent += `"Customer Name","Access Category","Total Visits (Qty)","Total Fees Paid (PHP)","Latest Check-In","Payment Method"\n`;
+        csvContent += csvRow([
+          'Customer Name',
+          'Access Category',
+          'Total Visits (Qty)',
+          'Total Fees Paid (PHP)',
+          'Latest Check-In',
+          'Payment Method',
+        ]);
         liveAttendanceData.forEach((a: any) => {
           const payment = formatPaymentWithRef(
             a.payment_method,
             a.gcash_ref_no
           );
-          csvContent += `"${a.customer_name}","${a.customer_type}","${a.visits_count}","${Number(a.total_fees || 0).toFixed(2)}","${a.latest_checkin}","${payment}"\n`;
+          csvContent += csvRow([
+            a.customer_name,
+            a.customer_type,
+            a.visits_count,
+            Number(a.total_fees || 0).toFixed(2),
+            a.latest_checkin,
+            payment,
+          ]);
         });
       } else if (reportType === 'subscriptions') {
-        csvContent += `"Contract ID","Member Name","Plan Name","Contract Price (PHP)","Start Date","End Date","Payment Method"\n`;
+        csvContent += csvRow([
+          'Contract ID',
+          'Member Name',
+          'Plan Name',
+          'Contract Price (PHP)',
+          'Start Date',
+          'End Date',
+          'Payment Method',
+        ]);
         liveSubsData.forEach((s: any) => {
           const cid =
             s.receipt_number ||
@@ -1392,7 +1453,15 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
             s.reference_no ||
             '';
           const payment = formatPaymentWithRef(s.payment_method, subRef);
-          csvContent += `"${cid}","${s.members?.full_name || 'Member'}","${s.plan_type ? s.plan_type.toUpperCase() : 'Standard Plan'}","${Number(s.price || 0).toFixed(2)}","${s.start_date || s.created_at}","${s.end_date || 'Ongoing'}","${payment}"\n`;
+          csvContent += csvRow([
+            cid,
+            s.members?.full_name || 'Member',
+            s.plan_type ? s.plan_type.toUpperCase() : 'Standard Plan',
+            Number(s.price || 0).toFixed(2),
+            s.start_date || s.created_at,
+            s.end_date || 'Ongoing',
+            payment,
+          ]);
         });
       } else if (reportType === 'bir') {
         const isVatMode = birTaxMode === 'vat';
@@ -1405,24 +1474,62 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
         const taxRegimeLabel = isVatMode
           ? `VAT-Registered (${birConfig.vatPercentage}% Output VAT - Rates & Payments)`
           : 'Non-VAT (3% Percentage Tax Sec. 116 / Form 2551Q)';
-        csvContent += `Registered Business: ${birConfig.gymName} (${birConfig.gymAddress})\n`;
-        csvContent += `TIN: ${birTin || '000-000-000-000'} | Tax Regime: ${taxRegimeLabel} | Revenue Stream: ${streamLabel}\n`;
-        csvContent += `OR Sequence: ${birSummary.beginningOr} to ${birSummary.endingOr}\n`;
-        csvContent += `Gross Sales: PHP ${birSummary.grossAll.toFixed(2)} | Less Voided: PHP ${birSummary.voidedTotal.toFixed(2)} | Net Valid Sales: PHP ${birSummary.netValidGross.toFixed(2)}\n`;
+        csvContent += csvRow([`Registered Business: ${birConfig.gymName} (${birConfig.gymAddress})`]);
+        csvContent += csvRow([`TIN: ${birTin || '000-000-000-000'} | Tax Regime: ${taxRegimeLabel} | Revenue Stream: ${streamLabel}`]);
+        csvContent += csvRow([`OR Sequence: ${birSummary.beginningOr} to ${birSummary.endingOr}`]);
+        csvContent += csvRow([`Gross Sales: PHP ${birSummary.grossAll.toFixed(2)} | Less Voided: PHP ${birSummary.voidedTotal.toFixed(2)} | Net Valid Sales: PHP ${birSummary.netValidGross.toFixed(2)}`]);
         if (isVatMode) {
-          csvContent += `VATable Sales (Net of VAT): PHP ${birSummary.totalVatableSales.toFixed(2)} | ${birConfig.vatPercentage}% Output VAT: PHP ${birSummary.totalOutputVat.toFixed(2)} | VAT-Exempt: PHP ${birSummary.totalVatExemptSales.toFixed(2)}\n`;
+          csvContent += csvRow([`VATable Sales (Net of VAT): PHP ${birSummary.totalVatableSales.toFixed(2)} | ${birConfig.vatPercentage}% Output VAT: PHP ${birSummary.totalOutputVat.toFixed(2)} | VAT-Exempt: PHP ${birSummary.totalVatExemptSales.toFixed(2)}`]);
         } else {
-          csvContent += `Non-VAT Exempt Sales: PHP ${birSummary.totalVatExemptSales.toFixed(2)} | Estimated 3% Percentage Tax (Sec. 116): PHP ${birSummary.percentageTax3Pct.toFixed(2)}\n`;
+          csvContent += csvRow([`Non-VAT Exempt Sales: PHP ${birSummary.totalVatExemptSales.toFixed(2)} | Estimated 3% Percentage Tax (Sec. 116): PHP ${birSummary.percentageTax3Pct.toFixed(2)}`]);
         }
-        csvContent += `Tender Reconciliation -> Cash: PHP ${birSummary.cashTotal.toFixed(2)} | GCash: PHP ${birSummary.gcashTotal.toFixed(2)}\n\n`;
-        csvContent += `"OR / Receipt #","Date & Time","Stream","Description","Customer","Status","Gross Amount (PHP)","VATable Sales (PHP)","Output VAT (PHP)","VAT-Exempt / Non-VAT (PHP)","Payment Method"\n`;
+        csvContent += csvRow([`Tender Reconciliation -> Cash: PHP ${birSummary.cashTotal.toFixed(2)} | GCash: PHP ${birSummary.gcashTotal.toFixed(2)}`]) + '\n';
+        csvContent += csvRow([
+          'OR / Receipt #',
+          'Date & Time',
+          'Stream',
+          'Description',
+          'Customer',
+          'Status',
+          'Gross Amount (PHP)',
+          'VATable Sales (PHP)',
+          'Output VAT (PHP)',
+          'VAT-Exempt / Non-VAT (PHP)',
+          'Payment Method',
+        ]);
         computedBirRows.forEach((r) => {
-          csvContent += `"${r.orNumber}","${format(new Date(r.timestamp), 'yyyy-MM-dd HH:mm:ss')}","${r.stream}","${String(r.description).replace(/"/g, '""')}","${String(r.customer).replace(/"/g, '""')}","${r.status}","${r.grossAmount.toFixed(2)}","${r.vatableSales.toFixed(2)}","${r.outputVat.toFixed(2)}","${r.vatExemptSales.toFixed(2)}","${r.paymentMethod}"\n`;
+          csvContent += csvRow([
+            r.orNumber,
+            format(new Date(r.timestamp), 'yyyy-MM-dd HH:mm:ss'),
+            r.stream,
+            r.description,
+            r.customer,
+            r.status,
+            r.grossAmount.toFixed(2),
+            r.vatableSales.toFixed(2),
+            r.outputVat.toFixed(2),
+            r.vatExemptSales.toFixed(2),
+            r.paymentMethod,
+          ]);
         });
       } else {
-        csvContent += `"Date","Sales (PHP)","Logbook (PHP)","Subscription (PHP)","Total Revenue (PHP)","Transaction Count"\n`;
+        csvContent += csvRow([
+          'Date',
+          'Sales (PHP)',
+          'Logbook (PHP)',
+          'Subscription (PHP)',
+          'Total Revenue (PHP)',
+          'Transaction Count',
+        ]);
         liveCombinedData.forEach((r) => {
-          csvContent += `"${r.date}","${r.sales.toFixed(2)}","${r.logbook.toFixed(2)}","${r.subscription.toFixed(2)}","${r.totalRevenue.toFixed(2)}","${r.transactionCount}"\n`;
+          csvContent += csvRow([
+            r.date,
+            r.sales.toFixed(2),
+            r.logbook.toFixed(2),
+            r.subscription.toFixed(2),
+            r.totalRevenue.toFixed(2),
+            r.transactionCount,
+          ]);
         });
       }
 

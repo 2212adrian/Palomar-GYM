@@ -1288,7 +1288,7 @@ const chipCounts = useMemo(() => {
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-zinc-100 truncate leading-tight uppercase">
+                <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-zinc-100 break-words leading-snug uppercase">
                   {item.full_name}
                 </span>
                 {isMinor && (
@@ -1303,7 +1303,7 @@ const chipCounts = useMemo(() => {
                   </span>
                 )}
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono font-medium block mt-0.5 leading-none truncate uppercase">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono font-medium block mt-0.5 leading-snug break-all uppercase">
                 {item.member_id} • {item.phone}
               </span>
             </div>
@@ -1328,7 +1328,7 @@ const chipCounts = useMemo(() => {
 
         return (
           <div className="flex flex-col items-center justify-center text-center leading-tight space-y-0.5 py-0.5">
-            <span className="font-extrabold text-xs block text-slate-900 dark:text-zinc-100 truncate">
+            <span className="font-extrabold text-xs block text-slate-900 dark:text-zinc-100 break-words">
               {subInfo.planName}
             </span>
 
@@ -1700,7 +1700,7 @@ const chipCounts = useMemo(() => {
   }, [location.state, members]);
 
   return (
-    <div className="relative min-h-[85vh] w-full animate-fade-in text-xs md:text-sm text-(--color-text)">
+    <div className="relative w-full animate-fade-in text-xs md:text-sm text-(--color-text)">
       {isPlansPath ? (
         <div className="space-y-4">
           <div className="flex items-center gap-2 border-b border-(--border-color) pb-4 select-none">
@@ -2061,7 +2061,7 @@ const chipCounts = useMemo(() => {
                       ))}
                     </div>
                   ) : filteredMembers.length === 0 ? (
-                    <div className="p-10 text-center space-y-2.5">
+                    <div className="p-6 sm:p-8 text-center space-y-2.5">
                       <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 mx-auto flex items-center justify-center">
                         <Search className="w-5 h-5" />
                       </div>
@@ -2181,7 +2181,7 @@ const chipCounts = useMemo(() => {
                       ))}
                     </div>
                   ) : filteredMembers.length === 0 ? (
-                    <div className="p-8 text-center space-y-2.5 bg-(--bg-card) border border-(--border-color) rounded-2xl">
+                    <div className="p-6 text-center space-y-2.5 bg-(--bg-card) border border-(--border-color) rounded-2xl">
                       <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-400 mx-auto flex items-center justify-center">
                         <Search className="w-5 h-5" />
                       </div>
@@ -2342,7 +2342,7 @@ const chipCounts = useMemo(() => {
 
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <h3 className="font-heading font-extrabold text-sm text-(--color-text) truncate leading-tight uppercase">
+                                    <h3 className="font-heading font-extrabold text-sm text-(--color-text) break-words leading-snug uppercase">
                                       {member.full_name}
                                     </h3>
                                     {(() => {
@@ -2366,7 +2366,7 @@ const chipCounts = useMemo(() => {
                                       </span>
                                     )}
                                   </div>
-                                  <span className="text-xs font-mono text-slate-400 block mt-0.5 truncate font-medium uppercase">
+                                  <span className="text-xs font-mono text-slate-400 block mt-0.5 break-all font-medium uppercase">
                                     {member.member_id}
                                   </span>
                                 </div>
@@ -2379,7 +2379,7 @@ const chipCounts = useMemo(() => {
                                 <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
                                   PLAN
                                 </span>
-                                <span className="font-extrabold text-xs text-(--color-text) block truncate">
+                                <span className="font-extrabold text-xs text-(--color-text) block break-words leading-snug">
                                   {subInfo.planName}
                                 </span>
                                 <div className="flex flex-wrap items-center gap-1 pt-0.5">
@@ -2813,9 +2813,9 @@ const chipCounts = useMemo(() => {
                 <span className="text-[11px]">{stats.total} Members</span>
               </div>
               <span className="text-slate-300 dark:text-zinc-700">•</span>
-              <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 truncate">
+              <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 shrink-0">
                 <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                <span className="text-[11px] truncate">
+                <span className="text-[11px] whitespace-nowrap">
                   {stats.activeSubscriptions} Active
                 </span>
               </div>
@@ -2916,7 +2916,7 @@ const chipCounts = useMemo(() => {
                     {(mobileActionSheetMember.full_name || 'M')[0]}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-heading font-bold text-base text-(--color-text) truncate uppercase">
+                    <h3 className="font-heading font-bold text-base text-(--color-text) break-words leading-snug uppercase">
                       {mobileActionSheetMember.full_name}
                     </h3>
                     <span className="text-xs font-mono text-slate-400 block uppercase">
@@ -3235,7 +3235,7 @@ const chipCounts = useMemo(() => {
                           className="shrink-0 border border-(--border-color)"
                         />
                         <div className="min-w-0">
-                          <span className="font-bold text-xs block truncate text-(--color-text) uppercase">
+                          <span className="font-bold text-xs block break-words leading-snug text-(--color-text) uppercase">
                             {m.full_name}
                           </span>
                           <span className="text-[10px] font-mono text-slate-400 block uppercase">
@@ -3336,6 +3336,12 @@ const chipCounts = useMemo(() => {
                 batchMemberBreakdown.payableMembers.length === 0
               }
               onClick={async () => {
+                if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                  toast.error(
+                    'Batch card purchases require an active internet connection.'
+                  );
+                  return;
+                }
                 if (!isSessionOpen) {
                   toast.error(
                     'Cannot process batch card purchase: Cash drawer session is closed. Open a cash session in Cash Management first.'

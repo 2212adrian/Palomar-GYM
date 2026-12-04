@@ -133,24 +133,24 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         onClick={() => onCardClick?.('members')}
         className="group col-span-1 bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 hover:border-[#123c73]/50 dark:hover:border-blue-500/50 rounded-2xl p-3 sm:p-4 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between min-w-0"
       >
-        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2 flex-wrap">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#123c73] dark:text-blue-400 border border-blue-100 dark:border-blue-900/50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Users className="w-4 h-4" />
           </div>
-          <span className="text-[9px] sm:text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-1.5 sm:px-2 py-0.5 rounded-md shrink-0 truncate max-w-[85px] text-right">
+          <span className="text-[9px] sm:text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-1.5 sm:px-2 py-0.5 rounded-md text-right leading-tight">
             +{metrics.newMembersThisMonth} new
           </span>
         </div>
 
         <div className="mt-2.5 sm:mt-3 min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block truncate">
+          <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider block leading-snug break-words">
             Active Members
           </span>
-          <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white font-heading mt-0.5 truncate">
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 dark:text-white font-heading tabular-nums mt-0.5 leading-tight break-words">
             {formatNumber(metrics.activeMembersCount)}
           </div>
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-1 gap-1">
-            <span className="truncate">
+            <span className="leading-snug break-words">
               {metrics.totalMembersCount} registered
             </span>
             <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0 group-hover:translate-x-1 group-hover:text-[#123c73] dark:group-hover:text-blue-400 transition-all" />
@@ -163,12 +163,12 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         onClick={() => onCardClick?.('attendance')}
         className="group col-span-1 bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 hover:border-emerald-500/50 dark:hover:border-emerald-500/50 rounded-2xl p-3 sm:p-4 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between min-w-0"
       >
-        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2 flex-wrap">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <UserCheck className="w-4 h-4" />
           </div>
           <span
-            className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-md flex items-center gap-0.5 shrink-0 ${
+            className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-md flex items-center gap-0.5 leading-tight ${
               isAttendanceUp
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                 : 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
@@ -179,14 +179,14 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         </div>
 
         <div className="mt-2.5 sm:mt-3 min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block truncate">
+          <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider block leading-snug break-words">
             Today's Check-ins
           </span>
-          <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white font-heading mt-0.5 truncate">
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 dark:text-white font-heading tabular-nums mt-0.5 leading-tight break-words">
             {formatNumber(metrics.todayAttendanceCount)}
           </div>
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-1 gap-1">
-            <span className="truncate">
+            <span className="leading-snug break-words">
               Peak: {metrics.peakHourLabel.split(' - ')[0]}
             </span>
             <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0 group-hover:translate-x-1 group-hover:text-emerald-500 transition-all" />
@@ -199,7 +199,7 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         onClick={() => onCardClick?.('sales')}
         className="group col-span-1 bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 rounded-2xl p-3 sm:p-4 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between min-w-0"
       >
-        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2 flex-wrap">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <DollarSign className="w-4 h-4" />
           </div>
@@ -215,15 +215,15 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         </div>
 
         <div className="mt-2.5 sm:mt-3 min-w-0">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block truncate">
+          <div className="flex items-center justify-between gap-1 flex-wrap">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider block leading-snug break-words">
               Today's Gross Sales
             </span>
             <span className="text-[9px] font-mono font-bold text-indigo-500/80 dark:text-indigo-400/80 shrink-0">
               7D Trend
             </span>
           </div>
-          <div className="text-lg sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 font-heading mt-0.5 truncate">
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-indigo-600 dark:text-indigo-400 font-heading tabular-nums mt-0.5 leading-tight break-words">
             {formatPHP(metrics.todayTotalRevenue)}
           </div>
 
@@ -288,7 +288,7 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
           </div>
 
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-1 gap-1">
-            <span className="truncate">
+            <span className="leading-snug break-words">
               POS: {formatPHP(metrics.todaySalesRevenue)}
             </span>
             <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0 group-hover:translate-x-1 group-hover:text-indigo-500 transition-all" />
@@ -301,24 +301,24 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         onClick={() => onCardClick?.('expiring')}
         className="group col-span-1 bg-white dark:bg-[#161920] border border-amber-200/80 dark:border-amber-900/50 hover:border-amber-400 rounded-2xl p-3 sm:p-4 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between min-w-0"
       >
-        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2 flex-wrap">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Clock className="w-4 h-4" />
           </div>
-          <span className="text-[9px] sm:text-[10px] font-extrabold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 px-1.5 sm:px-2 py-0.5 rounded-md shrink-0">
+          <span className="text-[9px] sm:text-[10px] font-extrabold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 px-1.5 sm:px-2 py-0.5 rounded-md leading-tight">
             Next 7 Days
           </span>
         </div>
 
         <div className="mt-2.5 sm:mt-3 min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider block truncate">
+          <span className="text-[10px] sm:text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider block leading-snug break-words">
             Expiring Soon
           </span>
-          <div className="text-lg sm:text-2xl font-black text-amber-600 dark:text-amber-400 font-heading mt-0.5 truncate">
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-amber-600 dark:text-amber-400 font-heading tabular-nums mt-0.5 leading-tight break-words">
             {formatNumber(metrics.expiringSoonCount)}
           </div>
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-1 gap-1">
-            <span className="truncate">{metrics.expiredCount} expired</span>
+            <span className="leading-snug break-words">{metrics.expiredCount} expired</span>
             <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0 group-hover:translate-x-1 transition-all" />
           </div>
         </div>
@@ -329,11 +329,11 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         onClick={() => onCardClick?.('inventory')}
         className="group col-span-2 sm:col-span-1 bg-white dark:bg-[#161920] border border-rose-200/80 dark:border-rose-900/50 hover:border-rose-400 rounded-2xl p-3 sm:p-4 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between min-w-0"
       >
-        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2 flex-wrap">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <span className="text-[9px] sm:text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 px-1.5 sm:px-2 py-0.5 rounded-md shrink-0">
+          <span className="text-[9px] sm:text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 px-1.5 sm:px-2 py-0.5 rounded-md leading-tight">
             {metrics.outOfStockCount > 0
               ? `${metrics.outOfStockCount} Out`
               : 'Restock'}
@@ -341,14 +341,14 @@ export const TopSummaryCards: React.FC<TopSummaryCardsProps> = ({
         </div>
 
         <div className="mt-2.5 sm:mt-3 min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wider block truncate">
+          <span className="text-[10px] sm:text-[11px] font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wider block leading-snug break-words">
             Stock Alerts
           </span>
-          <div className="text-lg sm:text-2xl font-black text-rose-600 dark:text-rose-400 font-heading mt-0.5 truncate">
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-rose-600 dark:text-rose-400 font-heading tabular-nums mt-0.5 leading-tight break-words">
             {formatNumber(metrics.lowStockCount + metrics.outOfStockCount)}
           </div>
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-1 gap-1">
-            <span className="truncate">Need restock</span>
+            <span className="leading-snug break-words">Need restock</span>
             <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-500 shrink-0 group-hover:translate-x-1 transition-all" />
           </div>
         </div>

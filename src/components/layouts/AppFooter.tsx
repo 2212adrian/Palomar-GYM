@@ -378,7 +378,11 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
   return (
     <footer
-      className={`w-full mt-5 sm:mt-6 border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#11141b]/95 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 lg:pb-6 text-slate-700 dark:text-slate-300 font-body transition-all select-none shadow-xs ${className}`}
+      className={`w-full border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#11141b]/95 backdrop-blur-md text-slate-700 dark:text-slate-300 font-body transition-all select-none shadow-xs ${
+        isCollapsible && !showExpandedFooter
+          ? 'mt-3 sm:mt-3.5 px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl'
+          : 'mt-4 sm:mt-5 p-4 sm:p-5 lg:p-6 lg:pb-6 rounded-2xl sm:rounded-3xl'
+      } ${className}`}
     >
       {/* COLLAPSIBLE HEADER BAR */}
       {isCollapsible && (

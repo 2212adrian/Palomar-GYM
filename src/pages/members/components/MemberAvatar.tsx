@@ -22,6 +22,7 @@ import {
   type CompressResult,
 } from '../../../lib/supabase/memberStorage';
 import { toast } from 'react-toastify';
+import { sanitizeFilterValue } from '../../../lib/securityUtils';
 
 /* -------------------------------------------------------------------------- */
 /*                                   TYPES                                    */
@@ -373,15 +374,18 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
     try {
       await deleteMemberAvatarFromBucket(memberId, currentImageUrl);
       const publicUrl = await uploadMemberAvatar(memberId, previewResult.blob);
+      const safeMemberId = sanitizeFilterValue(memberId);
 
-      await supabase
-        .from('members')
-        .update({
-          avatar_url: publicUrl,
-          image_url: publicUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .or(`member_id.eq.${memberId},id.eq.${memberId}`);
+      if (safeMemberId) {
+        await supabase
+          .from('members')
+          .update({
+            avatar_url: publicUrl,
+            image_url: publicUrl,
+            updated_at: new Date().toISOString(),
+          })
+          .or(`member_id.eq.${safeMemberId},id.eq.${safeMemberId}`);
+      }
 
       await onSaveSuccess(publicUrl);
       toast.success('Member photo updated successfully.');
@@ -400,15 +404,18 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
 
     try {
       await deleteMemberAvatarFromBucket(memberId, currentImageUrl);
+      const safeMemberId = sanitizeFilterValue(memberId);
 
-      await supabase
-        .from('members')
-        .update({
-          avatar_url: null,
-          image_url: null,
-          updated_at: new Date().toISOString(),
-        })
-        .or(`member_id.eq.${memberId},id.eq.${memberId}`);
+      if (safeMemberId) {
+        await supabase
+          .from('members')
+          .update({
+            avatar_url: null,
+            image_url: null,
+            updated_at: new Date().toISOString(),
+          })
+          .or(`member_id.eq.${safeMemberId},id.eq.${safeMemberId}`);
+      }
 
       if (onDeleteSuccess) {
         await onDeleteSuccess();

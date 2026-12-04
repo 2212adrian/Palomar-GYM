@@ -50,6 +50,9 @@ import { useAuthStore } from '../../../stores/authStore';
 import { isSuperAdmin } from '../../../constants/auth';
 import { useBatterySaver } from '../../../hooks/useBatterySaver';
 import { buildPublicPortalUrl } from '../../../lib/appUrl';
+import { escapeHtml, printHtmlInHiddenFrame } from '../../../lib/securityUtils';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 
 interface OnlineQueueProps {
   onApproveLaunchWizard: (reg: OnlineRegistration) => void;
@@ -416,8 +419,22 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
 
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const handleOpenRegistrationPortal = () => {
-    window.open(registrationPortalUrl, '_blank');
+  const handleOpenRegistrationPortal = async () => {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Browser.open({ url: registrationPortalUrl });
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = registrationPortalUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch {
+      toast.error('Unable to open registration portal link.');
+    }
   };
 
   const handleCopyRegistrationLink = async () => {
@@ -432,14 +449,15 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
   };
 
   const handlePrintPoster = async () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
     const settings = await settingsService.load();
     const portalUrl = registrationPortalUrl;
     const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(portalUrl)}`;
+    const monthlyPrice = Number(settings.monthly_plan_price || 0).toLocaleString();
+    const yearlyPrice = Number(settings.yearly_plan_price || 0).toLocaleString();
+    const yearlyCheckin = Number(settings.yearly_member_checkin_fee || 0).toLocaleString();
 
-    printWindow.document.write(`
+    await printHtmlInHiddenFrame(`
+      <!DOCTYPE html>
       <html>
         <head>
           <title>Lobby Pre-Registration Poster - Wolf Palomar Gym</title>
@@ -582,26 +600,26 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
             }
           </style>
         </head>
-        <body onload="window.print(); window.close();">
+        <body>
           <div class="border-wrap">
             <div class="logo-header">WOLF PALOMAR FITNESS</div>
             <h1 class="headline">JOIN THE MEMBERSHIP!</h1>
             <p class="sub-headline">Pre-register using your own smartphone and proceed directly to payment checkout upon arrival.</p>
             
             <div class="qr-frame">
-              <img src="${qrImageSrc}" alt="Registration QR Code" />
+              <img src="${escapeHtml(qrImageSrc)}" alt="Registration QR Code" />
             </div>
 
             <div class="pricing-grid">
               <div class="plan-card">
                 <div class="plan-title">Monthly Plan</div>
-                <div class="plan-price">₱${settings.monthly_plan_price.toLocaleString()}</div>
-                <div class="plan-benefits">Unlimited gym entry<br>Valid for 30 consecutive days<br>₱0 Check-In fee</div>
+                <div class="plan-price">&#8369;${escapeHtml(monthlyPrice)}</div>
+                <div class="plan-benefits">Unlimited gym entry<br>Valid for 30 consecutive days<br>&#8369;0 Check-In fee</div>
               </div>
               <div class="plan-card">
                 <div class="plan-title">Yearly Plan</div>
-                <div class="plan-price">₱${settings.yearly_plan_price.toLocaleString()}</div>
-                <div class="plan-benefits">Access key valid for 365 days<br>Reduced entry fee: ₱${settings.yearly_member_checkin_fee.toLocaleString()} per visit<br>Ideal for casual lifters</div>
+                <div class="plan-price">&#8369;${escapeHtml(yearlyPrice)}</div>
+                <div class="plan-benefits">Access key valid for 365 days<br>Reduced entry fee: &#8369;${escapeHtml(yearlyCheckin)} per visit<br>Ideal for casual lifters</div>
               </div>
             </div>
 
@@ -622,13 +640,12 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
 
             <div class="footer-tag">WOLF PALOMAR FITNESS • EST. 2026</div>
             <div style="margin-top: 14px; font-size: 11px; font-family: monospace; color: #123c73; font-weight: bold; letter-spacing: 0.5px;">
-              Portal Link: ${portalUrl}
+              Portal Link: ${escapeHtml(portalUrl)}
             </div>
           </div>
         </body>
       </html>
     `);
-    printWindow.document.close();
   };
 
   const undoToastItems: UndoItem[] = useMemo(() => {
@@ -1341,8 +1358,16 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
       {/* ARCHIVED TICKETS RECYCLE BIN MODAL */}
       {isArchiveModalOpen &&
         createPortal(
-          <div className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in font-body text-xs text-(--color-text)">
-            <div className="relative bg-(--bg-card) border border-(--border-color) rounded-3xl w-full max-w-2xl sm:max-w-3xl shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto text-left">
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsArchiveModalOpen(false);
+            }}
+            className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md animate-fade-in font-body text-xs text-(--color-text)"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative modal-readable-surface bg-white dark:bg-[#17191c] border border-slate-300/90 dark:border-slate-700/80 rounded-3xl w-full max-w-2xl sm:max-w-3xl shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto text-left"
+            >
               {/* Modal Header */}
               <div className="flex justify-between items-center border-b border-(--border-color) pb-3 select-none">
                 <div className="flex items-center gap-2.5">
@@ -1436,8 +1461,16 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
       {/* DETAILED PREVIEW MODAL */}
       {selectedReg &&
         createPortal(
-          <div className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-            <div className="bg-(--bg-card) border border-(--border-color) p-6 rounded-3xl w-full max-w-xl shadow-2xl space-y-4 text-left max-h-[85vh] overflow-y-auto font-body">
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedReg(null);
+            }}
+            className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md animate-fade-in"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="modal-readable-surface bg-white dark:bg-[#17191c] border border-slate-300/90 dark:border-slate-700/80 p-6 rounded-3xl w-full max-w-xl shadow-2xl space-y-4 text-left max-h-[85vh] overflow-y-auto font-body"
+            >
               {/* Modal Header */}
               <div className="flex justify-between items-center border-b border-(--border-color) pb-3 select-none">
                 <div className="space-y-0.5">

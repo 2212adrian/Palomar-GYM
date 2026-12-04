@@ -12,6 +12,21 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost',
 ];
 
+const isTrustedHost = (hostHeader) => {
+  if (!hostHeader) return false;
+  const hostname = hostHeader.split(':')[0].trim().toLowerCase();
+  if (!hostname) return false;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') return true;
+  if (
+    hostname === 'dev-wolfpalomar.vercel.app' ||
+    hostname === 'wolfpalomar.vercel.app' ||
+    hostname === 'palomargym.vercel.app'
+  ) {
+    return true;
+  }
+  return false;
+};
+
 const getAllowedOrigins = (req) => {
   const configuredEnv = String(process.env.ALLOWED_ORIGINS || '')
     .split(',')
@@ -26,11 +41,21 @@ const getAllowedOrigins = (req) => {
   for (const item of configuredEnv) allowlist.add(item);
   if (appUrl) allowlist.add(appUrl);
 
-  // Also allow same-host origin (supports preview/custom domains cleanly without wildcard)
+  // Only allow verified trusted hosts derived from known domains or configured env URLs
   const host = String(req?.headers?.host || '').trim().toLowerCase();
   if (host) {
-    allowlist.add(`https://${host}`);
-    allowlist.add(`http://${host}`);
+    const reqHostname = host.split(':')[0];
+    const configuredMatches = Array.from(allowlist).some((origin) => {
+      try {
+        return new URL(origin).hostname.toLowerCase() === reqHostname;
+      } catch {
+        return false;
+      }
+    });
+    if (isTrustedHost(host) || configuredMatches) {
+      allowlist.add(`https://${host}`);
+      allowlist.add(`http://${host}`);
+    }
   }
 
   return allowlist;

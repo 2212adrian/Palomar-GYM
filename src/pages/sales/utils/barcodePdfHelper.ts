@@ -387,76 +387,46 @@ export const triggerBrowserPrint = (printableElementId: string): void => {
   const content = document.getElementById(printableElementId);
   if (!content) return;
 
-  const printFrame = document.createElement('iframe');
-  Object.assign(printFrame.style, {
-    position: 'fixed',
-    right: '0',
-    bottom: '0',
-    width: '0',
-    height: '0',
-    border: '0',
-  });
-
-  document.body.appendChild(printFrame);
-
-  const doc = printFrame.contentWindow?.document;
-  if (!doc) return;
-
   let stylesHtml = '';
   document.querySelectorAll('style, link[rel="stylesheet"]').forEach((el) => {
     stylesHtml += el.outerHTML;
   });
 
-  doc.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>Barcode Print Sheets</title>
-        ${stylesHtml}
-        <style>
-          @media print {
-            body {
-              margin: 0 !important;
-              padding: 0 !important;
-              background-color: #ffffff !important;
-              color: #000000 !important;
-            }
-            .print-page-sheet {
-              page-break-after: always !important;
-              box-shadow: none !important;
-              border: none !important;
-              margin: 0 !important;
-              background: #ffffff !important;
-            }
-            .print-page-sheet:not(:last-child) {
-              page-break-after: always !important;
-            }
-            .print-label-item {
-              border: 1px dashed #cbd5e1 !important;
-            }
-          }
-        </style>
-      </head>
-      <body>
-        <div>${content.innerHTML}</div>
-        <script>
-          window.onload = function() {
-            setTimeout(function() {
-              try {
-                window.print();
-              } catch(e) {
-                console.warn('Print window error:', e);
+  import('../../../lib/securityUtils').then(({ printHtmlInHiddenFrame }) => {
+    void printHtmlInHiddenFrame(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Barcode Print Sheets</title>
+          ${stylesHtml}
+          <style>
+            @media print {
+              body {
+                margin: 0 !important;
+                padding: 0 !important;
+                background-color: #ffffff !important;
+                color: #000000 !important;
               }
-              setTimeout(function() {
-                if (window.frameElement) {
-                  window.frameElement.remove();
-                }
-              }, 500);
-            }, 500);
-          };
-        </script>
-      </body>
-    </html>
-  `);
-  doc.close();
+              .print-page-sheet {
+                page-break-after: always !important;
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+              }
+              .print-page-sheet:not(:last-child) {
+                page-break-after: always !important;
+              }
+              .print-label-item {
+                border: 1px dashed #cbd5e1 !important;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <div>${content.innerHTML}</div>
+        </body>
+      </html>
+    `);
+  });
 };

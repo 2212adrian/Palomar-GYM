@@ -22,25 +22,28 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
   onRefresh,
 }) => {
   const [selectedLog, setSelectedLog] = useState<any | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [purgeModalOpen, setPurgeModalOpen] = useState(false);
   const [purgeYear, setPurgeYear] = useState('2025');
   const [purging, setPurging] = useState(false);
 
-  const handleDeleteLog = async (log: any) => {
-    if (!isSuperAdmin) return;
-    if (!window.confirm(`Permanently delete audit event "${log.action}"?`))
-      return;
-
+  const handleConfirmDeleteLog = async () => {
+    if (!isSuperAdmin || !deleteTarget) return;
+    setDeleting(true);
     try {
       const { error } = await supabase
         .from('audit_logs')
         .delete()
-        .eq('id', log.id);
+        .eq('id', deleteTarget.id);
       if (error) throw error;
       toast.success('Audit log deleted');
+      setDeleteTarget(null);
       onRefresh();
     } catch (err: any) {
       toast.error('Error deleting log: ' + err.message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -115,7 +118,7 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
       key: 'details',
       header: 'Event Context & Payload',
       render: (item) => (
-        <span className="text-xs text-slate-600 dark:text-slate-300 max-w-sm sm:max-w-md truncate block text-left">
+        <span className="text-xs text-slate-600 dark:text-slate-300 max-w-sm sm:max-w-md break-words leading-snug block text-left">
           {item.details || 'System event recorded.'}
         </span>
       ),
@@ -153,7 +156,7 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => handleDeleteLog(item)}
+            onClick={() => setDeleteTarget(item)}
             className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 cursor-pointer"
             title="Delete Log"
           >
@@ -312,6 +315,49 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={!!deleteTarget}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete Audit Event"
+        className="max-w-md w-full p-5 text-left"
+      >
+        {deleteTarget && (
+          <div className="space-y-4 text-xs text-slate-700 dark:text-slate-300">
+            <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-red-500 mt-0.5" />
+              <p className="text-[11px] leading-relaxed">
+                Permanently delete audit event{' '}
+                <span className="font-mono font-bold">{deleteTarget.action}</span>
+                ? This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDeleteLog}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                {deleting ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                <span>Delete Event</span>
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

@@ -59,8 +59,10 @@ import { logAudit } from '../../lib/supabase/audit';
 import { ImageZoomModal } from './ImageZoomModal';
 import { useSessionLock } from '../../hooks/useSessionLock';
 import { useBatterySaver } from '../../hooks/useBatterySaver';
+import { sanitizeFilterValue } from '../../lib/securityUtils';
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
+let sharedScannerBeepAudio: HTMLAudioElement | null = null;
 const playBeepSound = () => {
   try {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -70,9 +72,11 @@ const playBeepSound = () => {
         // Ignore vibration errors
       }
     }
-    const audio = new Audio(beepSoundUrl);
-    audio.currentTime = 0;
-    audio.play().catch((err) => {
+    if (!sharedScannerBeepAudio) {
+      sharedScannerBeepAudio = new Audio(beepSoundUrl);
+    }
+    sharedScannerBeepAudio.currentTime = 0;
+    sharedScannerBeepAudio.play().catch((err) => {
       console.warn('Audio playback prevented or failed:', err);
     });
   } catch (err) {
@@ -167,9 +171,6 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   const [isCartSheetExpanded, setIsCartSheetExpanded] = useState<boolean>(false);
   const getRestingCartY = () =>
     typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.28) : 220;
-  const [snappedCartOffsetPx, setSnappedCartOffsetPx] = useState<number>(() =>
-    getRestingCartY()
-  );
   const cartSheetY = useMotionValue<number>(getRestingCartY());
   const isDraggingCartRef = useRef<boolean>(false);
   const cartPointerStartYRef = useRef<number>(0);
@@ -238,14 +239,12 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     isDraggingCartRef.current = false;
     if (!isMobileCartViewport) {
       cartSheetY.set(0);
-      setSnappedCartOffsetPx(0);
       setIsCartSheetExpanded(false);
       return;
     }
     const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
     const restingY = Math.round(screenH * 0.28);
     setIsCartSheetExpanded(false);
-    setSnappedCartOffsetPx(restingY);
     cartSheetY.set(screenH);
     const controls = animate(cartSheetY, restingY, {
       type: 'spring',
@@ -310,7 +309,6 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
       const expanding = currentY > screenH * 0.12;
       const targetY = expanding ? 0 : restingY;
       setIsCartSheetExpanded(expanding);
-      setSnappedCartOffsetPx(targetY);
       animate(cartSheetY, targetY, {
         type: 'spring',
         damping: 30,
@@ -334,7 +332,6 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
 
     if (visiblePercent > 88) {
       setIsCartSheetExpanded(true);
-      setSnappedCartOffsetPx(0);
       animate(cartSheetY, 0, {
         type: 'spring',
         damping: 30,
@@ -344,9 +341,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
       return;
     }
 
-    const clampedY = Math.round(currentY);
     setIsCartSheetExpanded(false);
-    setSnappedCartOffsetPx(clampedY);
   };
 
   // Fetch rates
@@ -531,12 +526,15 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
           result.type !== 'registration')
       ) {
         try {
-          const { data: regData } = await supabase
-            .from('online_registrations')
-            .select('*')
-            .or(`id.ilike.${cleanCode},phone.eq.${cleanCode}`)
-            .limit(1)
-            .maybeSingle();
+          const safeCleanCode = sanitizeFilterValue(cleanCode);
+          const { data: regData } = safeCleanCode
+            ? await supabase
+                .from('online_registrations')
+                .select('*')
+                .or(`id.ilike.${safeCleanCode},phone.eq.${safeCleanCode}`)
+                .limit(1)
+                .maybeSingle()
+            : { data: null };
 
           if (regData) {
             result = {
@@ -736,11 +734,17 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
         const scanner = new CameraBarcodeScanner();
         scannerRef.current = scanner;
 
-        const isMobileOrCapacitor =
-          Capacitor.isNativePlatform() ||
-          (typeof window !== 'undefined' && window.innerWidth < 1024);
+        const isCapacitorNative = Capacitor.isNativePlatform();
+        const isMobileWeb =
+          typeof window !== 'undefined' && window.innerWidth < 1024;
 
-        const targetFps = isBatterySaver ? 8 : isMobileOrCapacitor ? 10 : 12;
+        const targetFps = isBatterySaver
+          ? 7
+          : isCapacitorNative
+            ? 8
+            : isMobileWeb
+              ? 10
+              : 12;
 
         try {
           await scanner.start({
@@ -1188,7 +1192,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
             {scanResult &&
             (scanResult.type === 'member' ||
               scanResult.type === 'registration') ? (
-              <div className="w-full max-w-md mx-auto my-auto p-4 sm:p-6 bg-slate-900/95 dark:bg-zinc-900/95 backdrop-blur-2xl rounded-3xl border border-white/10 shadow-2xl text-left relative z-20 animate-fade-in">
+              <div className="w-full max-w-md mx-auto my-auto p-4 sm:p-6 bg-slate-900/98 dark:bg-zinc-900/98 rounded-3xl border border-white/10 shadow-2xl text-left relative z-20 animate-fade-in">
                 <button
                   type="button"
                   onClick={handleCloseScanner}
@@ -2089,13 +2093,12 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   ? {
                       y: cartSheetY,
                       height: '100dvh',
-                      paddingBottom: `${snappedCartOffsetPx}px`,
                       willChange: 'transform',
                     }
                   : undefined
               }
               onClick={(e) => e.stopPropagation()}
-              className={`w-full sm:max-w-lg sm:!h-auto sm:max-h-[85vh] sm:!pb-0 bg-zinc-900 border-t sm:border border-emerald-500/40 shadow-2xl flex flex-col overflow-hidden relative text-left [contain:layout_style] transition-[border-radius] duration-200 ease-out ${
+              className={`w-full sm:max-w-lg sm:!h-auto sm:max-h-[85vh] bg-zinc-900 border-t sm:border border-emerald-500/40 shadow-2xl flex flex-col overflow-hidden relative text-left [contain:layout_style] ${
                 isCartSheetExpanded
                   ? 'rounded-none sm:rounded-3xl'
                   : 'rounded-t-3xl sm:rounded-3xl'
@@ -2157,7 +2160,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
               </div>
 
               {/* SCROLLABLE CART ITEMS & PAYMENT DETAILS */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
+              <div className="flex-1 overflow-y-auto p-4 pb-[calc(30dvh+env(safe-area-inset-bottom,0px))] sm:pb-4 space-y-3 min-h-0">
                 <div className="space-y-2">
                   {productCart.map((item, idx) => (
                     <div

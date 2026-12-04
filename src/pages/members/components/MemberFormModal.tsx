@@ -55,8 +55,16 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in font-body text-xs text-(--color-text)">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving && !uploading) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md animate-fade-in font-body text-xs text-(--color-text)"
+    >
       <form
+        onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
           const normalized = formFullName.trim().replace(/\s+/g, ' ').toUpperCase();
@@ -72,16 +80,16 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({
           }
           onSave(e);
         }}
-        className="relative bg-slate-50 dark:bg-[#17191c] border border-slate-200 dark:border-white/10 rounded-3xl w-full max-w-lg shadow-2xl p-6 md:p-8 space-y-4 max-h-[90vh] overflow-y-auto"
+        className="relative modal-readable-surface bg-white dark:bg-[#17191c] text-slate-900 dark:text-slate-100 border border-slate-300/90 dark:border-slate-700/80 rounded-3xl w-full max-w-lg shadow-2xl p-6 md:p-8 space-y-4 max-h-[90vh] overflow-y-auto"
       >
-        <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/5 pb-3">
-          <h3 className="text-sm font-heading font-black text-slate-800 dark:text-slate-200 uppercase tracking-widest">
+        <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/10 pb-3">
+          <h3 className="text-sm font-heading font-black text-slate-900 dark:text-white uppercase tracking-widest">
             {isEditing ? 'EDIT MEMBER PROFILE' : 'ENROLL NEW MEMBER'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg bg-slate-100 dark:bg-neutral-900 border text-slate-400 hover:text-slate-200 cursor-pointer animate-fade-in"
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-neutral-900 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -251,7 +259,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 border border-slate-200 dark:border-white/10 bg-transparent text-slate-505 rounded-xl font-heading text-[10px] tracking-wider uppercase cursor-pointer hover:bg-slate-200 dark:hover:bg-neutral-800"
+            className="flex-1 py-3 border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-neutral-900 text-slate-700 dark:text-slate-200 rounded-xl font-heading text-[10px] tracking-wider uppercase cursor-pointer hover:bg-slate-200 dark:hover:bg-neutral-800 font-bold"
           >
             Cancel
           </button>

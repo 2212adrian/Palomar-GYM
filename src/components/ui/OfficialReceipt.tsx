@@ -26,6 +26,11 @@ import { Modal } from './Modal';
 import { supabase } from '../../lib/supabase/client';
 import { logAudit } from '../../lib/supabase/audit';
 import { useAuthStore } from '../../stores/authStore';
+import {
+  escapeHtml,
+  printHtmlInHiddenFrame,
+  sanitizeFilterValue,
+} from '../../lib/securityUtils';
 
 export interface ReceiptItem {
   productName: string;
@@ -549,12 +554,13 @@ export const OfficialReceipt = forwardRef<
 
         try {
           if (targetReceiptNumber.startsWith('CHK-')) {
+            const safeChk = sanitizeFilterValue(targetReceiptNumber);
             let attQuery = supabase.from('attendance').select('receipt_number');
             if (isUuid(targetReceiptNumber)) {
               attQuery = attQuery.eq('id', targetReceiptNumber);
-            } else {
+            } else if (safeChk) {
               attQuery = attQuery.or(
-                `receipt_number.eq.${targetReceiptNumber},reference_number.eq.${targetReceiptNumber}`
+                `receipt_number.eq.${safeChk},reference_number.eq.${safeChk}`
               );
             }
             const { data: attRow } = await attQuery.maybeSingle();
@@ -873,108 +879,121 @@ const itemsSubtotal = useMemo(() => {
         const isPreview = !searchKey || searchKey.includes('PREVIEW');
 
         if (!isPreview && searchKey) {
-          const cleanKey = searchKey.replace(/^rcpt-/i, '').trim();
-          const rawKey = searchKey.trim();
+          const cleanKey = sanitizeFilterValue(
+            searchKey.replace(/^rcpt-/i, '').trim()
+          );
+          const rawKey = sanitizeFilterValue(searchKey.trim());
 
           try {
             let processorIdentifier: string | null = null;
 
-            const { data: rcptRow } = await supabase
-              .from('receipts')
-              .select('*')
-              .or(`id.eq.${cleanKey},id.eq.${rawKey}`)
-              .maybeSingle();
+            if (cleanKey || rawKey) {
+              const effectiveClean = cleanKey || rawKey;
+              const effectiveRaw = rawKey || cleanKey;
 
-            if (rcptRow) {
-              processorIdentifier =
-                rcptRow.processed_by ||
-                rcptRow.created_by ||
-                rcptRow.user_id ||
-                rcptRow.cashier ||
-                rcptRow.staff_name ||
-                rcptRow.staff_username ||
-                null;
-            }
-
-            if (!processorIdentifier) {
-              let subFilter = `receipt_number.eq.${cleanKey},receipt_number.eq.${rawKey}`;
-              if (isUuid(cleanKey)) subFilter += `,id.eq.${cleanKey}`;
-              if (isUuid(rawKey) && rawKey !== cleanKey) subFilter += `,id.eq.${rawKey}`;
-
-              const { data: subRow } = await supabase
-                .from('subscriptions')
+              const { data: rcptRow } = await supabase
+                .from('receipts')
                 .select('*')
-                .or(subFilter)
+                .or(`id.eq.${effectiveClean},id.eq.${effectiveRaw}`)
                 .maybeSingle();
 
-              if (subRow) {
+              if (rcptRow) {
                 processorIdentifier =
-                  subRow.processed_by ||
-                  subRow.created_by ||
-                  subRow.user_id ||
+                  rcptRow.processed_by ||
+                  rcptRow.created_by ||
+                  rcptRow.user_id ||
+                  rcptRow.cashier ||
+                  rcptRow.staff_name ||
+                  rcptRow.staff_username ||
                   null;
               }
-            }
 
-            if (!processorIdentifier) {
-              let attFilter = `receipt_number.eq.${cleanKey},receipt_number.eq.${rawKey}`;
-              if (isUuid(cleanKey)) attFilter += `,id.eq.${cleanKey}`;
-              if (isUuid(rawKey) && rawKey !== cleanKey) attFilter += `,id.eq.${rawKey}`;
+              if (!processorIdentifier) {
+                let subFilter = `receipt_number.eq.${effectiveClean},receipt_number.eq.${effectiveRaw}`;
+                if (isUuid(effectiveClean)) subFilter += `,id.eq.${effectiveClean}`;
+                if (isUuid(effectiveRaw) && effectiveRaw !== effectiveClean) {
+                  subFilter += `,id.eq.${effectiveRaw}`;
+                }
 
-              const { data: attRow } = await supabase
-                .from('attendance')
-                .select('*')
-                .or(attFilter)
-                .maybeSingle();
+                const { data: subRow } = await supabase
+                  .from('subscriptions')
+                  .select('*')
+                  .or(subFilter)
+                  .maybeSingle();
 
-              if (attRow) {
-                processorIdentifier =
-                  attRow.processed_by ||
-                  attRow.created_by ||
-                  attRow.staff_username ||
-                  attRow.user_id ||
-                  null;
+                if (subRow) {
+                  processorIdentifier =
+                    subRow.processed_by ||
+                    subRow.created_by ||
+                    subRow.user_id ||
+                    null;
+                }
               }
-            }
 
-            if (!processorIdentifier) {
-              let salesFilter = `receipt_no.eq.${rawKey},receipt_no.eq.${cleanKey}`;
-              if (isUuid(rawKey)) salesFilter += `,id.eq.${rawKey}`;
-              if (isUuid(cleanKey) && cleanKey !== rawKey) salesFilter += `,id.eq.${cleanKey}`;
+              if (!processorIdentifier) {
+                let attFilter = `receipt_number.eq.${effectiveClean},receipt_number.eq.${effectiveRaw}`;
+                if (isUuid(effectiveClean)) attFilter += `,id.eq.${effectiveClean}`;
+                if (isUuid(effectiveRaw) && effectiveRaw !== effectiveClean) {
+                  attFilter += `,id.eq.${effectiveRaw}`;
+                }
 
-              const { data: salesRow } = await supabase
-                .from('sales')
-                .select('*')
-                .or(salesFilter)
-                .maybeSingle();
+                const { data: attRow } = await supabase
+                  .from('attendance')
+                  .select('*')
+                  .or(attFilter)
+                  .maybeSingle();
 
-              if (salesRow) {
-                processorIdentifier =
-                  salesRow.processed_by ||
-                  salesRow.created_by ||
-                  salesRow.user_id ||
-                  salesRow.sold_by ||
-                  salesRow.cashier ||
-                  null;
+                if (attRow) {
+                  processorIdentifier =
+                    attRow.processed_by ||
+                    attRow.created_by ||
+                    attRow.staff_username ||
+                    attRow.user_id ||
+                    null;
+                }
               }
-            }
 
-            if (!processorIdentifier) {
-              const { data: auditRow } = await supabase
-                .from('audit_logs')
-                .select('actor_username')
-                .or(
-                  `target_id.eq.${cleanKey},target_id.eq.${rawKey},target_id.eq.rcpt-${cleanKey}`
-                )
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
+              if (!processorIdentifier) {
+                let salesFilter = `receipt_no.eq.${effectiveRaw},receipt_no.eq.${effectiveClean}`;
+                if (isUuid(effectiveRaw)) salesFilter += `,id.eq.${effectiveRaw}`;
+                if (isUuid(effectiveClean) && effectiveClean !== effectiveRaw) {
+                  salesFilter += `,id.eq.${effectiveClean}`;
+                }
 
-              if (
-                auditRow?.actor_username &&
-                auditRow.actor_username !== 'System'
-              ) {
-                processorIdentifier = auditRow.actor_username;
+                const { data: salesRow } = await supabase
+                  .from('sales')
+                  .select('*')
+                  .or(salesFilter)
+                  .maybeSingle();
+
+                if (salesRow) {
+                  processorIdentifier =
+                    salesRow.processed_by ||
+                    salesRow.created_by ||
+                    salesRow.user_id ||
+                    salesRow.sold_by ||
+                    salesRow.cashier ||
+                    null;
+                }
+              }
+
+              if (!processorIdentifier) {
+                const { data: auditRow } = await supabase
+                  .from('audit_logs')
+                  .select('actor_username')
+                  .or(
+                    `target_id.eq.${effectiveClean},target_id.eq.${effectiveRaw},target_id.eq.rcpt-${effectiveClean}`
+                  )
+                  .order('created_at', { ascending: false })
+                  .limit(1)
+                  .maybeSingle();
+
+                if (
+                  auditRow?.actor_username &&
+                  auditRow.actor_username !== 'System'
+                ) {
+                  processorIdentifier = auditRow.actor_username;
+                }
               }
             }
 
@@ -1490,20 +1509,6 @@ if (effectiveCardFee > 0)
         const content = document.getElementById('unified-thermal-receipt-card');
         if (!content) return;
 
-        const iframe = document.createElement('iframe');
-        Object.assign(iframe.style, {
-          position: 'fixed',
-          right: '0',
-          bottom: '0',
-          width: '0',
-          height: '0',
-          border: '0',
-        });
-        document.body.appendChild(iframe);
-
-        const doc = iframe.contentWindow?.document;
-        if (!doc) return;
-
         let stylesHtml = '';
         document
           .querySelectorAll('style, link[rel="stylesheet"]')
@@ -1511,11 +1516,11 @@ if (effectiveCardFee > 0)
             stylesHtml += el.outerHTML;
           });
 
-        doc.write(`
+        await printHtmlInHiddenFrame(`
         <!DOCTYPE html>
         <html>
           <head>
-            <title>${receiptTitle} - ${receiptNo}</title>
+            <title>${escapeHtml(receiptTitle)} - ${escapeHtml(receiptNo)}</title>
             ${stylesHtml}
             <style>
               @media print {
@@ -1608,26 +1613,9 @@ if (effectiveCardFee > 0)
             <div id="unified-thermal-receipt-card">
               ${content.innerHTML}
             </div>
-            <script>
-              window.onload = function() {
-                setTimeout(function() {
-                  try {
-                    window.print();
-                  } catch(e) {
-                    console.warn('Window print failed:', e);
-                  }
-                  setTimeout(function() {
-                    if (window.frameElement) {
-                      window.frameElement.remove();
-                    }
-                  }, 500);
-                }, 500);
-              };
-            </script>
           </body>
         </html>
       `);
-        doc.close();
         logAudit(
           'RECEIPT_PRINTED',
           `Printed official receipt #${receiptNo} for ${data.customerName || 'Customer'} (₱${totalDue.toFixed(2)} via ${paymentMethod}).`

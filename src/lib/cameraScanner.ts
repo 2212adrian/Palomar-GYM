@@ -325,13 +325,19 @@ export class CameraBarcodeScanner {
 
     const attempts: MediaStreamConstraints[] = [];
 
+    const isConstrainedMobile =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const idealW = isConstrainedMobile ? 960 : 1280;
+    const idealH = isConstrainedMobile ? 540 : 720;
+
     if (deviceId) {
       attempts.push({
         audio: false,
         video: {
           deviceId: { exact: deviceId },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: idealW },
+          height: { ideal: idealH },
         },
       });
       attempts.push({
@@ -343,8 +349,8 @@ export class CameraBarcodeScanner {
         audio: false,
         video: {
           facingMode: { ideal: facingMode },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: idealW },
+          height: { ideal: idealH },
         },
       });
       attempts.push({
@@ -683,8 +689,16 @@ export class CameraBarcodeScanner {
         }
       }
 
-      // 520px-600px preserves crisp bar/module clarity while reducing pixel processing by ~3x vs 960px
-      const maxDim = scanFullVisibleFrame ? 600 : 520;
+      const isMobileCap =
+        typeof navigator !== 'undefined' &&
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const maxDim = scanFullVisibleFrame
+        ? isMobileCap
+          ? 480
+          : 600
+        : isMobileCap
+          ? 420
+          : 520;
       const downscale = Math.min(1, maxDim / Math.max(sw, sh));
       const dstW = Math.max(120, Math.round(sw * downscale));
       const dstH = Math.max(120, Math.round(sh * downscale));

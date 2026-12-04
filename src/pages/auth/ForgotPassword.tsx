@@ -45,11 +45,11 @@ const resetPasswordSchema = z
   .object({
     password: z
       .string()
-      .min(6, { message: 'Password must be at least 6 characters long' }),
+      .min(8, { message: 'Password must be at least 8 characters long' }),
     confirmPassword: z
       .string()
-      .min(6, {
-        message: 'Confirm password must be at least 6 characters long',
+      .min(8, {
+        message: 'Confirm password must be at least 8 characters long',
       }),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -242,7 +242,9 @@ export const ForgotPassword: React.FC = () => {
 
       if (error) throw error;
 
-      toast.success(`A recovery email has been sent to ${data.email}`);
+      toast.success(
+        'If an account matches that address, password recovery instructions have been sent.'
+      );
       navigate('/login');
     } catch (err: any) {
       toast.error(err.message || 'Failed to dispatch recovery instructions.');
@@ -459,7 +461,7 @@ export const ForgotPassword: React.FC = () => {
                   >
                     <p className="text-center text-xs text-slate-500 dark:text-slate-400 mb-6 leading-relaxed font-bold">
                       Enter your verified email. We will transmit a secure
-                      password-reset link [2].
+                      password-reset link.
                     </p>
 
                     <Input

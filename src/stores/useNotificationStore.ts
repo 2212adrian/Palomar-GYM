@@ -47,6 +47,18 @@ const closeActiveBrowserNotifications = () => {
     } catch {}
   });
   activeBrowserNotifications.clear();
+
+  if (isCapacitorApp()) {
+    LocalNotifications.getDeliveredNotifications()
+      .then((res) => {
+        if (res?.notifications && res.notifications.length > 0) {
+          return LocalNotifications.removeDeliveredNotifications({
+            notifications: res.notifications,
+          });
+        }
+      })
+      .catch(() => {});
+  }
 };
 
 const isActivelyViewingSystem = (): boolean => {
@@ -73,6 +85,15 @@ const ensureVisibilityListeners = () => {
   }
 
   if (isCapacitorApp()) {
+    CapApp.getState()
+      .then(({ isActive }) => {
+        isCapacitorForeground = Boolean(isActive);
+        if (isCapacitorForeground) {
+          closeActiveBrowserNotifications();
+        }
+      })
+      .catch(() => {});
+
     CapApp.addListener('appStateChange', ({ isActive }) => {
       isCapacitorForeground = Boolean(isActive);
       if (isActive) {
@@ -474,7 +495,8 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
           )
           .eq('status', 'Unread')
           .eq('is_archived', false)
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(100);
 
         if (!error && data) {
           incidentCount = data.length;
@@ -515,7 +537,9 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
           'id, product_name, stock_quantity, low_stock_alert, has_stock_limit, status'
         )
         .is('deleted_at', null)
-        .eq('status', 'Active');
+        .eq('status', 'Active')
+        .eq('has_stock_limit', true)
+        .limit(400);
 
       if (!prodErr && prodData) {
         prodData.forEach((p) => {
@@ -566,24 +590,34 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
     try {
       const now = Date.now();
-      const [subsRes, membersRes] = await Promise.all([
-        supabase
-          .from('subscriptions')
-          .select('id, member_id, plan_type, status, start_date, end_date')
-          .neq('status', 'Voided'),
-        supabase
-          .from('members')
-          .select('id, member_id, full_name')
-          .is('deleted_at', null),
-      ]);
+      const nowIso = new Date(now).toISOString();
+      const sevenDaysIso = new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-      if (!subsRes.error && subsRes.data) {
+      const subsRes = await supabase
+        .from('subscriptions')
+        .select('id, member_id, plan_type, status, start_date, end_date')
+        .neq('status', 'Voided')
+        .gte('end_date', nowIso)
+        .lte('end_date', sevenDaysIso)
+        .limit(200);
+
+      if (!subsRes.error && subsRes.data && subsRes.data.length > 0) {
+        const expMemberIds = Array.from(
+          new Set(subsRes.data.map((s) => s.member_id).filter(Boolean))
+        );
         const memberMap = new Map<string, string>();
-        if (membersRes.data) {
-          membersRes.data.forEach((m) => {
-            if (m.member_id) memberMap.set(m.member_id, m.full_name);
-            if (m.id) memberMap.set(m.id, m.full_name);
-          });
+        if (expMemberIds.length > 0) {
+          const { data: membersData } = await supabase
+            .from('members')
+            .select('id, member_id, full_name')
+            .is('deleted_at', null)
+            .in('member_id', expMemberIds);
+          if (membersData) {
+            membersData.forEach((m) => {
+              if (m.member_id) memberMap.set(m.member_id, m.full_name);
+              if (m.id) memberMap.set(m.id, m.full_name);
+            });
+          }
         }
 
         subsRes.data.forEach((s) => {
@@ -703,29 +737,6 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
               }
             });
           }
-
-          // Auto-cleanup: Dismiss orphaned pending transactions left from older closed sessions
-          try {
-            await supabase
-              .from('cash_transactions')
-              .update({
-                status: 'rejected',
-                rejection_reason: 'Session closed before request was resolved',
-              })
-              .neq('session_id', openSession.id)
-              .eq('status', 'pending');
-          } catch {}
-        } else {
-          // When drawer is closed, no pending cash movements can be active
-          try {
-            await supabase
-              .from('cash_transactions')
-              .update({
-                status: 'rejected',
-                rejection_reason: 'Session closed before request was resolved',
-              })
-              .eq('status', 'pending');
-          } catch {}
         }
       } catch (err) {
         console.warn('Failed to load pending cash approvals:', err);
@@ -848,7 +859,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       pendingOsAlerts.forEach((alert) => latestStoredDispatched.add(alert.key));
       saveStoredIds(DISPATCHED_NOTIF_IDS_KEY, Array.from(latestStoredDispatched));
 
-      if (isActivelyViewingSystem()) {
+      if (isActivelyViewingSystem() || get().isNotificationOpen) {
         closeActiveBrowserNotifications();
       } else if (
         _isRealtimeEvent &&
@@ -1204,6 +1215,11 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         }, 1500);
       };
 
+      const isRealtimeAdmin =
+        isSuperAdmin(userEmail) ||
+        String(userRole || '').toLowerCase().trim() === 'admin' ||
+        String(userRole || '').toLowerCase().trim() === 'superadmin';
+
       const channelId = `notifications-singleton-${Math.random().toString(36).substring(2, 9)}`;
       const channel = supabase.channel(channelId);
 
@@ -1215,7 +1231,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         )
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'products' },
+          { event: 'UPDATE', schema: 'public', table: 'products' },
           triggerDebouncedFetch
         )
         .on(
@@ -1225,34 +1241,34 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         )
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'members' },
-          triggerDebouncedFetch
-        )
-        .on(
-          'postgres_changes',
           { event: '*', schema: 'public', table: 'cash_transactions' },
           triggerDebouncedFetch
         )
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'cash_sessions' },
+          { event: 'UPDATE', schema: 'public', table: 'cash_sessions' },
           triggerDebouncedFetch
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'sales' },
-          triggerDebouncedFetch
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'attendance' },
-          triggerDebouncedFetch
-        )
-        .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            // Connected to real-time events
-          }
-        });
+        );
+
+      if (isRealtimeAdmin) {
+        channel
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'sales' },
+            triggerDebouncedFetch
+          )
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'attendance' },
+            triggerDebouncedFetch
+          );
+      }
+
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          // Connected to real-time events
+        }
+      });
 
       activeRealtimeChannel = channel;
     }

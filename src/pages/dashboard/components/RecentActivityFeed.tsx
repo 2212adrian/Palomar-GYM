@@ -67,34 +67,34 @@ export const RecentActivityFeed: React.FC<RecentActivityFeedProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 h-full flex flex-col justify-between">
-      <div>
-        {/* Header */}
-        <div className="flex items-center justify-between mb-3 gap-2">
-          <div>
-            <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider font-heading flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-[#123c73] dark:text-blue-400" />
-              Recent Transactions
-            </h3>
-            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-              Latest Combined Sales & Logbook activity feed.
-            </p>
-          </div>
-          {onRefresh && (
-            <button
-              onClick={onRefresh}
-              disabled={isLoading}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Refresh Activity Feed"
-            >
-              <RotateCcw
-                className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
-              />
-            </button>
-          )}
+    <div className="bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-xs h-full flex flex-col overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-3 gap-2 shrink-0">
+        <div>
+          <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider font-heading flex items-center gap-1.5">
+            <Activity className="w-4 h-4 text-[#123c73] dark:text-blue-400 shrink-0" />
+            Recent Transactions
+          </h3>
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            Latest Combined Sales & Logbook activity feed.
+          </p>
         </div>
+        {onRefresh && (
+          <button
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            title="Refresh Activity Feed"
+          >
+            <RotateCcw
+              className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
+            />
+          </button>
+        )}
+      </div>
 
-        {/* Activity List */}
+      {/* Activity List */}
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1">
         {activities.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
             No activity logged yet today.
@@ -112,7 +112,7 @@ export const RecentActivityFeed: React.FC<RecentActivityFeedProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white break-words leading-snug">
                         {act.title}
                       </span>
                       <span
@@ -121,7 +121,7 @@ export const RecentActivityFeed: React.FC<RecentActivityFeedProps> = ({
                         {act.badgeText}
                       </span>
                     </div>
-                    <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 break-words leading-snug mt-0.5">
                       {act.subtitle}
                     </p>
                   </div>
@@ -133,7 +133,7 @@ export const RecentActivityFeed: React.FC<RecentActivityFeedProps> = ({
                     {formatTimeAgo(act.timestamp)}
                   </span>
                   {act.amount !== undefined && act.amount > 0 && (
-                    <span className="text-[11px] font-black text-slate-900 dark:text-white block mt-0.5">
+                    <span className="text-[11px] font-black text-slate-900 dark:text-white block mt-0.5 tabular-nums">
                       {formatPHP(act.amount)}
                     </span>
                   )}

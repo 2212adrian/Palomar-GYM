@@ -48,12 +48,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep Linking for Google OAuth redirects -->
-            <intent-filter android:autoVerify="true">
+            <!-- Deep Linking for Google OAuth redirects (Custom Scheme) -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.wolfpalomar.gymmanagement" android:host="login" />
+                <data android:scheme="com.wolfpalomar.gymmanagement" android:host="auth" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.wolfpalomar.gymmanagement" />
             </intent-filter>
 
@@ -63,7 +70,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="dev-wolfpalomar.vercel.app" android:pathPrefix="/login" />
+                <data android:scheme="https" android:host="dev-wolfpalomar.vercel.app" android:pathPrefix="/auth/callback" />
                 <data android:scheme="https" android:host="wolfpalomar.vercel.app" android:pathPrefix="/login" />
+                <data android:scheme="https" android:host="wolfpalomar.vercel.app" android:pathPrefix="/auth/callback" />
             </intent-filter>
 
         </activity>

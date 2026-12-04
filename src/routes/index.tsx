@@ -307,21 +307,23 @@ const HeaderLayout: React.FC = () => {
 
   return (
     <HeaderActionsContext.Provider value={contextValue}>
-      <div className="space-y-4 sm:space-y-6 min-h-full flex flex-col min-w-0 pt-1 md:pt-2 relative text-[var(--color-text,#0f172a)] dark:text-slate-100">
+      <div className="space-y-1.5 sm:space-y-2 flex-1 h-full flex flex-col min-w-0 min-h-0 relative text-[var(--color-text,#0f172a)] dark:text-slate-100">
         {headerInfo && (
-          <div className="hidden md:flex flex-wrap items-center justify-between gap-4 px-6 pt-6 pb-2">
-            <div className="min-w-fit shrink-0">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                {headerInfo.subtitle}
-              </span>
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text,#0b1a30)] dark:text-white uppercase mt-0.5">
-                {headerInfo.title}
-              </h1>
+          <div className="hidden md:flex flex-wrap items-center justify-between gap-2 px-4 lg:px-5 pt-0.5 pb-0 shrink-0">
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-2.5 flex-wrap">
+                <h1 className="text-lg font-bold tracking-tight text-[var(--color-text,#0b1a30)] dark:text-white uppercase leading-tight">
+                  {headerInfo.title}
+                </h1>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {headerInfo.subtitle}
+                </span>
+              </div>
               <p
                 className={
                   actions
-                    ? 'hidden 2xl:block text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xl'
-                    : 'text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xl'
+                    ? 'hidden 2xl:block text-[11px] text-slate-600 dark:text-slate-400 max-w-xl leading-snug'
+                    : 'hidden xl:block text-[11px] text-slate-600 dark:text-slate-400 max-w-2xl leading-snug'
                 }
               >
                 {headerInfo.description}
@@ -329,14 +331,14 @@ const HeaderLayout: React.FC = () => {
             </div>
 
             {actions && (
-              <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 {actions}
               </div>
             )}
           </div>
         )}
 
-        <div className="flex-1 min-w-0 min-h-0">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
           <Outlet />
         </div>
       </div>
@@ -468,5 +470,9 @@ const router = createBrowserRouter([
 
   { path: '*', element: <FallbackEntry /> },
 ]);
+
+export const navigateApp = (to: string, replace = true): void => {
+  void router.navigate(to, { replace });
+};
 
 export const AppRoutes: React.FC = () => <RouterProvider router={router} />;

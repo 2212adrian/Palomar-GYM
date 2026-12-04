@@ -175,11 +175,12 @@ export async function mergeDailySessionsInSupabase(targetDateStr?: string): Prom
   const endIso = `${correlationDate}T23:59:59.999+08:00`;
 
   try {
-    // 1. Fetch all sessions that intersect with this correlation date
+    // 1. Fetch all sessions within the target Manila correlation date bounds
     const { data: sessions, error } = await supabase
       .from('cash_sessions')
       .select('*')
-      .or(`opened_at.gte.${startIso},opened_at.lte.${endIso}`)
+      .gte('opened_at', startIso)
+      .lte('opened_at', endIso)
       .order('opened_at', { ascending: true });
 
     if (error || !sessions || sessions.length <= 1) {

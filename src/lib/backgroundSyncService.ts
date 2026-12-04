@@ -109,7 +109,6 @@ async function runOfflineSyncInternal(): Promise<SyncResult> {
     isSuperAdmin(authState.user?.email) ||
     (
       authState.profile?.role ||
-      authState.user?.user_metadata?.role ||
       authState.user?.app_metadata?.role ||
       ''
     ).toLowerCase() === 'admin';
@@ -217,8 +216,6 @@ async function runOfflineSyncInternal(): Promise<SyncResult> {
     'attendance',
     'attendance_restore',
     'attendance_delete',
-    'subscription',
-    'card_purchase',
     'cash_transaction',
   ];
 
@@ -249,6 +246,20 @@ async function runOfflineSyncInternal(): Promise<SyncResult> {
 
   for (const item of pendingList) {
     try {
+      const legacyType = item.type as string;
+      if (
+        legacyType === 'subscription' ||
+        legacyType === 'card_purchase' ||
+        legacyType === 'batch_card_purchase' ||
+        legacyType === 'member_create' ||
+        legacyType === 'member_update' ||
+        item.payload?.action === 'CASH_SESSION_OPEN_OFFLINE'
+      ) {
+        await markItemPurged(item.id);
+        result.droppedCount++;
+        continue;
+      }
+
       if (CASH_TYPES.includes(item.type) && !activeSessionId) {
         continue;
       }
@@ -923,71 +934,6 @@ async function runOfflineSyncInternal(): Promise<SyncResult> {
         continue;
       }
 
-      // ─── C. SUBSCRIPTIONS ───
-      if (item.type === 'subscription') {
-        const payload = item.payload;
-        const subRecord = {
-          ...payload,
-          cash_session_id: activeSessionId,
-          created_at: payload.created_at || item.createdAt,
-        };
-        delete (subRecord as any).sync_status;
-
-        const { error: subErr } = await supabase
-          .from('subscriptions')
-          .insert([subRecord]);
-        if (subErr) throw subErr;
-
-        await markItemPurged(item.id);
-        result.syncedCount++;
-        continue;
-      }
-
-      // ─── D. CARD PURCHASES & BATCH PURCHASES ───
-      if (item.type === 'card_purchase') {
-        const payload = item.payload;
-        const feePaid = Number(
-          payload.amount || payload.card_fee || payload.card_fee_paid || 0
-        );
-
-        if (payload.member_id) {
-          const { error: cardPayErr } = await supabase.rpc('pay_physical_card', {
-            p_member_id: payload.member_id,
-            p_amount: feePaid,
-            p_payment_method: payload.payment_method || 'Cash',
-            p_receipt_no: payload.receipt_number || null,
-            p_staff_name: payload.staff_name || item.userName || 'Counter Staff',
-            p_gcash_ref_no: payload.gcash_ref_no || null,
-          });
-          if (cardPayErr) {
-            throw cardPayErr;
-          }
-        }
-
-        await markItemPurged(item.id);
-        result.syncedCount++;
-        continue;
-      }
-
-      if (item.type === 'batch_card_purchase') {
-        const payload = item.payload;
-        try {
-          await supabase.rpc('batch_purchase_member_cards', {
-            p_member_ids: payload.member_ids,
-            p_payment_method: payload.payment_method,
-            p_card_fee: payload.fee_per_card,
-            p_gcash_ref_no: payload.gcash_ref_no || null,
-            p_staff_name: payload.staff_name || item.userName || 'Staff',
-          });
-        } catch (rpcErr) {
-          console.warn('Batch card purchase sync notice:', rpcErr);
-        }
-
-        await markItemPurged(item.id);
-        result.syncedCount++;
-        continue;
-      }
-
       // ─── D2. MANUAL CASH DRAWER TRANSACTIONS (CASH IN / CASH OUT / DIGITAL IN) ───
       if (item.type === 'cash_transaction') {
         const payload = item.payload;
@@ -1133,37 +1079,6 @@ async function runOfflineSyncInternal(): Promise<SyncResult> {
           if (updErr) {
             console.warn('Incident update sync notice:', updErr);
           }
-        }
-
-        await markItemPurged(item.id);
-        result.syncedCount++;
-        continue;
-      }
-
-      // ─── H. MEMBER PROFILE CREATION ───
-      if (item.type === 'member_create') {
-        const payload = { ...item.payload };
-        delete (payload as any).sync_status;
-        const { error: memErr } = await supabase
-          .from('members')
-          .insert([payload]);
-        if (memErr) throw memErr;
-
-        await markItemPurged(item.id);
-        result.syncedCount++;
-        continue;
-      }
-
-      // ─── I. MEMBER PROFILE UPDATE ───
-      if (item.type === 'member_update') {
-        const { id: memId, updates } = item.payload;
-        if (memId && updates) {
-          const isUuidFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(memId);
-          const { error: updErr } = await supabase
-            .from('members')
-            .update(updates)
-            .eq(isUuidFormat ? 'id' : 'member_id', memId);
-          if (updErr) throw updErr;
         }
 
         await markItemPurged(item.id);

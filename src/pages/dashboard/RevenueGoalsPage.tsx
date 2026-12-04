@@ -291,15 +291,13 @@ export const RevenueGoalsPage: React.FC = () => {
   const CurrentIcon = currentTheme.icon;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto select-none text-slate-900 dark:text-slate-100 pb-28 sm:pb-32">
-      {/* ─── SLEEK ACTION TOOLBAR (Eliminates redundant double header) ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
-        <div className="flex items-center gap-2"></div>
-
+    <div className="space-y-3 lg:space-y-3.5 max-w-7xl mx-auto select-none text-slate-900 dark:text-slate-100 pb-24 lg:pb-3">
+      {/* ─── SLEEK ACTION TOOLBAR ─── */}
+      <div className="flex items-center justify-end">
         <button
           onClick={refreshRevenue}
           disabled={isLoading || isOffline}
-          className={`self-start sm:self-auto px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 shadow-2xs transition-all ${
+          className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-2 shadow-2xs transition-all ${
             isOffline
               ? 'bg-slate-100 dark:bg-[#12151c] text-slate-400 border-slate-200 dark:border-slate-800 opacity-60 cursor-not-allowed'
               : 'bg-white dark:bg-[#161920] border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1e232d] hover:border-slate-300 dark:hover:border-slate-700 active:scale-95 cursor-pointer disabled:opacity-60'
@@ -314,7 +312,7 @@ export const RevenueGoalsPage: React.FC = () => {
       </div>
 
       {/* ─── 4-COLOR TIMEFRAME SELECTOR CARDS ─── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {timeframeThemes.map((theme) => {
           const isSelected = timeframe === theme.id;
           const targetVal = goalsConfig[theme.id];
@@ -325,7 +323,7 @@ export const RevenueGoalsPage: React.FC = () => {
               key={theme.id}
               type="button"
               onClick={() => setTimeframe(theme.id)}
-              className={`p-4 rounded-2xl border text-left transition-all duration-150 cursor-pointer relative overflow-hidden flex flex-col justify-between ${
+              className={`p-3 sm:p-3.5 rounded-2xl border text-left transition-all duration-150 cursor-pointer relative overflow-hidden flex flex-col justify-between ${
                 isSelected ? theme.activeCard : theme.inactiveCard
               }`}
             >
@@ -336,10 +334,10 @@ export const RevenueGoalsPage: React.FC = () => {
                 }`}
               />
 
-              <div className="flex items-center justify-between w-full mb-3">
-                <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-between w-full mb-2">
+                <div className="flex items-center gap-2">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
                       isSelected
                         ? theme.iconContainerActive
                         : theme.iconContainerInactive
@@ -364,7 +362,7 @@ export const RevenueGoalsPage: React.FC = () => {
                 </div>
 
                 {isSelected && (
-                  <span className="flex h-2 w-2 relative">
+                  <span className="flex h-2 w-2 relative shrink-0">
                     <span
                       className={`animate-ping absolute inline-flex h-full w-full rounded-full ${theme.indicatorColor} opacity-75`}
                     />
@@ -376,10 +374,10 @@ export const RevenueGoalsPage: React.FC = () => {
               </div>
 
               <div>
-                <div className="text-xl sm:text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white">
+                <div className="text-lg sm:text-xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">
                   {formatPHP(targetVal)}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                   {theme.helperText}
                 </div>
               </div>
@@ -390,40 +388,40 @@ export const RevenueGoalsPage: React.FC = () => {
 
       {/* ─── DYNAMIC THEMED LIVE PROGRESS TRACKER ─── */}
       <div
-        className={`rounded-3xl border p-5 sm:p-7 shadow-xs transition-colors duration-200 ${currentTheme.heroContainer}`}
+        className={`rounded-3xl border p-4 sm:p-5 shadow-xs transition-colors duration-200 ${currentTheme.heroContainer}`}
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-5">
           {/* Left Side: Progress Gauge & Context */}
-          <div className="space-y-4 flex-1">
+          <div className="space-y-2.5 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold ${currentTheme.badgeClass}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${currentTheme.badgeClass}`}
               >
                 <CurrentIcon className="w-3.5 h-3.5" />
                 {currentTheme.label.toUpperCase()} PROGRESS
               </span>
 
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 font-mono shadow-2xs">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 font-mono shadow-2xs">
                 <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 <span>{dateRange.detailedLabel}</span>
               </span>
 
               {isGoalAchieved ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   Goal Reached!
                 </span>
               ) : (
-                <span className="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800/80 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800/80 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   In Progress
                 </span>
               )}
             </div>
 
             <div>
-              <div className="text-3xl sm:text-5xl font-black font-heading tracking-tight text-slate-900 dark:text-white flex flex-wrap items-baseline gap-2 sm:gap-3">
+              <div className="text-2xl sm:text-3xl lg:text-4xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white flex flex-wrap items-baseline gap-2 sm:gap-3">
                 <span>{formatPHP(totalRevenue)}</span>
-                <span className="text-lg sm:text-2xl font-bold text-slate-400 dark:text-slate-500 font-mono">
+                <span className="text-base sm:text-xl font-bold text-slate-400 dark:text-slate-500 font-mono">
                   / {formatPHP(currentGoalTarget)}
                 </span>
               </div>
@@ -435,8 +433,8 @@ export const RevenueGoalsPage: React.FC = () => {
             </div>
 
             {/* High-Contrast Dynamic Themed Progress Bar */}
-            <div className="space-y-2 pt-1">
-              <div className="w-full h-3.5 sm:h-4 rounded-full bg-slate-100 dark:bg-[#0c0e12] border border-slate-200 dark:border-slate-800 overflow-hidden p-0.5">
+            <div className="space-y-1.5 pt-0.5">
+              <div className="w-full h-3 sm:h-3.5 rounded-full bg-slate-100 dark:bg-[#0c0e12] border border-slate-200 dark:border-slate-800 overflow-hidden p-0.5">
                 <motion.div
                   className={`h-full rounded-full transition-all ${currentTheme.progressBarFill}`}
                   initial={false}
@@ -451,7 +449,7 @@ export const RevenueGoalsPage: React.FC = () => {
                 <span className={`${currentTheme.accentText} font-black`}>
                   {progressPercent}% Completed
                 </span>
-                <span className="text-slate-500 dark:text-slate-400 font-medium">
+                <span className="text-slate-500 dark:text-slate-400 font-medium tabular-nums">
                   {isGoalAchieved
                     ? '✓ Target Reached'
                     : `${formatPHP(remainingAmount)} Remaining`}
@@ -461,9 +459,9 @@ export const RevenueGoalsPage: React.FC = () => {
           </div>
 
           {/* Right Side: Revenue Source Breakdown */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 lg:w-80 shrink-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 lg:w-76 shrink-0">
             {/* Logbook & Passes */}
-            <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-[#1e232d]/60 backdrop-blur-xs flex items-center justify-between shadow-2xs">
+            <div className="p-3 sm:p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-[#1e232d]/60 backdrop-blur-xs flex items-center justify-between shadow-2xs">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <Ticket className="w-4 h-4 text-sky-600 dark:text-sky-400" />
@@ -471,14 +469,14 @@ export const RevenueGoalsPage: React.FC = () => {
                     Logbook Via Members
                   </span>
                 </div>
-                <div className="text-xl font-black font-heading text-slate-900 dark:text-white">
+                <div className="text-lg sm:text-xl font-black font-heading tabular-nums text-slate-900 dark:text-white">
                   {formatPHP(logbookRevenue)}
                 </div>
                 <p className="text-[10px] text-slate-400">
                   Walk-in admission & member plans
                 </p>
               </div>
-              <div className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <div className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">
                 {totalRevenue > 0
                   ? Math.round((logbookRevenue / totalRevenue) * 100)
                   : 0}
@@ -487,7 +485,7 @@ export const RevenueGoalsPage: React.FC = () => {
             </div>
 
             {/* POS & Retail Sales */}
-            <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-[#1e232d]/60 backdrop-blur-xs flex items-center justify-between shadow-2xs">
+            <div className="p-3 sm:p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-[#1e232d]/60 backdrop-blur-xs flex items-center justify-between shadow-2xs">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <ShoppingBag className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -495,14 +493,14 @@ export const RevenueGoalsPage: React.FC = () => {
                     Sales via Products
                   </span>
                 </div>
-                <div className="text-xl font-black font-heading text-slate-900 dark:text-white">
+                <div className="text-lg sm:text-xl font-black font-heading tabular-nums text-slate-900 dark:text-white">
                   {formatPHP(salesRevenue)}
                 </div>
                 <p className="text-[10px] text-slate-400">
                   Drinks, snacks & merchandise
                 </p>
               </div>
-              <div className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <div className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">
                 {totalRevenue > 0
                   ? Math.round((salesRevenue / totalRevenue) * 100)
                   : 0}
@@ -514,7 +512,7 @@ export const RevenueGoalsPage: React.FC = () => {
       </div>
 
       {/* ─── SET TARGET AMOUNTS (CLEAN & 4-COLOR THEMED EDITOR) ─── */}
-      <div className="bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-5">
+      <div className="bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
         {isOffline && (
           <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center justify-between gap-2 shadow-xs select-none">
             <div className="flex items-center gap-2">
@@ -527,9 +525,9 @@ export const RevenueGoalsPage: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
           <div>
-            <h2 className="text-base font-black font-heading uppercase text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-sm sm:text-base font-black font-heading uppercase text-slate-900 dark:text-white flex items-center gap-2">
               <Target className="w-4 h-4 text-[#123c73] dark:text-blue-400" />
               <span>Set Your Revenue Targets</span>
             </h2>
@@ -544,7 +542,7 @@ export const RevenueGoalsPage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 rounded-2xl text-xs font-bold flex items-center gap-2.5"
+            className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 rounded-2xl text-xs font-bold flex items-center gap-2.5"
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>
@@ -554,7 +552,7 @@ export const RevenueGoalsPage: React.FC = () => {
         )}
 
         {saveError && (
-          <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 rounded-2xl text-xs font-bold">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 rounded-2xl text-xs font-bold">
             {saveError}
           </div>
         )}
@@ -562,10 +560,10 @@ export const RevenueGoalsPage: React.FC = () => {
         <form
           id="revenue-goals-form"
           onSubmit={handleSaveAll}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
         >
           {/* Daily Input (Emerald) */}
-          <div className={`p-4 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-emerald-500 dark:focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all space-y-2 ${isOffline ? 'opacity-70' : ''}`}>
+          <div className={`p-3 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-emerald-500 dark:focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all space-y-1.5 ${isOffline ? 'opacity-70' : ''}`}>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-200">
               <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
                 <Clock className="w-3.5 h-3.5" />
@@ -596,13 +594,13 @@ export const RevenueGoalsPage: React.FC = () => {
                 autoComplete="off"
                 spellCheck={false}
                 autoCorrect="off"
-                className="w-full pl-7 pr-3 py-2 text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-emerald-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full pl-7 pr-3 py-1.5 text-sm sm:text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-emerald-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
               />
             </div>
           </div>
 
           {/* Weekly Input (Sky) */}
-          <div className={`p-4 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-sky-500 dark:focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-500/20 transition-all space-y-2 ${isOffline ? 'opacity-70' : ''}`}>
+          <div className={`p-3 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-sky-500 dark:focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-500/20 transition-all space-y-1.5 ${isOffline ? 'opacity-70' : ''}`}>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-200">
               <div className="flex items-center gap-1.5 text-sky-700 dark:text-sky-400">
                 <CalendarDays className="w-3.5 h-3.5" />
@@ -633,13 +631,13 @@ export const RevenueGoalsPage: React.FC = () => {
                 autoComplete="off"
                 spellCheck={false}
                 autoCorrect="off"
-                className="w-full pl-7 pr-3 py-2 text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-sky-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full pl-7 pr-3 py-1.5 text-sm sm:text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-sky-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
               />
             </div>
           </div>
 
           {/* Monthly Input (Blue) */}
-          <div className={`p-4 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-blue-500 dark:focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all space-y-2 ${isOffline ? 'opacity-70' : ''}`}>
+          <div className={`p-3 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-blue-500 dark:focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all space-y-1.5 ${isOffline ? 'opacity-70' : ''}`}>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-200">
               <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-400">
                 <Calendar className="w-3.5 h-3.5" />
@@ -670,13 +668,13 @@ export const RevenueGoalsPage: React.FC = () => {
                 autoComplete="off"
                 spellCheck={false}
                 autoCorrect="off"
-                className="w-full pl-7 pr-3 py-2 text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full pl-7 pr-3 py-1.5 text-sm sm:text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
               />
             </div>
           </div>
 
           {/* Yearly Input (Amber) */}
-          <div className={`p-4 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-amber-500 dark:focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all space-y-2 ${isOffline ? 'opacity-70' : ''}`}>
+          <div className={`p-3 rounded-2xl bg-slate-50 dark:bg-[#1e232d]/40 border border-slate-200/80 dark:border-slate-800 focus-within:border-amber-500 dark:focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all space-y-1.5 ${isOffline ? 'opacity-70' : ''}`}>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-200">
               <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
                 <Trophy className="w-3.5 h-3.5" />
@@ -707,7 +705,7 @@ export const RevenueGoalsPage: React.FC = () => {
                 autoComplete="off"
                 spellCheck={false}
                 autoCorrect="off"
-                className="w-full pl-7 pr-3 py-2 text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-amber-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full pl-7 pr-3 py-1.5 text-sm sm:text-base font-bold bg-white dark:bg-[#161920] border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none shadow-2xs focus:ring-1 focus:ring-amber-500 disabled:bg-slate-100 disabled:dark:bg-[#12151c] disabled:text-slate-400 disabled:cursor-not-allowed"
               />
             </div>
           </div>

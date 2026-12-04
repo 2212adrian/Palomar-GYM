@@ -7,12 +7,16 @@ import { supabase } from '../../lib/supabase/client';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
+import { sanitizeFilterValue } from '../../lib/securityUtils';
 
+let sharedBeepAudio: HTMLAudioElement | null = null;
 const playBeepSound = () => {
   try {
-    const audio = new Audio(beepSoundUrl);
-    audio.currentTime = 0;
-    audio.play().catch((err) => {
+    if (!sharedBeepAudio) {
+      sharedBeepAudio = new Audio(beepSoundUrl);
+    }
+    sharedBeepAudio.currentTime = 0;
+    sharedBeepAudio.play().catch((err) => {
       console.warn('Audio playback prevented or failed:', err);
     });
   } catch (err) {
@@ -69,14 +73,23 @@ export const SalesScannerView: React.FC<SalesScannerViewProps> = ({
           cleanMfg = cleanMfg.substring(3).trim();
         }
 
-        const { data: product } = await supabase
-          .from('products')
-          .select('*')
-          .is('deleted_at', null)
-          .or(
-            `barcode_id.ilike.${code},manufacturer_barcode.ilike.${code},barcode_id.ilike.${cleanMfg},manufacturer_barcode.ilike.${cleanMfg}`
-          )
-          .maybeSingle();
+        const sCode = sanitizeFilterValue(code);
+        const sCleanMfg = sanitizeFilterValue(cleanMfg);
+        const orFilter = [
+          sCode && `barcode_id.ilike.${sCode},manufacturer_barcode.ilike.${sCode}`,
+          sCleanMfg && `barcode_id.ilike.${sCleanMfg},manufacturer_barcode.ilike.${sCleanMfg}`,
+        ]
+          .filter(Boolean)
+          .join(',');
+
+        const { data: product } = orFilter
+          ? await supabase
+              .from('products')
+              .select('*')
+              .is('deleted_at', null)
+              .or(orFilter)
+              .maybeSingle()
+          : { data: null };
 
         if (product) {
           playBeepSound();

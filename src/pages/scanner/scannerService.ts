@@ -2,6 +2,7 @@
 import { supabase } from '../../lib/supabase/client';
 import { memberService } from '../members/memberService';
 import type { Member, OnlineRegistration } from '../../types/members';
+import { sanitizeFilterValue } from '../../lib/securityUtils';
 
 export interface HybridMemberResult {
   id: string;
@@ -224,20 +225,26 @@ export const scannerService = {
         }
 
         const idPart = memberIdPart.trim();
-        const sanitizeVal = (val: string) => val.replace(/[,()"]/g, '').trim();
+        const sCodeRaw = sanitizeFilterValue(codeRaw);
+        const sCleanMfg = sanitizeFilterValue(cleanMfg);
+        const sIdPart = sanitizeFilterValue(idPart);
 
-        const sCodeRaw = sanitizeVal(codeRaw);
-        const sCleanMfg = sanitizeVal(cleanMfg);
-        const sIdPart = sanitizeVal(idPart);
+        const productFilterParts = [
+          sCodeRaw && `barcode_id.ilike.${sCodeRaw},manufacturer_barcode.ilike.${sCodeRaw}`,
+          sCleanMfg && `barcode_id.ilike.${sCleanMfg},manufacturer_barcode.ilike.${sCleanMfg}`,
+          sIdPart && `barcode_id.ilike.${sIdPart},manufacturer_barcode.ilike.${sIdPart}`,
+        ]
+          .filter(Boolean)
+          .join(',');
 
-        const { data: product } = await supabase
-          .from('products')
-          .select('*')
-          .is('deleted_at', null)
-          .or(
-            `barcode_id.ilike.${sCodeRaw},manufacturer_barcode.ilike.${sCodeRaw},barcode_id.ilike.${sCleanMfg},manufacturer_barcode.ilike.${sCleanMfg},barcode_id.ilike.${sIdPart},manufacturer_barcode.ilike.${sIdPart}`
-          )
-          .maybeSingle();
+        const { data: product } = productFilterParts
+          ? await supabase
+              .from('products')
+              .select('*')
+              .is('deleted_at', null)
+              .or(productFilterParts)
+              .maybeSingle()
+          : { data: null };
 
         if (product) {
           const isHidden =
@@ -273,16 +280,18 @@ export const scannerService = {
       searchIdUpper.startsWith('REC') ||
       fullCodeUpper.startsWith('REC')
     ) {
-      const targetRec = searchIdUpper.startsWith('REC')
-        ? searchIdUpper
-        : fullCodeUpper;
+      const targetRec = sanitizeFilterValue(
+        searchIdUpper.startsWith('REC') ? searchIdUpper : fullCodeUpper
+      );
       try {
         // A. Search SPECIFIC subscription tied to this receipt number
-        const { data: subData } = await supabase
-          .from('subscriptions')
-          .select('*, members(*)')
-          .or(`receipt_number.ilike.${targetRec},id.ilike.${targetRec}`)
-          .maybeSingle();
+        const { data: subData } = targetRec
+          ? await supabase
+              .from('subscriptions')
+              .select('*, members(*)')
+              .or(`receipt_number.ilike.${targetRec},id.ilike.${targetRec}`)
+              .maybeSingle()
+          : { data: null };
 
         if (subData && subData.members) {
           const member = subData.members;
@@ -457,13 +466,23 @@ export const scannerService = {
         searchIdUpper.startsWith('REG') ||
         fullCodeUpper.startsWith('REG')
       ) {
-        const idToSearch = targetRegId || searchIdUpper;
+        const sIdToSearch = sanitizeFilterValue(targetRegId || searchIdUpper);
+        const sFullCodeUpper = sanitizeFilterValue(fullCodeUpper);
 
-        const { data: regData } = await supabase
-          .from('online_registrations')
-          .select('*')
-          .or(`id.ilike.${idToSearch},id.ilike.${fullCodeUpper}`)
-          .maybeSingle();
+        const regParts = [
+          sIdToSearch && `id.ilike.${sIdToSearch}`,
+          sFullCodeUpper && `id.ilike.${sFullCodeUpper}`,
+        ]
+          .filter(Boolean)
+          .join(',');
+
+        const { data: regData } = regParts
+          ? await supabase
+              .from('online_registrations')
+              .select('*')
+              .or(regParts)
+              .maybeSingle()
+          : { data: null };
 
         if (regData) {
           return {
@@ -476,13 +495,15 @@ export const scannerService = {
 
       // Fallback: If typed into manual input, also allow finding lobby registration by phone number or name
       if (memberIdPart.trim().length >= 4) {
-        const cleanInput = memberIdPart.trim();
-        const { data: regByNameOrPhone } = await supabase
-          .from('online_registrations')
-          .select('*')
-          .or(`phone.ilike.%${cleanInput}%,full_name.ilike.%${cleanInput}%`)
-          .limit(1)
-          .maybeSingle();
+        const cleanInput = sanitizeFilterValue(memberIdPart.trim());
+        const { data: regByNameOrPhone } = cleanInput
+          ? await supabase
+              .from('online_registrations')
+              .select('*')
+              .or(`phone.ilike.%${cleanInput}%,full_name.ilike.%${cleanInput}%`)
+              .limit(1)
+              .maybeSingle()
+          : { data: null };
 
         if (regByNameOrPhone) {
           return {
@@ -502,27 +523,47 @@ export const scannerService = {
     try {
       let member: any = null;
       let targetMemberId = memberIdPart;
+      const safeFullCode = sanitizeFilterValue(fullCode);
+      const safeMemberIdPart = sanitizeFilterValue(memberIdPart);
 
       // 1. Direct targeted lookup by card token in database
-      const { data: dbCard } = await supabase
-        .from('cards')
-        .select('member_id')
-        .or(`card_number.eq.${fullCode},card_number.eq.${memberIdPart}`)
-        .maybeSingle();
+      const cardOr = [
+        safeFullCode && `card_number.eq.${safeFullCode}`,
+        safeMemberIdPart && `card_number.eq.${safeMemberIdPart}`,
+      ]
+        .filter(Boolean)
+        .join(',');
+      const { data: dbCard } = cardOr
+        ? await supabase
+            .from('cards')
+            .select('member_id')
+            .or(cardOr)
+            .maybeSingle()
+        : { data: null };
 
       if (dbCard?.member_id) {
         targetMemberId = dbCard.member_id;
       }
 
+      const safeTargetMemberId = sanitizeFilterValue(targetMemberId);
+      const memberOr = [
+        safeTargetMemberId && `member_id.ilike.${safeTargetMemberId}`,
+        safeTargetMemberId && `id.ilike.${safeTargetMemberId}`,
+        safeMemberIdPart && `phone.eq.${safeMemberIdPart}`,
+        safeFullCode && `member_id.ilike.${safeFullCode}`,
+      ]
+        .filter(Boolean)
+        .join(',');
+
       // 2. Direct targeted lookup by member_id, id, phone or name
-      const { data: dbMember } = await supabase
-        .from('members')
-        .select('*')
-        .is('deleted_at', null)
-        .or(
-          `member_id.ilike.${targetMemberId},id.ilike.${targetMemberId},phone.eq.${memberIdPart},member_id.ilike.${fullCode}`
-        )
-        .maybeSingle();
+      const { data: dbMember } = memberOr
+        ? await supabase
+            .from('members')
+            .select('*')
+            .is('deleted_at', null)
+            .or(memberOr)
+            .maybeSingle()
+        : { data: null };
 
       if (dbMember) {
         member = dbMember;
@@ -707,16 +748,25 @@ export const scannerService = {
         cleanMfg = cleanMfg.substring(3).trim();
       }
 
-      const idPart = memberIdPart.trim();
+      const sCodeRaw = sanitizeFilterValue(codeRaw);
+      const sCleanMfg = sanitizeFilterValue(cleanMfg);
+      const sIdPart = sanitizeFilterValue(memberIdPart.trim());
+      const productOr = [
+        sCodeRaw && `barcode_id.ilike.${sCodeRaw},manufacturer_barcode.ilike.${sCodeRaw}`,
+        sCleanMfg && `barcode_id.ilike.${sCleanMfg},manufacturer_barcode.ilike.${sCleanMfg}`,
+        sIdPart && `barcode_id.ilike.${sIdPart},manufacturer_barcode.ilike.${sIdPart}`,
+      ]
+        .filter(Boolean)
+        .join(',');
 
-      const { data: product } = await supabase
-        .from('products')
-        .select('*')
-        .is('deleted_at', null)
-        .or(
-          `barcode_id.ilike.${codeRaw},manufacturer_barcode.ilike.${codeRaw},barcode_id.ilike.${cleanMfg},manufacturer_barcode.ilike.${cleanMfg},barcode_id.ilike.${idPart},manufacturer_barcode.ilike.${idPart}`
-        )
-        .maybeSingle();
+      const { data: product } = productOr
+        ? await supabase
+            .from('products')
+            .select('*')
+            .is('deleted_at', null)
+            .or(productOr)
+            .maybeSingle()
+        : { data: null };
 
       if (product) {
         const isHidden =

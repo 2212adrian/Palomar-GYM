@@ -5,7 +5,7 @@ import {
   getLocalActiveSessionId,
   markPendingNewLogin,
 } from './stores/authStore';
-import { AppRoutes } from './routes';
+import { AppRoutes, navigateApp } from './routes';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -49,7 +49,12 @@ export const App: React.FC = () => {
   const validateSession = useAuthStore((state) => state.validateSession);
   const forceSessionLogout = useAuthStore((state) => state.forceSessionLogout);
   const user = useAuthStore((state) => state.user);
+  const profileRole = useAuthStore((state) => state.profile?.role);
   const { isBatterySaver, isAutoTriggered, batteryLevel } = useBatterySaver();
+  const [oauthRelayUrls, setOauthRelayUrls] = useState<{
+    customUrl: string;
+    intentUrl: string;
+  } | null>(null);
   useHeadingFont();
   useDisplayScale();
   const autoBatteryNotifiedRef = useRef(false);
@@ -404,19 +409,18 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // ─── Real-Time Notifications Subscription ───
+  // ─── Real-Time Notifications Subscription (Re-binds when role resolves) ───
   useEffect(() => {
-    if (!user) return;
-    const profile = useAuthStore.getState().profile;
+    if (!user?.id) return;
     const cleanup = useNotificationStore
       .getState()
-      .subscribeRealtime(user.email, profile?.role);
+      .subscribeRealtime(user.email, profileRole);
     return () => {
       cleanup();
     };
-  }, [user]);
+  }, [user?.id, user?.email, profileRole]);
 
-  // ─── Web OAuth Relay Fallback for Mobile Web Browsers ───
+  // ─── Web OAuth Relay Fallback for Mobile Web Browsers (Chrome Custom Tabs escape hatch) ───
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return;
     const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -433,10 +437,14 @@ export const App: React.FC = () => {
       const customUrl = `com.wolfpalomar.gymmanagement://login${searchAndHash}`;
       const intentUrl = `intent://login${searchAndHash}#Intent;scheme=com.wolfpalomar.gymmanagement;package=com.wolfpalomar.gymmanagement;end`;
 
-      // Try custom scheme first
-      window.location.href = customUrl;
+      setOauthRelayUrls({ customUrl, intentUrl });
 
-      // Fallback intent scheme for Android Chrome if custom scheme without gesture is blocked
+      // Attempt custom scheme launch automatically first
+      try {
+        window.location.href = customUrl;
+      } catch {}
+
+      // Fallback intent scheme for Android Chrome Custom Tabs
       const timer = setTimeout(() => {
         try {
           window.location.href = intentUrl;
@@ -454,14 +462,40 @@ export const App: React.FC = () => {
     let activeListener: any;
     let browserCloseListener: any;
 
-    // Listen for in-app browser closing to re-verify session state immediately
+    // Listen for in-app browser closing to re-verify session state and release OAuth spinners
     Browser.addListener('browserFinished', async () => {
       try {
         await checkSession();
       } catch {}
+      window.dispatchEvent(new CustomEvent('app:oauth-finished'));
     }).then((l) => {
       browserCloseListener = l;
     }).catch(() => {});
+
+    const finalizeNativeOAuthSession = async (url: URL, sessionUser: any) => {
+      await useAuthStore.getState().claimActiveSession(sessionUser.id);
+      await swapNoemailWithGoogleIdentity(sessionUser).catch(() => {});
+      await checkSession();
+      window.dispatchEvent(new CustomEvent('app:oauth-finished'));
+
+      const intent = url.searchParams.get('intent');
+      const requestedNext = url.searchParams.get('next');
+      const profile = useAuthStore.getState().profile;
+
+      if (intent === 'link') {
+        const nextRoute =
+          requestedNext && requestedNext.startsWith('/')
+            ? requestedNext
+            : '/settings/personal-account';
+        navigateApp(nextRoute, true);
+        return;
+      }
+
+      sessionStorage.setItem('palomar_greeting_shown', 'true');
+      const target =
+        profile?.role === 'staff' ? '/cash-management' : '/dashboard';
+      navigateApp(target, true);
+    };
 
     const setupDeepLinkListener = async () => {
       activeListener = await CapApp.addListener('appUrlOpen', async (data) => {
@@ -479,17 +513,7 @@ export const App: React.FC = () => {
             const { data: sessionData, error } =
               await supabase.auth.exchangeCodeForSession(code);
             if (!error && sessionData?.session?.user) {
-              await useAuthStore
-                .getState()
-                .claimActiveSession(sessionData.session.user.id);
-              await swapNoemailWithGoogleIdentity(sessionData.session.user).catch(
-                () => {}
-              );
-              await checkSession();
-              const profile = useAuthStore.getState().profile;
-              const target =
-                profile?.role === 'staff' ? '/cash-management' : '/dashboard';
-              window.location.replace(target);
+              await finalizeNativeOAuthSession(url, sessionData.session.user);
               return;
             }
           }
@@ -514,21 +538,17 @@ export const App: React.FC = () => {
             });
 
             if (!error && sessionData?.session?.user) {
-              await useAuthStore
-                .getState()
-                .claimActiveSession(sessionData.session.user.id);
-              await swapNoemailWithGoogleIdentity(sessionData.session.user).catch(
-                () => {}
-              );
-              await checkSession();
-              const profile = useAuthStore.getState().profile;
-              const target =
-                profile?.role === 'staff' ? '/cash-management' : '/dashboard';
-              window.location.replace(target);
+              await finalizeNativeOAuthSession(url, sessionData.session.user);
+              return;
             }
           }
+
+          // Fallback: check if Supabase already persisted a session when redirected back cleanly
+          await checkSession();
+          window.dispatchEvent(new CustomEvent('app:oauth-finished'));
         } catch (err) {
           console.error('Failed to parse deep link URL payload:', err);
+          window.dispatchEvent(new CustomEvent('app:oauth-finished'));
         }
       });
     };
@@ -548,7 +568,44 @@ export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
       <AppErrorBoundary>
-        <AppRoutes />
+        {oauthRelayUrls ? (
+          <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-[#0f1012] p-5 text-center">
+            <div className="w-full max-w-sm rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161920] p-7 shadow-2xl space-y-5">
+              <div className="space-y-2">
+                <h1 className="font-heading text-lg font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
+                  Google Sign-In Ready
+                </h1>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Tap the button below to return directly to the Wolf Palomar app with your verified Google session.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                <a
+                  href={oauthRelayUrls.intentUrl}
+                  onClick={() => {
+                    setTimeout(() => {
+                      try {
+                        window.location.href = oauthRelayUrls.customUrl;
+                      } catch {}
+                    }, 150);
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-(--color-primary) hover:bg-(--color-primary-hover) text-white font-heading font-bold text-xs uppercase tracking-widest shadow-md flex items-center justify-center"
+                >
+                  Open Wolf Palomar App
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setOauthRelayUrls(null)}
+                  className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  Continue in Web Browser Instead
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <AppRoutes />
+        )}
         {/* Toast Notification Layer - limit={6} prevents stacked duplicate notifications */}
         <ToastContainer
           limit={6}

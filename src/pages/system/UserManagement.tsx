@@ -1,6 +1,8 @@
 // src/pages/system/UserManagement.tsx
 import React, { useState, useRef, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
+import { useModalDraftStore } from '../../stores/useModalDraftStore';
 import { supabase } from '../../lib/supabase/client';
 import { logAudit } from '../../lib/supabase/audit';
 import { useResponsiveItemsPerPage } from '../../lib/useResponsiveItemsPerPage';
@@ -113,6 +115,7 @@ export const UserManagement: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   // ─── Pre-Register User Modal states (Dual Options: Email vs Non-Email) ───
+  const location = useLocation();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [accountType, setAccountType] = useState<'email' | 'noemail'>('email');
   const [newUserName, setNewUserName] = useState('');
@@ -123,6 +126,25 @@ export const UserManagement: React.FC = () => {
   const [newUserAvatar, setNewUserAvatar] = useState<File | null>(null);
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const modalFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+    useModalDraftStore.getState().setDraft(location.pathname, 'user-pre-register', {
+      accountType,
+      newUserName,
+      newUserEmail,
+      newUserPassword,
+      newUserRole,
+    });
+  }, [isCreateModalOpen, location.pathname, accountType, newUserName, newUserEmail, newUserPassword, newUserRole]);
+
+  useEffect(() => {
+    if (!isEditProfileModalOpen || !editTargetUser?.id) return;
+    useModalDraftStore.getState().setDraft(location.pathname, `user-edit:${editTargetUser.id}`, {
+      editUsername,
+      removeExistingAvatar,
+    });
+  }, [isEditProfileModalOpen, editTargetUser?.id, location.pathname, editUsername, removeExistingAvatar]);
 
   // Quick filter state
   const [activeFilter, setActiveFilter] = useState<
@@ -468,6 +490,7 @@ export const UserManagement: React.FC = () => {
         isLocal: accountType === 'noemail',
       });
 
+      useModalDraftStore.getState().clearDraft(location.pathname, 'user-pre-register');
       setIsCreateModalOpen(false);
       setNewUserName('');
       setNewUserEmail('');
@@ -595,14 +618,20 @@ export const UserManagement: React.FC = () => {
       toast.error('Administrator profiles can only be edited by the Superadmin.');
       return;
     }
-    if (avatarPreviewUrl) {
+    if (editTargetUser?.id !== targetUser.id && avatarPreviewUrl) {
       URL.revokeObjectURL(avatarPreviewUrl);
+      setEditAvatarFile(null);
+      setAvatarPreviewUrl(null);
     }
+    const savedEditDraft = useModalDraftStore
+      .getState()
+      .getDraft<{ editUsername?: string; removeExistingAvatar?: boolean }>(
+        location.pathname,
+        `user-edit:${targetUser.id}`
+      );
     setEditTargetUser(targetUser);
-    setEditUsername(targetUser.username || '');
-    setEditAvatarFile(null);
-    setAvatarPreviewUrl(null);
-    setRemoveExistingAvatar(false);
+    setEditUsername(savedEditDraft?.editUsername ?? (targetUser.username || ''));
+    setRemoveExistingAvatar(Boolean(savedEditDraft?.removeExistingAvatar));
     setIsEditProfileModalOpen(true);
   };
 
@@ -759,6 +788,11 @@ export const UserManagement: React.FC = () => {
       );
 
       toast.success(`Profile for "${trimmed}" updated successfully!`);
+      if (editTargetUser?.id) {
+        useModalDraftStore
+          .getState()
+          .clearDraft(location.pathname, `user-edit:${editTargetUser.id}`);
+      }
       setIsEditProfileModalOpen(false);
       setEditTargetUser(null);
       setEditAvatarFile(null);
@@ -1731,9 +1765,6 @@ export const UserManagement: React.FC = () => {
         isOpen={isEditProfileModalOpen}
         onClose={() => {
           setIsEditProfileModalOpen(false);
-          setEditTargetUser(null);
-          setEditAvatarFile(null);
-          setAvatarPreviewUrl(null);
         }}
         title="Edit User Profile"
       >
@@ -1844,10 +1875,16 @@ export const UserManagement: React.FC = () => {
             <button
               type="button"
               onClick={() => {
+                if (editTargetUser?.id) {
+                  useModalDraftStore
+                    .getState()
+                    .clearDraft(location.pathname, `user-edit:${editTargetUser.id}`);
+                }
                 setIsEditProfileModalOpen(false);
                 setEditTargetUser(null);
                 setEditAvatarFile(null);
                 setAvatarPreviewUrl(null);
+                setRemoveExistingAvatar(false);
               }}
               className="flex-1 px-4 py-2.5 bg-(--bg-input) text-(--color-text) text-[10px] font-heading tracking-wider uppercase rounded-xl hover:opacity-90 transition-all cursor-pointer text-center"
             >
@@ -1956,10 +1993,6 @@ export const UserManagement: React.FC = () => {
         isOpen={isCreateModalOpen}
         onClose={() => {
           setIsCreateModalOpen(false);
-          setNewUserName('');
-          setNewUserEmail('');
-          setNewUserPassword('');
-          setNewUserAvatar(null);
         }}
         title="Pre-Register Account"
       >
@@ -2194,11 +2227,13 @@ export const UserManagement: React.FC = () => {
             <button
               type="button"
               onClick={() => {
+                useModalDraftStore.getState().clearDraft(location.pathname, 'user-pre-register');
                 setIsCreateModalOpen(false);
                 setNewUserName('');
                 setNewUserEmail('');
                 setNewUserPassword('');
                 setShowPassword(false);
+                setNewUserRole('staff');
                 setNewUserAvatar(null);
               }}
               className="flex-1 px-4 py-2.5 bg-(--bg-input) text-(--color-text) text-[10px] font-heading tracking-wider uppercase rounded-xl hover:opacity-90 transition-all cursor-pointer text-center"

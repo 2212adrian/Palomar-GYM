@@ -35,6 +35,7 @@ import {
 import { supabase } from '../../../lib/supabase/client';
 import { useBatterySaver } from '../../../hooks/useBatterySaver';
 import { getCachedImageUrl } from '../../../lib/cacheUtils';
+import { useModalDraftStore } from '../../../stores/useModalDraftStore';
 
 interface ProductFormModalProps {
   isEditing: boolean;
@@ -65,6 +66,7 @@ interface ProductFormModalProps {
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSave: (e: React.FormEvent, bulkItems?: any[]) => Promise<boolean | void> | void | any;
   onClose: () => void;
+  onExplicitCancel?: () => void;
   existingProducts: {
     id: string;
     barcode_id?: string;
@@ -135,6 +137,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   onFileUpload,
   onSave,
   onClose,
+  onExplicitCancel,
   existingProducts,
   editingProductId,
 }) => {
@@ -143,12 +146,24 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const isStartingRef = useRef(false);
   const [apiLoading, setApiLoading] = useState(false);
   const lastFetchedBarcode = useRef<string>('');
+  const routeKey = typeof window !== 'undefined' ? window.location.pathname : '/products';
+
+  const savedMultiDraft = useMemo(() => {
+    if (isEditing) return undefined;
+    return useModalDraftStore.getState().getDraft<{
+      combinedInput?: string;
+      isMultiAddMode?: boolean;
+      stagedItems?: any[];
+    }>(routeKey, 'product-form-multi');
+  }, [isEditing, routeKey]);
 
   const [combinedInput, setCombinedInput] = useState<string>(
-    formManufacturerBarcode ||
-      (formImageUrl && !formImageUrl.startsWith('data:image/')
-        ? formImageUrl
-        : '')
+    () =>
+      savedMultiDraft?.combinedInput ??
+      (formManufacturerBarcode ||
+        (formImageUrl && !formImageUrl.startsWith('data:image/')
+          ? formImageUrl
+          : ''))
   );
 
   const [showLiveScanner, setShowLiveScanner] = useState(false);
@@ -156,11 +171,24 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
   const html5QrCodeRef = useRef<CameraBarcodeScanner | null>(null);
 
-  const [isMultiAddMode, setIsMultiAddMode] = useState(false);
-  const [stagedItems, setStagedItems] = useState<any[]>([]);
+  const [isMultiAddMode, setIsMultiAddMode] = useState(
+    () => Boolean(!isEditing && savedMultiDraft?.isMultiAddMode)
+  );
+  const [stagedItems, setStagedItems] = useState<any[]>(
+    () => (!isEditing && Array.isArray(savedMultiDraft?.stagedItems) ? savedMultiDraft.stagedItems : [])
+  );
   const isSubmittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    if (isEditing || isSuccess) return;
+    useModalDraftStore.getState().setDraft(routeKey, 'product-form-multi', {
+      combinedInput,
+      isMultiAddMode,
+      stagedItems,
+    });
+  }, [isEditing, isSuccess, routeKey, combinedInput, isMultiAddMode, stagedItems]);
 
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
@@ -478,12 +506,21 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         message: `Closing will discard ${stagedItems.length} product(s) in your staging queue.`,
         onConfirm: () => {
           setStagedItems([]);
+          useModalDraftStore.getState().clearDraft(routeKey, 'product-form-multi');
+          onExplicitCancel?.();
           setConfirmDialog(null);
           onClose();
         },
       });
       return;
     }
+    useModalDraftStore.getState().clearDraft(routeKey, 'product-form-multi');
+    onExplicitCancel?.();
+    onClose();
+  };
+
+  const handleBackdropClose = () => {
+    if (saving || isSubmitting || isSuccess || confirmDialog?.isOpen) return;
     onClose();
   };
 
@@ -598,6 +635,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       try {
         const res = await onSave(e, itemsToSave);
         if (res !== false) {
+          useModalDraftStore.getState().clearDraft(routeKey, 'product-form-multi');
           setIsSuccess(true);
           setShowLiveScanner(false);
           setTimeout(
@@ -627,6 +665,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       try {
         const res = await onSave(e);
         if (res !== false) {
+          useModalDraftStore.getState().clearDraft(routeKey, 'product-form-multi');
           setIsSuccess(true);
           setShowLiveScanner(false);
           setTimeout(
@@ -650,14 +689,20 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-500 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in font-sans select-none overflow-x-hidden">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleBackdropClose();
+      }}
+      className="fixed inset-0 z-500 flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-md animate-fade-in font-sans select-none overflow-x-hidden"
+    >
       <div
-        className={`bg-(--bg-card) border rounded-3xl w-full ${
+        onClick={(e) => e.stopPropagation()}
+        className={`modal-readable-surface bg-(--bg-card) border rounded-3xl w-full ${
           isSuccess ? 'max-w-md p-6 sm:p-8' : 'max-w-lg'
         } min-w-0 shadow-2xl overflow-hidden relative flex flex-col max-h-[94vh] transition-all duration-300 ${
           isLocked && !isSuccess
-            ? 'border-slate-500/30 dark:border-slate-700/60 shadow-slate-900/20'
-            : 'border-(--border-color)'
+            ? 'border-slate-500/40 dark:border-slate-600/70 shadow-slate-900/20'
+            : 'border-slate-300/90 dark:border-slate-700/80'
         }`}
       >
         {/* CONFIRMATION OVERLAY */}
@@ -797,13 +842,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </button>
             )}
 
-            {/* Modal Close Button */}
+            {/* Modal Close Button (preserves draft) */}
             <button
               type="button"
               disabled={saving || isSubmitting || isSuccess}
-              onClick={handleAttemptClose}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-(--bg-input) hover:bg-(--bg-card) text-(--color-text)/60 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-              title="Close"
+              onClick={handleBackdropClose}
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-(--bg-input) hover:bg-(--bg-card) text-(--color-text)/70 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Minimize / Keep Draft"
             >
               <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
@@ -1287,43 +1332,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               {/* CAMERA VIEWFINDER */}
               {showLiveScanner && (
                 <div className="p-2.5 bg-(--bg-page) border border-(--border-color) rounded-2xl relative text-center space-y-2 animate-fade-in text-(--color-text) shadow-xl min-w-0">
-                  <style>{`
-                    #product-form-qr-reader {
-                      width: 100% !important;
-                      height: 100% !important;
-                      border: none !important;
-                      background: transparent !important;
-                      position: relative !important;
-                      overflow: hidden !important;
-                    }
-                    #product-form-qr-reader__scan_region {
-                      width: 100% !important;
-                      height: 100% !important;
-                      position: absolute !important;
-                      inset: 0 !important;
-                      display: flex !important;
-                      align-items: center !important;
-                      justify-content: center !important;
-                      overflow: hidden !important;
-                      background: transparent !important;
-                    }
-                    #product-form-qr-reader video {
-                      width: 100% !important;
-                      height: 100% !important;
-                      object-fit: cover !important;
-                      position: absolute !important;
-                      inset: 0 !important;
-                      border-radius: 0.75rem !important;
-                    }
-                    #qr-shaded-region,
-                    #product-form-qr-reader__scan_region svg,
-                    #product-form-qr-reader__scan_region img,
-                    #product-form-qr-reader__dashboard,
-                    #product-form-qr-reader__dashboard_section,
-                    #product-form-qr-reader__header_message {
-                      display: none !important;
-                    }
-                  `}</style>
 
                   <div className="flex items-center justify-between border-b border-(--border-color) pb-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500 flex items-center gap-1.5">
@@ -1420,7 +1428,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   isSuccess ||
                   (!isEditing && (isDuplicateName || isDuplicateBarcode))
                 }
-                className={`flex-1 sm:flex-none px-4 sm:px-6 py-2.5 font-heading font-black rounded-xl text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center gap-1.5 active:scale-95 border border-white/10 min-w-0 truncate ${
+                className={`flex-1 sm:flex-none px-4 sm:px-6 py-2.5 font-heading font-black rounded-xl text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center gap-1.5 active:scale-95 border border-white/10 min-w-0 ${
                   saving ||
                   isSubmitting ||
                   isSuccess ||
@@ -1436,7 +1444,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 {(saving || isSubmitting) && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 )}
-                <span className="truncate">
+                <span className="whitespace-nowrap">
                   {saving || isSubmitting
                     ? 'Saving...'
                     : isEditing

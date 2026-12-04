@@ -375,8 +375,6 @@ export const Topbar: React.FC<TopbarProps> = ({
   const isAdmin =
     user?.app_metadata?.role === 'Admin' ||
     user?.app_metadata?.role === 'admin' ||
-    user?.user_metadata?.role === 'Admin' ||
-    user?.user_metadata?.role === 'admin' ||
     profile?.role?.toLowerCase() === 'admin' ||
     isSuperAdmin(user?.email);
 
@@ -615,7 +613,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             </span>
           )}
           <span
-            className={`truncate ${
+            className={`${
               isFirst && isLast
                 ? 'text-(--color-primary) font-bold'
                 : isFirst
@@ -646,10 +644,10 @@ export const Topbar: React.FC<TopbarProps> = ({
 
   return (
     <header
-      className={`w-full min-h-16 h-[calc(4rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] border-b border-blue-900/15 dark:border-blue-500/30 shadow-[0_2px_8px_rgba(37,99,235,0.04)] bg-white/95 dark:bg-[var(--bg-card)]/80 backdrop-blur-md relative flex items-center justify-between px-3 sm:px-4 md:px-6 z-30 select-none shrink-0 ${className}`}
+      className={`w-full min-h-12 md:h-[calc(3rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] border-b border-blue-900/15 dark:border-blue-500/30 shadow-[0_2px_8px_rgba(37,99,235,0.04)] bg-white/95 dark:bg-[var(--bg-card)]/80 backdrop-blur-md relative flex items-center justify-between px-3 sm:px-4 md:px-6 z-30 select-none shrink-0 ${className}`}
     >
       {/* 1. LEFT TITLE & DESKTOP TELEMETRY */}
-      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-2 sm:mr-3 overflow-hidden">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-2 sm:mr-3">
         {subTab && (
           <button
             type="button"
@@ -664,9 +662,9 @@ export const Topbar: React.FC<TopbarProps> = ({
         )}
 
         {/* BREADCRUMB TITLE */}
-        <div className="flex items-center font-heading text-[11px] sm:text-xs lg:text-sm tracking-wide sm:tracking-[1.2px] uppercase whitespace-nowrap min-w-0 overflow-hidden">
+        <div className="flex items-center font-heading text-[11px] sm:text-xs lg:text-sm tracking-wide sm:tracking-[1.1px] uppercase min-w-0 flex-wrap">
           {getSectionIcon()}
-          <span className="truncate flex items-center min-w-0">
+          <span className="flex items-center flex-wrap min-w-0 leading-tight">
             {renderStyledBreadcrumbs()}
           </span>
         </div>
@@ -1186,7 +1184,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                     </div>
 
                     {!isCashChecking && isSessionOpen && activeSession && (
-                      <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 truncate">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 break-words">
                         Session #{activeSession.session_number} • Opener:{' '}
                         {activeSession.opened_by_name}
                       </p>

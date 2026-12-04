@@ -18,10 +18,29 @@ export const getCachedImageUrlSync = (
 };
 
 const PRODUCT_IMAGE_IDB_STORE = 'palomar_product_images_db';
+let productImageDbPromise: Promise<IDBDatabase> | null = null;
+
+export const revokeAllCachedBlobUrls = (): void => {
+  if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') {
+    objectUrlMap.clear();
+    return;
+  }
+  objectUrlMap.forEach((value) => {
+    if (typeof value === 'string' && value.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(value);
+      } catch {}
+    }
+  });
+  objectUrlMap.clear();
+};
 
 const openProductImageDB = (): Promise<IDBDatabase> => {
-  return new Promise((resolve, reject) => {
+  if (productImageDbPromise) return productImageDbPromise;
+
+  productImageDbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
+      productImageDbPromise = null;
       return reject(new Error('IndexedDB not supported'));
     }
     const request = indexedDB.open(PRODUCT_IMAGE_IDB_STORE, 1);
@@ -31,9 +50,26 @@ const openProductImageDB = (): Promise<IDBDatabase> => {
         db.createObjectStore('images', { keyPath: 'url' });
       }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {}
+        productImageDbPromise = null;
+      };
+      db.onclose = () => {
+        productImageDbPromise = null;
+      };
+      resolve(db);
+    };
+    request.onerror = () => {
+      productImageDbPromise = null;
+      reject(request.error);
+    };
   });
+
+  return productImageDbPromise;
 };
 
 export const saveImageToOfflineCache = async (
@@ -304,10 +340,16 @@ export const clearSensitiveAppData = async (): Promise<void> => {
   }
 
   try {
+    revokeAllCachedBlobUrls();
+  } catch {}
+
+  try {
     await purgeAllIndexedDB();
   } catch (err) {
     console.warn('Failed to purge IndexedDB:', err);
   }
+
+  productImageDbPromise = null;
 
   try {
     if ('caches' in window) {

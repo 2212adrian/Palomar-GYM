@@ -40,6 +40,7 @@ import {
   getSynchronousInitialSettings,
   normalizeMemberFullName,
 } from '../memberService';
+import { sanitizeFilterValue } from '../../../lib/securityUtils';
 import type {
   Member,
   Subscription,
@@ -349,9 +350,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.3) : 240;
 
   const [isSheetExpanded, setIsSheetExpanded] = useState<boolean>(false);
-  const [snappedSheetOffsetPx, setSnappedSheetOffsetPx] = useState<number>(() =>
-    getRestingSheetY()
-  );
   const sheetY = useMotionValue<number>(
     typeof window !== 'undefined' && window.innerWidth < 640
       ? window.innerHeight || 800
@@ -367,12 +365,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     if (isDesktop) {
       sheetY.set(0);
       setIsSheetExpanded(true);
-      setSnappedSheetOffsetPx(0);
       return;
     }
     const targetY = getRestingSheetY();
     setIsSheetExpanded(false);
-    setSnappedSheetOffsetPx(targetY);
     const controls = animate(sheetY, targetY, {
       type: 'spring',
       damping: 30,
@@ -438,7 +434,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       const expanding = currentY > screenH * 0.12;
       const targetY = expanding ? 0 : restingY;
       setIsSheetExpanded(expanding);
-      setSnappedSheetOffsetPx(targetY);
       animate(sheetY, targetY, {
         type: 'spring',
         damping: 30,
@@ -464,7 +459,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     // Pulling near the top (> 90%) snaps to full screen
     if (visiblePercent > 90) {
       setIsSheetExpanded(true);
-      setSnappedSheetOffsetPx(0);
       animate(sheetY, 0, {
         type: 'spring',
         damping: 30,
@@ -475,9 +469,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     }
 
     // Stay resting smoothly right where released (between 55% and 90%)
-    const clampedY = Math.round(currentY);
     setIsSheetExpanded(false);
-    setSnappedSheetOffsetPx(clampedY);
   };
 
   // Inline Profile Edit State
@@ -589,13 +581,24 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
       // Ensure parent info is populated if not yet loaded
       if (!localMember.parent_name) {
-        const { data } = await supabase
-          .from('members')
-          .select(
-            'parent_name, parent_relationship, parent_phone, parent_email, consent_date'
-          )
-          .or(`id.eq.${localMember.id},member_id.eq.${localMember.member_id}`)
-          .maybeSingle();
+        const safeId = sanitizeFilterValue(localMember.id);
+        const safeMemberId = sanitizeFilterValue(localMember.member_id);
+        const orFilter = [
+          safeId && `id.eq.${safeId}`,
+          safeMemberId && `member_id.eq.${safeMemberId}`,
+        ]
+          .filter(Boolean)
+          .join(',');
+
+        const { data } = orFilter
+          ? await supabase
+              .from('members')
+              .select(
+                'parent_name, parent_relationship, parent_phone, parent_email, consent_date'
+              )
+              .or(orFilter)
+              .maybeSingle()
+          : { data: null };
 
         if (data && (data.parent_name || data.parent_phone)) {
           setLocalMember((prev: any) => ({
@@ -940,6 +943,12 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
   const handleConfirmPayCard = async () => {
     if (!currentCard) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast.error(
+        'Physical card payments require an active internet connection.'
+      );
+      return;
+    }
     if (!isSessionOpen) {
       toast.error(
         'Cannot process card fee: Cash drawer session is closed. Open a cash session in Cash Management first.'
@@ -1089,13 +1098,24 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     // 4. On-demand fetch from Supabase
     setIsLoadingSignatures(true);
     try {
-      const { data, error } = await supabase
-        .from('members')
-        .select(
-          'applicant_signature, parent_signature, parent_name, parent_relationship, parent_phone, parent_email, consent_date'
-        )
-        .or(`id.eq.${localMember.id},member_id.eq.${localMember.member_id}`)
-        .maybeSingle();
+      const safeId = sanitizeFilterValue(localMember.id);
+      const safeMemberId = sanitizeFilterValue(localMember.member_id);
+      const orFilter = [
+        safeId && `id.eq.${safeId}`,
+        safeMemberId && `member_id.eq.${safeMemberId}`,
+      ]
+        .filter(Boolean)
+        .join(',');
+
+      const { data, error } = orFilter
+        ? await supabase
+            .from('members')
+            .select(
+              'applicant_signature, parent_signature, parent_name, parent_relationship, parent_phone, parent_email, consent_date'
+            )
+            .or(orFilter)
+            .maybeSingle()
+        : { data: null, error: null };
 
       if (error) throw error;
 
@@ -1693,11 +1713,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             : {
                 y: sheetY,
                 height: '100dvh',
-                paddingBottom: `${snappedSheetOffsetPx}px`,
                 willChange: 'transform',
               }
         }
-        className={`w-full sm:max-w-2xl lg:max-w-3xl xl:max-w-4xl bg-white dark:bg-[#16181a] border-t sm:border-t-0 sm:border-l border-(--border-color) shadow-2xl flex flex-col overflow-hidden relative sm:!h-full sm:!pb-0 [contain:layout_style] select-none transition-[border-radius] duration-200 ease-out ${
+        className={`w-full sm:max-w-2xl lg:max-w-3xl xl:max-w-4xl bg-white dark:bg-[#16181a] border-t sm:border-t-0 sm:border-l border-(--border-color) shadow-2xl flex flex-col overflow-hidden relative sm:!h-full [contain:layout_style] select-none ${
           isSheetExpanded || isDesktop
             ? 'h-[100dvh] max-h-[100dvh] rounded-none'
             : 'rounded-t-3xl sm:rounded-none'
@@ -1885,7 +1904,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         </div>
 
         {/* TAB CONTENTS CONTAINER */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-[calc(32dvh+env(safe-area-inset-bottom,0px))] sm:p-6 sm:pb-6 space-y-4">
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'Overview' && (
             <div className="space-y-4 text-left animate-fade-in">
@@ -3583,7 +3602,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                     if (sheetY.get() > screenH * 0.5) {
                       const restingY = getRestingSheetY();
                       setIsSheetExpanded(false);
-                      setSnappedSheetOffsetPx(restingY);
                       animate(sheetY, restingY, {
                         type: 'spring',
                         damping: 30,

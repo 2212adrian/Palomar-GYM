@@ -8,24 +8,34 @@
  * - 24-Hour Expiration: Pending records older than 24h are automatically purged
  */
 
+export const ALLOWED_OFFLINE_TRANSACTION_TYPES = new Set<string>([
+  'sale',
+  'sale_restore',
+  'sale_delete',
+  'attendance',
+  'attendance_restore',
+  'attendance_delete',
+  'cash_transaction',
+  'product_create',
+  'incident_create',
+  'incident_update',
+]);
+
+export type AllowedOfflineTransactionType =
+  | 'sale'
+  | 'sale_restore'
+  | 'sale_delete'
+  | 'attendance'
+  | 'attendance_restore'
+  | 'attendance_delete'
+  | 'cash_transaction'
+  | 'product_create'
+  | 'incident_create'
+  | 'incident_update';
+
 export interface PendingTransaction {
   id: string; // client UUID: offline_tx_${timestamp}_${random}
-  type:
-    | 'sale'
-    | 'sale_restore'
-    | 'sale_delete'
-    | 'attendance'
-    | 'attendance_restore'
-    | 'attendance_delete'
-    | 'subscription'
-    | 'card_purchase'
-    | 'batch_card_purchase'
-    | 'cash_transaction'
-    | 'product_create'
-    | 'incident_create'
-    | 'incident_update'
-    | 'member_create'
-    | 'member_update';
+  type: AllowedOfflineTransactionType;
   cashSessionId?: string;
   userId: string;
   userName: string;
@@ -41,22 +51,7 @@ export interface PendingTransaction {
 
 export interface DecryptedTransaction<T = any> {
   id: string;
-  type:
-    | 'sale'
-    | 'sale_restore'
-    | 'sale_delete'
-    | 'attendance'
-    | 'attendance_restore'
-    | 'attendance_delete'
-    | 'subscription'
-    | 'card_purchase'
-    | 'batch_card_purchase'
-    | 'cash_transaction'
-    | 'product_create'
-    | 'incident_create'
-    | 'incident_update'
-    | 'member_create'
-    | 'member_update';
+  type: AllowedOfflineTransactionType;
   cashSessionId?: string;
   userId: string;
   userName: string;
@@ -103,9 +98,14 @@ async function computeSha256(message: string, salt: string): Promise<string> {
   return arrayBufferToBase64(hashBuffer);
 }
 
+let vaultDbPromise: Promise<IDBDatabase> | null = null;
+
 function openVaultDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (vaultDbPromise) return vaultDbPromise;
+
+  vaultDbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
+      vaultDbPromise = null;
       reject(new Error('IndexedDB not supported in this environment'));
       return;
     }
@@ -122,9 +122,27 @@ function openVaultDB(): Promise<IDBDatabase> {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {}
+        vaultDbPromise = null;
+      };
+      db.onclose = () => {
+        vaultDbPromise = null;
+      };
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      vaultDbPromise = null;
+      reject(request.error);
+    };
   });
+
+  return vaultDbPromise;
 }
 
 /**
@@ -201,6 +219,16 @@ export async function stagePendingTransaction<T = any>(params: {
   userName?: string;
   payload: T;
 }): Promise<string> {
+  if (!ALLOWED_OFFLINE_TRANSACTION_TYPES.has(params.type)) {
+    throw new Error(`Offline queueing is disabled for "${params.type}" operations. Please connect to the internet.`);
+  }
+  if (
+    params.type === 'attendance' &&
+    (params.payload as Record<string, unknown> | null)?.action === 'CASH_SESSION_OPEN_OFFLINE'
+  ) {
+    throw new Error('Cash session markers cannot be staged as attendance transactions.');
+  }
+
   const db = await openVaultDB();
   const { key, salt } = await getOrCreateVaultKeys(db);
 
@@ -274,6 +302,12 @@ export async function getDecryptedPendingTransactions(): Promise<DecryptedTransa
     const tamperedOrExpiredIds: string[] = [];
 
     for (const record of records) {
+      // 0. Enforce strict offline sync boundary: drop disallowed legacy types
+      if (!ALLOWED_OFFLINE_TRANSACTION_TYPES.has(record.type)) {
+        tamperedOrExpiredIds.push(record.id);
+        continue;
+      }
+
       // 1. Check expiration (24h)
       if (new Date(record.expiresAt).getTime() < nowTime) {
         tamperedOrExpiredIds.push(record.id);
@@ -303,6 +337,10 @@ export async function getDecryptedPendingTransactions(): Promise<DecryptedTransa
         }
 
         const payload = JSON.parse(plaintext);
+        if (record.type === 'attendance' && payload?.action === 'CASH_SESSION_OPEN_OFFLINE') {
+          tamperedOrExpiredIds.push(record.id);
+          continue;
+        }
         validList.push({
           id: record.id,
           type: record.type,
@@ -467,7 +505,9 @@ export async function clearVaultDatabase(): Promise<void> {
       });
     }
     db.close();
+    vaultDbPromise = null;
   } catch (err) {
+    vaultDbPromise = null;
     try {
       indexedDB.deleteDatabase(DB_NAME);
     } catch {}

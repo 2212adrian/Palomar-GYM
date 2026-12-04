@@ -1,5 +1,6 @@
 // src/pages/cash/components/CashSessionModals.tsx
 import React, { useState, useMemo, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
   AlertTriangle,
@@ -24,7 +25,9 @@ import {
 } from '../../../lib/supabase/cashService';
 import { supabase } from '../../../lib/supabase/client';
 import { useAuthStore } from '../../../stores/authStore';
+import { useModalDraftStore } from '../../../stores/useModalDraftStore';
 import { DENOMINATION_VALUES } from '../../../types/cash';
+import { escapeHtml, printHtmlInHiddenFrame } from '../../../lib/securityUtils';
 import type {
   DenominationCounts,
   CashFlowMetrics,
@@ -66,17 +69,69 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
   pendingApprovalsCount = 0,
   onSuccess,
 }) => {
+  const location = useLocation();
+  const draftKey = `close-cash-session:${session.id}`;
+  const setDraft = useModalDraftStore((s) => s.setDraft);
+  const getDraft = useModalDraftStore((s) => s.getDraft);
+  const clearDraft = useModalDraftStore((s) => s.clearDraft);
+
   const { user, profile } = useAuthStore();
   const [denominations, setDenominations] = useState<DenominationCounts>(
-    INITIAL_DENOMINATIONS
+    () =>
+      getDraft<{
+        denominations: DenominationCounts;
+        notes: string;
+        countMode: 'direct' | 'denominations';
+        directCashInput: string;
+      }>(location.pathname, draftKey)?.denominations || INITIAL_DENOMINATIONS
   );
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(
+    () =>
+      getDraft<{
+        denominations: DenominationCounts;
+        notes: string;
+        countMode: 'direct' | 'denominations';
+        directCashInput: string;
+      }>(location.pathname, draftKey)?.notes || ''
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [countMode, setCountMode] = useState<'direct' | 'denominations'>(
-    'direct'
+    () =>
+      getDraft<{
+        denominations: DenominationCounts;
+        notes: string;
+        countMode: 'direct' | 'denominations';
+        directCashInput: string;
+      }>(location.pathname, draftKey)?.countMode || 'direct'
   );
-  const [directCashInput, setDirectCashInput] = useState('');
+  const [directCashInput, setDirectCashInput] = useState(
+    () =>
+      getDraft<{
+        denominations: DenominationCounts;
+        notes: string;
+        countMode: 'direct' | 'denominations';
+        directCashInput: string;
+      }>(location.pathname, draftKey)?.directCashInput || ''
+  );
   const [closeCooldown, setCloseCooldown] = useState(3);
+
+  useEffect(() => {
+    setDraft(location.pathname, draftKey, {
+      denominations,
+      notes,
+      countMode,
+      directCashInput,
+    });
+  }, [denominations, notes, countMode, directCashInput, location.pathname, draftKey, setDraft]);
+
+  const handleExplicitCancel = () => {
+    setDenominations(INITIAL_DENOMINATIONS);
+    setNotes('');
+    setCountMode('direct');
+    setDirectCashInput('');
+    clearDraft(location.pathname, draftKey);
+    onClose();
+  };
 
   const [recycleCounts, setRecycleCounts] = useState<{
     sales: number;
@@ -267,6 +322,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
         console.warn('Post-close refresh warning:', refreshErr);
       }
 
+      clearDraft(location.pathname, draftKey);
       setShowConfirmClose(false);
       onClose();
     } catch (err: any) {
@@ -611,19 +667,19 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
           {/* Prominent Non-Scrollable Reconciliation Bar */}
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             <div className="p-2 sm:p-2.5 rounded-xl bg-slate-100 dark:bg-[#1e232d] text-center sm:text-left">
-              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block truncate">
+              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block leading-tight">
                 Expected Cash
               </span>
-              <span className="font-heading font-black text-xs sm:text-base text-slate-900 dark:text-white block mt-0.5 truncate">
+              <span className="font-heading font-black text-xs sm:text-base text-slate-900 dark:text-white block mt-0.5 tabular-nums break-words">
                 ₱{expectedCash.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </span>
             </div>
 
             <div className="p-2 sm:p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-center sm:text-left">
-              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-blue-500 dark:text-blue-400 block truncate">
+              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 block leading-tight">
                 Counted Cash
               </span>
-              <span className="font-heading font-black text-xs sm:text-base text-blue-600 dark:text-blue-400 block mt-0.5 truncate">
+              <span className="font-heading font-black text-xs sm:text-base text-blue-700 dark:text-blue-300 block mt-0.5 tabular-nums break-words">
                 ₱{totalActualCash.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </span>
             </div>
@@ -631,10 +687,10 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
             <div
               className={`p-2 sm:p-2.5 rounded-xl text-center sm:text-left font-bold ${
                 discrepancy === 0
-                  ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                  ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
                   : discrepancy > 0
-                    ? 'bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400'
-                    : 'bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400'
+                    ? 'bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300'
+                    : 'bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300'
               }`}
             >
               <div className="flex items-center justify-center sm:justify-start gap-1">
@@ -643,7 +699,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
                 ) : (
                   <AlertTriangle className="w-3 h-3 shrink-0" />
                 )}
-                <span className="text-[9px] sm:text-[10px] font-heading font-black tracking-wider uppercase truncate">
+                <span className="text-[9px] sm:text-[10px] font-heading font-black tracking-wider uppercase leading-tight">
                   {discrepancy === 0
                     ? 'Balanced'
                     : discrepancy > 0
@@ -651,7 +707,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
                       : 'Shortage'}
                 </span>
               </div>
-              <span className="font-mono font-black text-xs sm:text-base block mt-0.5 truncate">
+              <span className="font-mono font-black text-xs sm:text-base block mt-0.5 tabular-nums break-words">
                 {discrepancy === 0
                   ? '₱0.00'
                   : discrepancy > 0
@@ -673,7 +729,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
             <Button
               type="button"
               variant="secondary"
-              onClick={onClose}
+              onClick={handleExplicitCancel}
               disabled={isSubmitting}
               className="w-full py-2.5 sm:py-3 text-xs font-bold cursor-pointer"
             >
@@ -866,24 +922,25 @@ export const SessionDetailsModal: React.FC<SessionDetailsModalProps> = ({
   const denoms = session.denominations || {};
 
   const handlePrintThermalReceipt = () => {
-    const gymName = gymProfile?.gym_name || 'PALOMAR FITNESS GYM';
-    const gymAddress = gymProfile?.gym_address || 'QUEZON CITY, METRO MANILA';
+    const gymName = escapeHtml((gymProfile?.gym_name || 'PALOMAR FITNESS GYM').toUpperCase());
+    const gymAddress = escapeHtml((gymProfile?.gym_address || 'QUEZON CITY, METRO MANILA').toUpperCase());
 
-    const openedStr = format(new Date(session.opened_at), 'MMM d, yyyy h:mm a');
+    const openedStr = escapeHtml(format(new Date(session.opened_at), 'MMM d, yyyy h:mm a'));
     const closedStr = session.closed_at
-      ? format(new Date(session.closed_at), 'MMM d, yyyy h:mm a')
+      ? escapeHtml(format(new Date(session.closed_at), 'MMM d, yyyy h:mm a'))
       : 'IN PROGRESS';
 
     const denomRows = Object.entries(denoms)
       .filter(([_, count]) => Number(count) > 0)
       .map(([key, count]) => {
         const meta = DENOMINATION_VALUES[key as keyof DenominationCounts];
-        const label = meta?.label || key;
+        const label = escapeHtml(meta?.label || key);
+        const safeCount = escapeHtml(count);
         const total = Number(count) * (meta?.value || 0);
         return `
           <div class="row">
-            <span>${label} (${count}x)</span>
-            <span>₱${total.toFixed(2)}</span>
+            <span>${label} (${safeCount}x)</span>
+            <span>&#8369;${total.toFixed(2)}</span>
           </div>
         `;
       })
@@ -896,42 +953,29 @@ export const SessionDetailsModal: React.FC<SessionDetailsModalProps> = ({
         : validTxs
             .map((tx) => {
               const sign = tx.type === 'cash_out' ? '-' : '+';
+              const txLabel = `${escapeHtml(tx.type.toUpperCase())}: ${escapeHtml(tx.reason || 'Movement')}`;
               if (tx.is_voided) {
                 return `
             <div class="row text-muted" style="text-decoration: line-through;">
-              <span>${tx.type.toUpperCase()}: ${tx.reason || 'Movement'} [VOIDED]</span>
-              <span>₱0.00</span>
+              <span>${txLabel} [VOIDED]</span>
+              <span>&#8369;0.00</span>
             </div>
           `;
               }
               return `
             <div class="row">
-              <span>${tx.type.toUpperCase()}: ${tx.reason || 'Movement'}</span>
-              <span>${sign}₱${Number(tx.amount).toFixed(2)}</span>
+              <span>${txLabel}</span>
+              <span>${sign}&#8369;${Number(tx.amount).toFixed(2)}</span>
             </div>
           `;
             })
             .join('');
 
-    const iframe = document.createElement('iframe');
-    Object.assign(iframe.style, {
-      position: 'fixed',
-      right: '0',
-      bottom: '0',
-      width: '0',
-      height: '0',
-      border: '0',
-    });
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document;
-    if (!doc) return;
-
-    doc.write(`
+    void printHtmlInHiddenFrame(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Cash Session Report - ${session.session_number}</title>
+          <title>Cash Session Report - ${escapeHtml(session.session_number)}</title>
           <style>
             @media print {
               @page {
@@ -983,12 +1027,12 @@ export const SessionDetailsModal: React.FC<SessionDetailsModalProps> = ({
         </head>
         <body>
           <div class="receipt">
-            <div class="center title">${gymName.toUpperCase()}</div>
-            <div class="center text-muted" style="font-size: 9px;">${gymAddress.toUpperCase()}</div>
+            <div class="center title">${gymName}</div>
+            <div class="center text-muted" style="font-size: 9px;">${gymAddress}</div>
             <div class="divider"></div>
 
             <div class="center bold" style="font-size: 12px;">CASH SESSION REPORT</div>
-            <div class="center bold">${session.session_number}</div>
+            <div class="center bold">${escapeHtml(session.session_number)}</div>
             <div class="divider"></div>
 
             <div class="row">
@@ -997,7 +1041,7 @@ export const SessionDetailsModal: React.FC<SessionDetailsModalProps> = ({
             </div>
             <div class="row">
               <span>Opened By:</span>
-              <span>${session.opened_by_name || 'Staff'}</span>
+              <span>${escapeHtml(session.opened_by_name || 'Staff')}</span>
             </div>
             <div class="row">
               <span>Closed:</span>
@@ -1005,25 +1049,25 @@ export const SessionDetailsModal: React.FC<SessionDetailsModalProps> = ({
             </div>
             <div class="row">
               <span>Closed By:</span>
-              <span>${session.closed_by_name || 'Staff'}</span>
+              <span>${escapeHtml(session.closed_by_name || 'Staff')}</span>
             </div>
             <div class="divider"></div>
 
             <div class="row">
               <span>Opening Float:</span>
-              <span class="bold">₱${Number(session.opening_float || 0).toFixed(2)}</span>
+              <span class="bold">&#8369;${Number(session.opening_float || 0).toFixed(2)}</span>
             </div>
             <div class="row">
               <span>Expected Drawer:</span>
-              <span class="bold">₱${Number(session.closing_expected_cash || 0).toFixed(2)}</span>
+              <span class="bold">&#8369;${Number(session.closing_expected_cash || 0).toFixed(2)}</span>
             </div>
             <div class="row highlight">
               <span>Counted Cash:</span>
-              <span>₱${Number(session.closing_actual_cash || 0).toFixed(2)}</span>
+              <span>&#8369;${Number(session.closing_actual_cash || 0).toFixed(2)}</span>
             </div>
             <div class="row bold">
               <span>Discrepancy:</span>
-              <span>${disc === 0 ? 'BALANCED' : (disc > 0 ? '+₱' : '-₱') + Math.abs(disc).toFixed(2)}</span>
+              <span>${disc === 0 ? 'BALANCED' : (disc > 0 ? '+&#8369;' : '-&#8369;') + Math.abs(disc).toFixed(2)}</span>
             </div>
 
             ${
@@ -1045,7 +1089,7 @@ export const SessionDetailsModal: React.FC<SessionDetailsModalProps> = ({
                 ? `
               <div class="divider"></div>
               <div class="bold">SHIFT NOTES:</div>
-              <div style="font-size: 9.5px; margin-top: 1mm;">${session.notes}</div>
+              <div style="font-size: 9.5px; margin-top: 1mm;">${escapeHtml(session.notes)}</div>
             `
                 : ''
             }
@@ -1055,26 +1099,9 @@ export const SessionDetailsModal: React.FC<SessionDetailsModalProps> = ({
               --- END OF CASH REPORT ---
             </div>
           </div>
-          <script>
-            window.onload = function() {
-              setTimeout(function() {
-                try {
-                  window.print();
-                } catch(e) {
-                  console.error(e);
-                }
-                setTimeout(function() {
-                  if (window.frameElement) {
-                    window.frameElement.remove();
-                  }
-                }, 500);
-              }, 400);
-            };
-          </script>
         </body>
       </html>
     `);
-    doc.close();
   };
 
   return (

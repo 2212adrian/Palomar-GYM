@@ -359,14 +359,14 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
               autoCorrect="off"
               className="field-input pr-10"
             />
-            <label className="field-label flex items-center gap-1.5 text-slate-455 uppercase tracking-widest text-[9px]">
+            <label className="field-label flex items-center gap-1.5 text-slate-500 dark:text-slate-400 uppercase tracking-widest text-[9px]">
               <Search className="w-3.5 h-3.5" />
               <span>Search Deletions...</span>
             </label>
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-655 dark:hover:text-slate-205 text-xs font-bold border-none bg-transparent cursor-pointer animate-fade-in"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold border-none bg-transparent cursor-pointer animate-fade-in"
               >
                 CLEAR
               </button>
@@ -474,7 +474,7 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
                                   className="hidden min-[400px]:block w-10 h-10 rounded-lg object-cover border border-(--border-color) shrink-0 grayscale opacity-70"
                                 />
                               ) : (
-                                <div className="hidden min-[400px]:flex w-10 h-10 rounded-lg bg-(--bg-page) border border-(--border-color) items-center justify-center text-slate-455 font-bold text-xs shrink-0 select-none uppercase">
+                                <div className="hidden min-[400px]:flex w-10 h-10 rounded-lg bg-(--bg-page) border border-(--border-color) items-center justify-center text-slate-500 dark:text-slate-400 font-bold text-xs shrink-0 select-none uppercase">
                                   {(stack.full_name || 'M')[0]}
                                 </div>
                               )}
@@ -615,7 +615,7 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
                                     className="hidden min-[400px]:block w-10 h-10 rounded-lg object-cover border border-(--border-color) shrink-0 grayscale opacity-70"
                                   />
                                 ) : (
-                                  <div className="hidden min-[400px]:flex w-10 h-10 rounded-lg bg-(--bg-page) border border-(--border-color) items-center justify-center text-slate-455 font-bold text-xs shrink-0 select-none uppercase">
+                                  <div className="hidden min-[400px]:flex w-10 h-10 rounded-lg bg-(--bg-page) border border-(--border-color) items-center justify-center text-slate-500 dark:text-slate-400 font-bold text-xs shrink-0 select-none uppercase">
                                     {(item.full_name || 'M')[0]}
                                   </div>
                                 )}

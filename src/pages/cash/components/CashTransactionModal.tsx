@@ -11,7 +11,9 @@ import { toast } from 'react-toastify';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { recordCashTransaction } from '../../../lib/supabase/cashService';
+import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
+import { useModalDraftStore } from '../../../stores/useModalDraftStore';
 import { isSuperAdmin } from '../../../constants/auth';
 import type { CashTransactionType } from '../../../types/cash';
 
@@ -75,18 +77,67 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
   const config = TYPE_CONFIG[type];
   const Icon = config.icon;
 
-  const [amount, setAmount] = useState('');
-  const [referenceNumber, setReferenceNumber] = useState('');
-  const [reason, setReason] = useState('');
+  const location = useLocation();
+  const draftKey = `cash-tx:${type}`;
+  const setDraft = useModalDraftStore((s) => s.setDraft);
+  const getDraft = useModalDraftStore((s) => s.getDraft);
+  const clearDraft = useModalDraftStore((s) => s.clearDraft);
+
+  const [amount, setAmount] = useState(
+    () =>
+      getDraft<{ amount: string; referenceNumber: string; reason: string }>(
+        location.pathname,
+        draftKey
+      )?.amount || ''
+  );
+  const [referenceNumber, setReferenceNumber] = useState(
+    () =>
+      getDraft<{ amount: string; referenceNumber: string; reason: string }>(
+        location.pathname,
+        draftKey
+      )?.referenceNumber || ''
+  );
+  const [reason, setReason] = useState(
+    () =>
+      getDraft<{ amount: string; referenceNumber: string; reason: string }>(
+        location.pathname,
+        draftKey
+      )?.reason || ''
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      setAmount('');
-      setReferenceNumber('');
-      setReason('');
+    if (!isOpen) return;
+    const saved = getDraft<{
+      amount: string;
+      referenceNumber: string;
+      reason: string;
+    }>(location.pathname, draftKey);
+    setAmount(saved?.amount || '');
+    setReferenceNumber(saved?.referenceNumber || '');
+    setReason(saved?.reason || '');
+  }, [isOpen, type, location.pathname, draftKey, getDraft]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!amount && !referenceNumber && !reason) {
+      clearDraft(location.pathname, draftKey);
+    } else {
+      setDraft(location.pathname, draftKey, {
+        amount,
+        referenceNumber,
+        reason,
+      });
     }
-  }, [isOpen]);
+  }, [amount, referenceNumber, reason, isOpen, location.pathname, draftKey, setDraft, clearDraft]);
+
+  const handleExplicitCancel = () => {
+    setAmount('');
+    setReferenceNumber('');
+    setReason('');
+    clearDraft(location.pathname, draftKey);
+    onClose();
+  };
 
   const numAmount = parseFloat(amount) || 0;
   const isCashIn = type === 'cash_in';
@@ -167,6 +218,10 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
         toast.info(
           `${isCashIn ? 'Cash In' : isDigitalIn ? 'Digital In' : 'Cash Out'} request for ₱${numAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} sent to admin for approval.`
         );
+        clearDraft(location.pathname, draftKey);
+        setAmount('');
+        setReferenceNumber('');
+        setReason('');
         onClose();
         await onSuccess();
         return;
@@ -196,6 +251,10 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
         toast.success(`${formattedAmount} logged as digital collection.${offlineSuffix}`);
       }
 
+      clearDraft(location.pathname, draftKey);
+      setAmount('');
+      setReferenceNumber('');
+      setReason('');
       onClose();
       await onSuccess();
     } catch (err: any) {
@@ -225,12 +284,12 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
           <p className="text-xs font-black uppercase tracking-wider">
             {config.tag}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-snug">
             {config.subtitle}
           </p>
           {isCashOut && (
             <div className="mt-1 flex items-center justify-between text-[11px] font-mono font-bold">
-              <span className="text-slate-500 dark:text-slate-400">Available in drawer:</span>
+              <span className="text-slate-600 dark:text-slate-300">Available in drawer:</span>
               <span className="text-slate-900 dark:text-white">
                 ₱{safeCurrentDrawerCash.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </span>
@@ -372,7 +431,7 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
           <Button
             type="button"
             variant="secondary"
-            onClick={onClose}
+            onClick={handleExplicitCancel}
             disabled={isSubmitting}
             className="flex-1 py-2.5 text-xs"
           >

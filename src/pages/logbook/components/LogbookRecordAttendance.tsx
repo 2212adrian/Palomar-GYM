@@ -6,7 +6,7 @@ import React, {
   useRef,
   useCallback,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search,
@@ -42,7 +42,9 @@ import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { useAuthStore } from '../../../stores/authStore';
 import { useCashSessionStore } from '../../../stores/useCashSessionStore';
+import { useModalDraftStore } from '../../../stores/useModalDraftStore';
 import { useSessionLock } from '../../../hooks/useSessionLock';
+import { sanitizeFilterValue } from '../../../lib/securityUtils';
 import { useBatterySaver } from '../../../hooks/useBatterySaver';
 import { supabase } from '../../../lib/supabase/client';
 import { logAudit } from '../../../lib/supabase/audit';
@@ -374,12 +376,14 @@ export const LogbookRecordAttendance: React.FC<
   LogbookRecordAttendanceProps
 > = ({ isOpen, initialSearch = '', onClose, onCheckInSuccess }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, profile } = useAuthStore() as any;
   const { activeSession, isSessionOpen } = useCashSessionStore();
   const { isLocked, getLockReason } = useSessionLock();
   const { isBatterySaver } = useBatterySaver();
   const isSubmittingRef = useRef(false);
   const lastLoadedDynamicMsRef = useRef<number>(0);
+  const hasHydratedDraftRef = useRef(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -782,17 +786,26 @@ export const LogbookRecordAttendance: React.FC<
       lastScannedTimeRef.current = now;
 
       const cleanId = extractCleanMemberId(raw);
-      const cleanIdUpper = cleanId.toUpperCase();
-      const rawUpper = raw.toUpperCase();
+      const cleanIdUpper = sanitizeFilterValue(cleanId.toUpperCase());
+      const rawUpper = sanitizeFilterValue(raw.toUpperCase());
 
       if (cleanIdUpper.startsWith('REG-') || rawUpper.startsWith('REG-')) {
         try {
-          const { data: regData } = await supabase
-            .from('online_registrations')
-            .select('*')
-            .is('deleted_at', null)
-            .or(`id.ilike.${cleanIdUpper},id.ilike.${rawUpper}`)
-            .maybeSingle();
+          const regOr = [
+            cleanIdUpper && `id.ilike.${cleanIdUpper}`,
+            rawUpper && `id.ilike.${rawUpper}`,
+          ]
+            .filter(Boolean)
+            .join(',');
+
+          const { data: regData } = regOr
+            ? await supabase
+                .from('online_registrations')
+                .select('*')
+                .is('deleted_at', null)
+                .or(regOr)
+                .maybeSingle()
+            : { data: null };
 
           if (regData) {
             playBeepSound();
@@ -914,9 +927,10 @@ export const LogbookRecordAttendance: React.FC<
     [dynamicMembers, handleSelectMember, navigate, onClose]
   );
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     isProcessingScanRef.current = false;
     lastScannedTimeRef.current = 0;
+    useModalDraftStore.getState().clearDraft(location.pathname, 'logbook-attendance');
     setMemberSearch('');
     setSuggestions([]);
     setSelectedClient(null);
@@ -930,7 +944,7 @@ export const LogbookRecordAttendance: React.FC<
     setPhotoModal(null);
     setFilterMode('non-member');
     stopAllCameraTracks();
-  };
+  }, [location.pathname, stopAllCameraTracks]);
 
   useEffect(() => {
     if (isOpen) {
@@ -965,12 +979,73 @@ export const LogbookRecordAttendance: React.FC<
       loadTodayLogs();
       isSubmittingRef.current = false;
       setIsSubmitting(false);
-      resetForm();
+
+      // Restore draft if present and no explicit initialSearch override
+      hasHydratedDraftRef.current = false;
+      const savedDraft = !initialSearch?.trim()
+        ? useModalDraftStore.getState().getDraft<{
+            memberSearch?: string;
+            selectedClient?: SelectedClient | null;
+            filterMode?: 'non-member' | 'member';
+            walkInPassType?: 'walkin_regular' | 'walkin_student';
+            selectedEntry?: 'walkin_regular' | 'walkin_student' | 'member_entry' | null;
+            paymentMethod?: 'Cash' | 'GCash';
+            amountReceived?: string;
+            referenceNumber?: string;
+            adminOverride?: boolean;
+          }>(location.pathname, 'logbook-attendance')
+        : undefined;
+
+      if (savedDraft) {
+        setMemberSearch(savedDraft.memberSearch || '');
+        setSelectedClient(savedDraft.selectedClient ?? null);
+        setFilterMode(savedDraft.filterMode || 'non-member');
+        setWalkInPassType(savedDraft.walkInPassType || 'walkin_regular');
+        setSelectedEntry(savedDraft.selectedEntry ?? null);
+        setPaymentMethod(savedDraft.paymentMethod || 'Cash');
+        setAmountReceived(savedDraft.amountReceived || '');
+        setReferenceNumber(savedDraft.referenceNumber || '');
+        setAdminOverride(Boolean(savedDraft.adminOverride));
+        setShowLiveScanner(false);
+        setPhotoModal(null);
+      } else if (!initialSearch?.trim()) {
+        resetForm();
+      }
+      hasHydratedDraftRef.current = true;
     } else {
+      hasHydratedDraftRef.current = false;
       setShowLiveScanner(false);
       stopAllCameraTracks();
     }
-  }, [isOpen, isBatterySaver, loadRates, loadDynamicMembers, loadTodayLogs]);
+  }, [isOpen, isBatterySaver, initialSearch, location.pathname, loadRates, loadDynamicMembers, loadTodayLogs, resetForm, stopAllCameraTracks]);
+
+  useEffect(() => {
+    if (!isOpen || !hasHydratedDraftRef.current || isSuccess) return;
+    useModalDraftStore.getState().setDraft(location.pathname, 'logbook-attendance', {
+      memberSearch,
+      selectedClient,
+      filterMode,
+      walkInPassType,
+      selectedEntry,
+      paymentMethod,
+      amountReceived,
+      referenceNumber,
+      adminOverride,
+    });
+  }, [
+    isOpen,
+    isSuccess,
+    location.pathname,
+    memberSearch,
+    selectedClient,
+    filterMode,
+    walkInPassType,
+    selectedEntry,
+    paymentMethod,
+    amountReceived,
+    referenceNumber,
+    adminOverride,
+  ]);
 
   useEffect(() => {
     if (!isOpen || !initialSearch || !initialSearch.trim()) return;
@@ -1565,6 +1640,7 @@ export const LogbookRecordAttendance: React.FC<
       setTimeout(
         () => {
           onCheckInSuccess(checkInRecord);
+          resetForm();
           setIsSuccess(false);
           isSubmittingRef.current = false;
           setIsSubmitting(false);
@@ -1612,6 +1688,7 @@ export const LogbookRecordAttendance: React.FC<
           setTimeout(
             () => {
               onCheckInSuccess(checkInRecord);
+              resetForm();
               setIsSuccess(false);
               isSubmittingRef.current = false;
               setIsSubmitting(false);
@@ -2608,9 +2685,9 @@ export const LogbookRecordAttendance: React.FC<
 
                     {/* RECEIPT BREAKDOWN WITH STRIKE-THROUGH SAVINGS */}
                     <div className="p-2.5 rounded-xl bg-(--bg-card) border border-(--border-color) space-y-1.5 text-xs text-(--color-text)/80 font-medium">
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-2">
                         <span>Pass Type:</span>
-                        <span className="font-bold text-(--color-text) truncate max-w-45 uppercase">
+                        <span className="font-bold text-(--color-text) text-right uppercase break-words">
                           {derivedBilling.title}
                         </span>
                       </div>

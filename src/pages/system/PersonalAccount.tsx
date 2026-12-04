@@ -1,5 +1,8 @@
 //src/pages/system/PersonalAccount.tsx
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { useAuthStore } from '../../stores/authStore';
 import { supabase } from '../../lib/supabase/client';
 import { logAudit } from '../../lib/supabase/audit';
@@ -70,7 +73,7 @@ export const AvatarImage: React.FC<{
         } else {
           setUrl(data.signedUrl);
         }
-      } catch (err) {
+      } catch {
         const { data: pubData } = supabase.storage
           .from('avatars')
           .getPublicUrl(cleanPath);
@@ -248,7 +251,8 @@ export const validateUsernameFormat = (
 };
 
 export const PersonalAccount: React.FC = () => {
-  const { user, profile, checkSession } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, profile, checkSession, logout } = useAuthStore();
   const [username, setUsername] = useState(profile?.username || '');
   const [zoomImage, setZoomImage] = useState<{
     url: string;
@@ -728,33 +732,74 @@ export const PersonalAccount: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    const refreshAfterOAuth = async () => {
+      setIsLinkingGoogle(false);
+      try {
+        const { data } = await supabase.auth.getUserIdentities();
+        if (data?.identities) {
+          setIdentities(data.identities);
+        }
+      } catch {}
+    };
+    window.addEventListener('app:oauth-finished', refreshAfterOAuth);
+    return () => {
+      window.removeEventListener('app:oauth-finished', refreshAfterOAuth);
+    };
+  }, []);
+
   const handleLinkGoogle = async () => {
     try {
       setIsLinkingGoogle(true);
-      const redirectUri = buildAppUrl(
-        '/auth/callback?intent=link&next=/settings/personal-account'
-      );
-      const { error } = await supabase.auth.linkIdentity({
-        provider: 'google',
-        options: {
-          redirectTo: redirectUri,
-        },
-      });
+      const isNative = Capacitor.isNativePlatform();
+      const redirectUri = isNative
+        ? 'com.wolfpalomar.gymmanagement://login?intent=link&next=/settings/personal-account'
+        : buildAppUrl('/auth/callback?intent=link&next=/settings/personal-account');
 
-      if (error) {
-        if (
-          error.message?.toLowerCase().includes('manual linking is disabled')
-        ) {
-          toast.error(
-            'Manual linking is disabled in your Supabase project. Enable "Manual Linking" in Supabase Dashboard > Authentication > Advanced/Providers.'
-          );
-          return;
+      if (isNative) {
+        const { data, error } = await supabase.auth.linkIdentity({
+          provider: 'google',
+          options: {
+            redirectTo: redirectUri,
+            skipBrowserRedirect: true,
+          },
+        });
+        if (error) {
+          if (
+            error.message?.toLowerCase().includes('manual linking is disabled')
+          ) {
+            toast.error(
+              'Manual linking is disabled in your Supabase project. Enable "Manual Linking" in Supabase Dashboard > Authentication > Advanced/Providers.'
+            );
+            return;
+          }
+          throw error;
         }
-        throw error;
+        if (data?.url) {
+          await Browser.open({ url: data.url });
+        }
+      } else {
+        const { error } = await supabase.auth.linkIdentity({
+          provider: 'google',
+          options: {
+            redirectTo: redirectUri,
+          },
+        });
+
+        if (error) {
+          if (
+            error.message?.toLowerCase().includes('manual linking is disabled')
+          ) {
+            toast.error(
+              'Manual linking is disabled in your Supabase project. Enable "Manual Linking" in Supabase Dashboard > Authentication > Advanced/Providers.'
+            );
+            return;
+          }
+          throw error;
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'Failed to initiate Google account link.');
-    } finally {
       setIsLinkingGoogle(false);
     }
   };
@@ -988,8 +1033,8 @@ export const PersonalAccount: React.FC = () => {
       toast.error('Please fill in all password fields.');
       return;
     }
-    if (newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters long.');
+    if (newPassword.length < 8) {
+      toast.error('Password must be at least 8 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -1037,8 +1082,8 @@ export const PersonalAccount: React.FC = () => {
       await logAudit(
         hasPassword ? 'USER_PASSWORD_UPDATED' : 'USER_PASSWORD_CREATED',
         hasPassword
-          ? 'User manually updated their account password.'
-          : 'User created their initial account password (linked to Google account).',
+          ? 'User manually updated their account password and was signed out for re-authentication.'
+          : 'User created their initial account password (linked to Google account) and was signed out for re-authentication.',
         user?.id ?? undefined
       );
 
@@ -1049,12 +1094,19 @@ export const PersonalAccount: React.FC = () => {
       setShowCurrentPassword(false);
       setShowNewPassword(false);
       setShowConfirmPassword(false);
+
+      // Force re-login cleanly across devices so the updated credential must be verified
+      await supabase.auth.signOut({ scope: 'global' }).catch(() => {});
+      await logout();
+      sessionStorage.removeItem('palomar_greeting_shown');
+
       toast.success(
         hasPassword
-          ? 'Password updated successfully'
-          : 'Password created successfully! You can now sign in with either your password or Google.'
+          ? 'Password updated! Please sign in again with your new password.'
+          : 'Password created! Please sign in again with your new password.'
       );
-    } catch (err: any) {
+      navigate('/login', { replace: true });
+    } catch {
       toast.error(hasPassword ? 'Incorrect current password.' : 'Failed to set password.');
     } finally {
       setIsUpdatingPassword(false);
@@ -1540,7 +1592,7 @@ export const PersonalAccount: React.FC = () => {
               <h3 className="text-sm font-heading tracking-widest uppercase text-(--color-text)">
                 Reset Password
               </h3>
-              <p className="text-xs text-slate-450 mt-1 leading-relaxed font-semibold">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed font-semibold">
                 Send a secure link to your email so you can easily choose a new
                 password.
               </p>
@@ -1707,7 +1759,7 @@ export const PersonalAccount: React.FC = () => {
                   <div className="grid gap-1.5">
                     <label
                       htmlFor="current-password"
-                      className="text-xs font-bold uppercase tracking-wider text-slate-450"
+                      className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                     >
                       Current Password
                     </label>
@@ -1762,7 +1814,7 @@ export const PersonalAccount: React.FC = () => {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         className="w-full pl-3 pr-10 py-2.5 border border-(--border-color) rounded-lg text-sm bg-(--bg-page) text-(--color-text) outline-none focus:ring-1 focus:ring-(--color-primary) focus:border-(--color-primary) transition-all"
-                        placeholder="Minimum 6 characters"
+                        placeholder="Minimum 8 characters"
                         autoComplete="off"
                         spellCheck={false}
                         autoCorrect="off"

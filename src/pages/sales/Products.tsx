@@ -22,6 +22,7 @@ import { toast } from 'react-toastify';
 import { isSuperAdmin } from '../../constants/auth';
 import { useNavbarStore } from '../../stores/useNavbarStore';
 import { useNotificationStore } from '../../stores/useNotificationStore';
+import { useModalDraftStore } from '../../stores/useModalDraftStore';
 import { stagePendingTransaction } from '../../lib/offlineVault';
 import {
   getCachedImageUrl,
@@ -191,6 +192,7 @@ export const Products: React.FC<ProductsProps> = ({
   hideHeaderActions = false,
 }) => {
   const { user, profile } = useAuthStore() as any;
+  const location = useLocation();
   const itemsPerPage = useResponsiveItemsPerPage();
   const isMountedRef = useRef(true);
   const mobileCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -302,6 +304,34 @@ export const Products: React.FC<ProductsProps> = ({
   const [formManufacturerBarcode, setFormManufacturerBarcode] = useState('');
   const [formManufacturerSource, setFormManufacturerSource] =
     useState('manual');
+
+  useEffect(() => {
+    if (!showFormModal || isEditing) return;
+    useModalDraftStore.getState().setDraft(location.pathname, 'product-form-create', {
+      formName,
+      formPrice,
+      formHasStockLimit,
+      formStockQuantity,
+      formLowStockAlert,
+      formStatus,
+      formImageUrl,
+      formManufacturerBarcode,
+      formManufacturerSource,
+    });
+  }, [
+    showFormModal,
+    isEditing,
+    location.pathname,
+    formName,
+    formPrice,
+    formHasStockLimit,
+    formStockQuantity,
+    formLowStockAlert,
+    formStatus,
+    formImageUrl,
+    formManufacturerBarcode,
+    formManufacturerSource,
+  ]);
 
   const { setActions } = useContext(HeaderActionsContext);
 
@@ -599,8 +629,6 @@ export const Products: React.FC<ProductsProps> = ({
     );
   }, [selectedProductIds]);
 
-  const location = useLocation();
-
   // Clear active product selections and hide print, edit, and remove action toolbars on explicit user request
   const resetActionState = useCallback(() => {
     setSelectedProductIds([]);
@@ -744,9 +772,9 @@ export const Products: React.FC<ProductsProps> = ({
     }
   };
 
-  const handleCreateClick = () => {
-    setIsEditing(false);
-    setSelectedProductId(null);
+  const clearCreateDraft = useCallback(() => {
+    useModalDraftStore.getState().clearDraft(location.pathname, 'product-form-create');
+    useModalDraftStore.getState().clearDraft(location.pathname, 'product-form-multi');
     setFormName('');
     setFormPrice('');
     setFormHasStockLimit(false);
@@ -757,6 +785,45 @@ export const Products: React.FC<ProductsProps> = ({
     setShowAdvanced(false);
     setFormManufacturerBarcode('');
     setFormManufacturerSource('manual');
+  }, [location.pathname]);
+
+  const handleCreateClick = () => {
+    setIsEditing(false);
+    setSelectedProductId(null);
+    const saved = useModalDraftStore.getState().getDraft<{
+      formName?: string;
+      formPrice?: string;
+      formHasStockLimit?: boolean;
+      formStockQuantity?: string;
+      formLowStockAlert?: string;
+      formStatus?: 'Active' | 'Inactive';
+      formImageUrl?: string;
+      formManufacturerBarcode?: string;
+      formManufacturerSource?: string;
+    }>(location.pathname, 'product-form-create');
+
+    if (saved) {
+      setFormName(saved.formName || '');
+      setFormPrice(saved.formPrice || '');
+      setFormHasStockLimit(Boolean(saved.formHasStockLimit));
+      setFormStockQuantity(saved.formStockQuantity ?? '0');
+      setFormLowStockAlert(saved.formLowStockAlert || '');
+      setFormStatus(saved.formStatus || 'Active');
+      setFormImageUrl(saved.formImageUrl || '');
+      setFormManufacturerBarcode(saved.formManufacturerBarcode || '');
+      setFormManufacturerSource(saved.formManufacturerSource || 'manual');
+    } else {
+      setFormName('');
+      setFormPrice('');
+      setFormHasStockLimit(false);
+      setFormStockQuantity('0');
+      setFormLowStockAlert('');
+      setFormStatus('Active');
+      setFormImageUrl('');
+      setFormManufacturerBarcode('');
+      setFormManufacturerSource('manual');
+    }
+    setShowAdvanced(false);
     setShowFormModal(true);
   };
 
@@ -846,6 +913,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
         const auditDetails = `Successfully listed ${bulkItems.length} new products to your store catalog:\n\n${itemsList}`;
 
         await logAudit('BULK_PRODUCTS_CREATED', auditDetails);
+        clearCreateDraft();
         setShowFormModal(false);
       } else {
         const nameClean = formName.trim().toUpperCase();
@@ -1277,6 +1345,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
               newProduct.id
             ).catch(() => {});
 
+            clearCreateDraft();
             setShowFormModal(false);
           }
         }
@@ -1657,7 +1726,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                   : ''
               }`}
               fallbackLetter={item.product_name[0]}
-              fallbackClassName="w-12 h-12 rounded-xl bg-(--bg-page) border border-(--border-color) flex items-center justify-center text-slate-455 font-bold text-lg shadow-inner shrink-0"
+              fallbackClassName="w-12 h-12 rounded-xl bg-(--bg-page) border border-(--border-color) flex items-center justify-center text-slate-400 font-bold text-lg shadow-inner shrink-0"
             />
 
             <div className="min-w-0 flex-1">
@@ -2173,15 +2242,15 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
           />
         </div>
       ) : filteredProducts.length === 0 ? (
-        <div className="p-12 text-center bg-(--bg-card) border border-(--border-color) rounded-2xl space-y-4">
-          <div className="w-16 h-16 bg-slate-100 dark:bg-neutral-800 rounded-full flex items-center justify-center mx-auto text-slate-455">
-            <PackageX className="w-8 h-8" />
+        <div className="p-6 sm:p-8 text-center bg-(--bg-card) border border-(--border-color) rounded-2xl space-y-3">
+          <div className="w-12 h-12 bg-slate-100 dark:bg-neutral-800 rounded-full flex items-center justify-center mx-auto text-slate-400">
+            <PackageX className="w-6 h-6" />
           </div>
           <div className="space-y-1">
             <h3 className="font-heading text-sm uppercase tracking-widest text-(--color-text)">
               No products found
             </h3>
-            <p className="text-xs text-slate-455 max-w-xs mx-auto leading-relaxed">
+            <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
               No items match your active search configurations.
             </p>
           </div>
@@ -2287,7 +2356,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                             : isSelected
                               ? 'bg-blue-500/10 border-blue-500 ring-1 ring-blue-500 shadow-sm'
                               : isHidden
-                                ? 'bg-slate-200/50 dark:bg-neutral-900/40 opacity-60 text-slate-455 dark:text-slate-500 border-(--border-color)'
+                                ? 'bg-slate-200/50 dark:bg-neutral-900/40 opacity-60 text-slate-500 border-(--border-color)'
                                 : 'bg-(--bg-card) border-(--border-color) hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                   >
@@ -2324,7 +2393,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
 
                         <div className="min-w-0 flex-1 space-y-1">
                           <h4
-                            className={`font-bold text-sm sm:text-base text-(--color-text) truncate leading-tight uppercase ${
+                            className={`font-bold text-sm sm:text-base text-(--color-text) break-words leading-snug uppercase ${
                               isDeleted ? 'line-through text-rose-500' : ''
                             }`}
                           >
@@ -2515,6 +2584,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
           onFileUpload={handleFileUpload}
           onSave={handleSaveProduct}
           onClose={() => setShowFormModal(false)}
+          onExplicitCancel={clearCreateDraft}
           existingProducts={products}
           editingProductId={selectedProductId}
         />
@@ -2529,17 +2599,25 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
             );
             if (!productToDelete) return null;
             return (
-              <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in text-xs text-(--color-text)">
-                <div className="bg-(--bg-card) border border-(--border-color) rounded-3xl w-full max-w-md shadow-2xl p-6 text-center space-y-5 animate-scale-up">
+              <div
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setDeleteConfirmId(null);
+                }}
+                className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md animate-fade-in text-xs text-(--color-text)"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="modal-readable-surface bg-(--bg-card) border border-slate-300/90 dark:border-slate-700/80 rounded-3xl w-full max-w-md shadow-2xl p-6 text-center space-y-5 animate-scale-up"
+                >
                   <div className="w-14 h-14 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
                     <Trash2 className="w-6 h-6 animate-bounce" />
                   </div>
 
                   <div className="space-y-1">
-                    <h4 className="font-heading text-sm tracking-wider uppercase text-red-500">
+                    <h4 className="font-heading text-sm tracking-wider uppercase text-red-600 dark:text-red-400">
                       Confirm Deletion
                     </h4>
-                    <p className="text-slate-455 text-[11px] font-medium leading-relaxed font-sans">
+                    <p className="text-slate-600 dark:text-slate-300 text-xs font-medium leading-relaxed font-sans">
                       You are about to move this item to your products recycle
                       bin. You can recover it from the Recycle Bin within 30
                       days.
@@ -2556,15 +2634,15 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                     />
 
                     <div className="min-w-0 flex-1 space-y-1">
-                      <span className="text-[10px] font-bold text-red-400 uppercase tracking-widest block leading-none">
+                      <span className="text-[10px] font-bold text-red-500 uppercase tracking-widest block leading-none">
                         Catalog Item
                       </span>
-                      <h5 className="font-extrabold text-sm truncate leading-snug text-(--color-text)">
+                      <h5 className="font-extrabold text-sm leading-snug break-words text-(--color-text)">
                         {productToDelete.product_name}
                       </h5>
 
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[10px]">
-                        <span className="font-mono font-bold text-slate-455">
+                        <span className="font-mono font-bold text-slate-600 dark:text-slate-300">
                           {productToDelete.barcode_id}
                         </span>
                         <span className="text-slate-500">•</span>
@@ -2584,7 +2662,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                     </button>
                     <button
                       onClick={() => handleDeleteProduct(productToDelete.id)}
-                      className="px-5 py-2.5 bg-red-655 bg-red-900 hover:bg-red-700 text-white rounded-xl text-[10px] font-heading tracking-wider uppercase cursor-pointer transition-all flex items-center justify-center gap-1.5 font-bold shadow-lg shadow-red-600/20"
+                      className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[10px] font-heading tracking-wider uppercase cursor-pointer transition-all flex items-center justify-center gap-1.5 font-bold shadow-lg shadow-red-600/20"
                     >
                       Confirm Delete
                     </button>
@@ -2655,7 +2733,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                 <h4 className="font-heading text-sm tracking-wider uppercase text-red-500">
                   Confirm Deletion
                 </h4>
-                <p className="text-slate-455 text-[11px] font-medium leading-relaxed font-sans">
+                <p className="text-slate-500 dark:text-slate-400 text-[11px] font-medium leading-relaxed font-sans">
                   You are about to move these{' '}
                   <strong>{selectedProductIds.length}</strong> selected products
                   to your products recycle bin. You can restore them from the
@@ -2676,18 +2754,18 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                         alt={productToDelete.product_name}
                         className="w-12 h-12 rounded-xl object-cover border border-(--border-color) shadow-sm shrink-0"
                         fallbackLetter={productToDelete.product_name[0]}
-                        fallbackClassName="w-12 h-12 rounded-xl bg-(--bg-page) border border-(--border-color) flex items-center justify-center text-slate-450 font-heading text-lg uppercase shadow-inner shrink-0"
+                        fallbackClassName="w-12 h-12 rounded-xl bg-(--bg-page) border border-(--border-color) flex items-center justify-center text-slate-400 font-heading text-lg uppercase shadow-inner shrink-0"
                       />
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <span className="text-[9px] font-heading font-black tracking-widest text-rose-500 uppercase block leading-none">
                           Catalog Item
                         </span>
-                        <h5 className="font-bold text-xs truncate leading-snug text-(--color-text)">
+                        <h5 className="font-bold text-xs break-words leading-snug text-(--color-text)">
                           {productToDelete.product_name}
                         </h5>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[10px]">
-                          <span className="font-mono font-bold text-slate-455">
+                          <span className="font-mono font-bold text-slate-500 dark:text-slate-400">
                             {productToDelete.barcode_id}
                           </span>
                           <span className="text-slate-500">•</span>
@@ -2710,7 +2788,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                 <button
                   onClick={handleSaveBulkDelete}
                   disabled={saving}
-                  className="px-5 py-2.5 bg-red-655 bg-red-900 hover:bg-red-700 text-white rounded-xl text-[10px] font-heading tracking-wider uppercase cursor-pointer transition-all flex items-center justify-center gap-1.5 font-bold shadow-lg shadow-red-600/20"
+                  className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[10px] font-heading tracking-wider uppercase cursor-pointer transition-all flex items-center justify-center gap-1.5 font-bold shadow-lg shadow-red-600/20"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Confirm Delete
@@ -2751,7 +2829,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                   <BarcodeIcon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-heading font-black text-sm text-white uppercase truncate">
+                  <h3 className="font-heading font-black text-sm text-white uppercase break-words leading-snug">
                     {barcodeModalProduct.product_name}
                   </h3>
                   <p className="text-xs font-mono font-bold text-emerald-400">
@@ -2875,9 +2953,9 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                 <span className="text-[11px]">{products.length} Products</span>
               </div>
               <span className="text-slate-300 dark:text-zinc-700">•</span>
-              <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 truncate">
+              <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 shrink-0">
                 <Layers className="w-3.5 h-3.5 shrink-0" />
-                <span className="text-[11px] truncate">
+                <span className="text-[11px] whitespace-nowrap">
                   {stats.active} Active
                 </span>
               </div>

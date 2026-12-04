@@ -13,6 +13,7 @@ import {
   type DuplicateAction,
   type MigrationExecutionSummary,
 } from './csvDataMigration';
+import { sanitizeCsvCell } from '../../../lib/securityUtils';
 
 export const ENCRYPTED_BACKUP_PREFIX = 'WPENC_V1:';
 const ENCRYPTION_PASSPHRASE_SEED =
@@ -91,16 +92,7 @@ async function deriveAesKey(saltBytes: Uint8Array): Promise<CryptoKey> {
 
 function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const str = String(value);
-  if (
-    str.includes(',') ||
-    str.includes('"') ||
-    str.includes('\n') ||
-    str.includes('\r')
-  ) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  return sanitizeCsvCell(value);
 }
 
 function toIsoDateOnly(iso?: string | null): string {

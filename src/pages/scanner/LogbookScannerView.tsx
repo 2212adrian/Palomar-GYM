@@ -23,14 +23,18 @@ import { Button } from '../../components/ui/Button';
 import { useAuthStore } from '../../stores/authStore';
 import { parseScannedMemberCode } from './scannerService';
 import { useSessionLock } from '../../hooks/useSessionLock';
+import { sanitizeFilterValue } from '../../lib/securityUtils';
 
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
+let sharedBeepAudio: HTMLAudioElement | null = null;
 const playBeepSound = () => {
   try {
-    const audio = new Audio(beepSoundUrl);
-    audio.currentTime = 0;
-    audio.play().catch((err) => {
+    if (!sharedBeepAudio) {
+      sharedBeepAudio = new Audio(beepSoundUrl);
+    }
+    sharedBeepAudio.currentTime = 0;
+    sharedBeepAudio.play().catch((err) => {
       console.warn('Audio playback prevented or failed:', err);
     });
   } catch (err) {
@@ -108,10 +112,10 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
       setMemberData(null);
 
       try {
-        const cleanCode = scannedCode.trim().toUpperCase();
+        const cleanCode = sanitizeFilterValue(scannedCode.trim().toUpperCase());
 
         // 1. Check Pre-Registration Ticket
-        if (cleanCode.startsWith('REG-') || cleanCode.includes('REG-')) {
+        if (cleanCode && (cleanCode.startsWith('REG-') || cleanCode.includes('REG-'))) {
           const { data: regData } = await supabase
             .from('online_registrations')
             .select('*')
@@ -136,7 +140,7 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
 
         // 2. Check Official Receipt (REC-XXXXXXXXXX)
         let resolvedReceiptMemberId: string | null = null;
-        if (cleanCode.startsWith('REC-') || cleanCode.startsWith('REC')) {
+        if (cleanCode && (cleanCode.startsWith('REC-') || cleanCode.startsWith('REC'))) {
           const { data: subData } = await supabase
             .from('subscriptions')
             .select('member_id')

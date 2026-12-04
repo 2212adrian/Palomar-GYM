@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer, QrCode } from 'lucide-react';
+import { escapeHtml, printHtmlInHiddenFrame } from '../../../lib/securityUtils';
 
 interface Member {
   id: string;
@@ -44,30 +45,30 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
   };
 
   const executePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
     let elementsMarkup = '';
     targets.forEach((m) => {
       const collectionItem = printCollection.find((item) => item.id === m.id);
       const qty = collectionItem ? collectionItem.qty : 1;
       const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(m.member_id)}`;
+      const safeName = escapeHtml(String(m.full_name || '').toUpperCase());
+      const safeMemberId = escapeHtml(m.member_id);
 
       for (let i = 0; i < qty; i++) {
         elementsMarkup += `
           <div class="qr-card">
             <div class="header">WOLF PALOMAR GYM</div>
             <div class="qr-container">
-              <img src="${qrImageSrc}" alt="QR" />
+              <img src="${escapeHtml(qrImageSrc)}" alt="QR" />
             </div>
-            <div class="member-name">${m.full_name.toUpperCase()}</div>
-            <div class="member-id">${m.member_id}</div>
+            <div class="member-name">${safeName}</div>
+            <div class="member-id">${safeMemberId}</div>
           </div>
         `;
       }
     });
 
-    printWindow.document.write(`
+    void printHtmlInHiddenFrame(`
+      <!DOCTYPE html>
       <html>
         <head>
           <title>Member QR Codes - Wolf Palomar Gym</title>
@@ -127,16 +128,9 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
         </head>
         <body>
           ${elementsMarkup}
-          <script>
-            window.onload = function() {
-              window.print();
-              window.close();
-            }
-          </script>
         </body>
       </html>
     `);
-    printWindow.document.close();
   };
 
   return createPortal(

@@ -98,8 +98,9 @@ const appStorage = {
       try {
         const localVal = window.localStorage.getItem(key);
         if (localVal) return localVal;
-      } catch (e) {
-        // localStorage might be unavailable or restricted
+      } catch {
+        // Fall through to cookie fallback only when localStorage is restricted
+        return cookieStorage.getItem(key);
       }
     }
     return cookieStorage.getItem(key);
@@ -109,8 +110,11 @@ const appStorage = {
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem(key, value);
-      } catch (e) {
-        // localStorage might be unavailable or restricted
+        // Remove any legacy mirrored session cookies once primary storage succeeds
+        cookieStorage.removeItem(key);
+        return;
+      } catch {
+        // Fallback to cookie storage strictly when localStorage is blocked/full
       }
     }
     cookieStorage.setItem(key, value);
@@ -120,8 +124,8 @@ const appStorage = {
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.removeItem(key);
-      } catch (e) {
-        // localStorage might be unavailable or restricted
+      } catch {
+        // Ignore restriction errors
       }
     }
     cookieStorage.removeItem(key);

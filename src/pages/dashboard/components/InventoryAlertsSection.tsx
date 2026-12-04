@@ -7,16 +7,20 @@ import { formatPHP } from '../dashboardService';
 interface InventoryAlertsSectionProps {
   lowStockItems: LowStockProductItem[];
   onViewInventory?: () => void;
+  className?: string;
 }
 
 export const InventoryAlertsSection: React.FC<InventoryAlertsSectionProps> = ({
   lowStockItems,
   onViewInventory,
+  className = '',
 }) => {
   const navigate = useNavigate();
 
   return (
-    <div className="bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 flex flex-col justify-between">
+    <div
+      className={`bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 flex flex-col justify-between ${className}`}
+    >
       <div>
         <div className="flex items-center justify-between mb-3 gap-2">
           <div>
@@ -53,13 +57,13 @@ export const InventoryAlertsSection: React.FC<InventoryAlertsSectionProps> = ({
                     <Package className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white break-words leading-snug">
                       {item.product_name}
                     </div>
-                    <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 truncate">
-                      <span>{item.barcode_id}</span>
+                    <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-0.5">
+                      <span className="break-all">{item.barcode_id}</span>
                       <span>•</span>
-                      <span>{formatPHP(item.selling_price)}</span>
+                      <span className="tabular-nums">{formatPHP(item.selling_price)}</span>
                     </div>
                   </div>
                 </div>

@@ -43,6 +43,7 @@ import { createPortal } from 'react-dom';
 // Supabase & Authentication Stores
 import { useAuthStore } from '../../stores/authStore';
 import { isSuperAdmin } from '../../constants/auth';
+import { sanitizeFilterValue } from '../../lib/securityUtils';
 import { supabase } from '../../lib/supabase/client';
 import { logAudit } from '../../lib/supabase/audit';
 import { getServerNow } from '../../lib/serverTime';
@@ -530,8 +531,7 @@ export const LogbookPage: React.FC = () => {
 
   const role = useMemo<'admin' | 'staff'>(() => {
     if (isSuperAdmin(user?.email)) return 'admin';
-    const userRole =
-      profile?.role || user?.user_metadata?.role || user?.app_metadata?.role;
+    const userRole = profile?.role || user?.app_metadata?.role;
     return userRole?.toLowerCase() === 'admin' ? 'admin' : 'staff';
   }, [user, profile]);
 
@@ -972,10 +972,7 @@ export const LogbookPage: React.FC = () => {
                 (tx) =>
                   (tx.status === 'pending' || tx.status === 'conflict') &&
                   tx.payload?.action !== 'CASH_SESSION_OPEN_OFFLINE' &&
-                  (tx.type === 'attendance' ||
-                    tx.type === 'subscription' ||
-                    tx.type === 'card_purchase' ||
-                    tx.type === 'batch_card_purchase')
+                  tx.type === 'attendance'
               )
               .filter((tx) => {
                 if (!tx.createdAt) return false;
@@ -1235,10 +1232,7 @@ export const LogbookPage: React.FC = () => {
               (tx) =>
                 (tx.status === 'pending' || tx.status === 'conflict') &&
                 tx.payload?.action !== 'CASH_SESSION_OPEN_OFFLINE' &&
-                (tx.type === 'attendance' ||
-                  tx.type === 'subscription' ||
-                  tx.type === 'card_purchase' ||
-                  tx.type === 'batch_card_purchase')
+                tx.type === 'attendance'
             )
             .filter((tx) => {
               if (!tx.createdAt) return false;
@@ -1739,9 +1733,9 @@ export const LogbookPage: React.FC = () => {
       }
     }
 
-    const uniqueMemberIds = Array.from(new Set(targetMemberIds)).filter(
-      Boolean
-    );
+    const uniqueMemberIds = Array.from(new Set(targetMemberIds))
+      .map((id) => sanitizeFilterValue(id))
+      .filter(Boolean);
     if (uniqueMemberIds.length > 0) {
       const { data: memberRows } = await supabase
         .from('members')
@@ -2039,24 +2033,30 @@ export const LogbookPage: React.FC = () => {
             targetLog.customerType === 'Membership Renewal'
         );
 
+        const safeReceiptId = sanitizeFilterValue(rawReceiptId);
+        const safeTargetLogId = sanitizeFilterValue(targetLog.id);
+
         if (isSubscription) {
           if (role !== 'admin') {
             throw new Error(
               'Access Denied: Only Administrators can purge subscription records.'
             );
           }
-          if (rawReceiptId) {
+          if (safeReceiptId) {
             await supabase
               .from('receipts')
               .delete()
-              .or(`id.eq.${rawReceiptId},id.eq.rcpt-${rawReceiptId}`);
+              .or(`id.eq.${safeReceiptId},id.eq.rcpt-${safeReceiptId}`);
 
-            await supabase
-              .from('attendance')
-              .delete()
-              .or(
-                `receipt_number.eq.${rawReceiptId},receipt_number.eq.rcpt-${rawReceiptId},id.eq.${targetLog.id}`
-              );
+            const attOr = [
+              `receipt_number.eq.${safeReceiptId}`,
+              `receipt_number.eq.rcpt-${safeReceiptId}`,
+              safeTargetLogId && `id.eq.${safeTargetLogId}`,
+            ]
+              .filter(Boolean)
+              .join(',');
+
+            await supabase.from('attendance').delete().or(attOr);
 
             await supabase
               .from('subscriptions')
@@ -2068,7 +2068,7 @@ export const LogbookPage: React.FC = () => {
                 void_reason: cleanReason,
                 updated_at: new Date().toISOString(),
               })
-              .or(`receipt_number.eq.${rawReceiptId},id.eq.${rawReceiptId}`);
+              .or(`receipt_number.eq.${safeReceiptId},id.eq.${safeReceiptId}`);
           } else if (targetLog.memberId) {
             await supabase
               .from('receipts')
@@ -2090,12 +2090,18 @@ export const LogbookPage: React.FC = () => {
               .eq('status', 'Active');
           }
         } else {
-          if (isCard && rawReceiptId) {
+          if (isCard && safeReceiptId) {
+            const matchOr = [
+              `receipt_number.eq.${safeReceiptId}`,
+              safeTargetLogId && `id.eq.${safeTargetLogId}`,
+            ]
+              .filter(Boolean)
+              .join(',');
             const { data: receiptMatches } = await supabase
               .from('attendance')
               .select('id')
               .is('deleted_at', null)
-              .or(`receipt_number.eq.${rawReceiptId},id.eq.${targetLog.id}`);
+              .or(matchOr);
             const targetIds = Array.from(
               new Set([
                 strId,
@@ -2167,11 +2173,11 @@ export const LogbookPage: React.FC = () => {
         }
 
         if (isCard && role === 'admin') {
-          if (rawReceiptId) {
+          if (safeReceiptId) {
             await supabase
               .from('receipts')
               .delete()
-              .or(`id.eq.${rawReceiptId},id.eq.rcpt-${rawReceiptId}`);
+              .or(`id.eq.${safeReceiptId},id.eq.rcpt-${safeReceiptId}`);
           }
 
           const targetMemberIds: string[] = [];
@@ -2513,7 +2519,7 @@ export const LogbookPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-[85vh] w-full animate-fade-in">
+    <div className="relative w-full animate-fade-in">
       <TabLoader isVisible={false} />
 
       {/* --- SCALED VERTICAL DESKTOP NAVIGATION TABS --- */}
@@ -2611,17 +2617,17 @@ export const LogbookPage: React.FC = () => {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
-                      className="rounded-2xl border border-dashed border-(--border-color) p-12 text-center flex flex-col items-center justify-center bg-(--bg-card) shadow-xs animate-fade-in"
+                      className="rounded-2xl border border-dashed border-(--border-color) p-6 sm:p-8 text-center flex flex-col items-center justify-center bg-(--bg-card) shadow-xs animate-fade-in"
                     >
                       <div
-                        className={`w-16 h-16 rounded-full bg-slate-100 dark:bg-zinc-900 flex items-center justify-center text-slate-400 mb-4 ${
+                        className={`w-12 h-12 rounded-full bg-slate-100 dark:bg-zinc-900 flex items-center justify-center text-slate-400 mb-3 ${
                           isBatterySaver ? '' : 'animate-pulse'
                         }`}
                       >
                         {hasFilter ? (
-                          <Search className="w-8 h-8" />
+                          <Search className="w-6 h-6" />
                         ) : (
-                          <ClipboardList className="w-8 h-8" />
+                          <ClipboardList className="w-6 h-6" />
                         )}
                       </div>
                       <h3 className="font-heading text-sm text-(--color-text) tracking-wider uppercase">
@@ -3393,9 +3399,9 @@ export const LogbookPage: React.FC = () => {
                 </span>
               </div>
               <span className="text-slate-300 dark:text-zinc-700">•</span>
-              <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 truncate">
+              <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 shrink-0">
                 <Users className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                <span className="text-[11px] truncate">
+                <span className="text-[11px] whitespace-nowrap">
                   <AnimatedNumber
                     value={activeCheckinsCount}
                     disableAnimation={isBatterySaver}

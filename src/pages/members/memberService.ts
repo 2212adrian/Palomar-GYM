@@ -5,11 +5,10 @@ import { assertActiveCashSession } from '../../hooks/useSessionLock';
 import { getServerNow, getServerTime, getServerISOString } from '../../lib/serverTime';
 import { getEffectiveRates, DEFAULT_RATES_CONFIG } from '../../lib/ratesService';
 import {
-  stagePendingTransaction,
   getCachedMembersFromIndexedDB,
   setCachedMembersToIndexedDB,
-  getDecryptedPendingTransactions,
 } from '../../lib/offlineVault';
+import { sanitizeFilterValue } from '../../lib/securityUtils';
 
 import type {
   Member,
@@ -462,64 +461,40 @@ export const memberService = {
       consent_date: d.consent_date || null,
     };
 
-    let createdMember: Member | null = null;
-
-    if (!isOffline) {
-      try {
-        const { data: created, error } = await supabase
-          .from('members')
-          .insert([payload])
-          .select()
-          .single();
-
-        if (error) {
-          if (
-            error.code === '23505' ||
-            String(error.message || '').toLowerCase().includes('duplicate')
-          ) {
-            throw new Error(
-              `Duplicate member record detected for "${normalizedName}".`
-            );
-          }
-          throw error;
-        }
-        createdMember = {
-          ...created,
-          avatar_url: created.image_url || created.avatar_url || null,
-        };
-      } catch (e: any) {
-        if (
-          String(e?.message || '').toLowerCase().includes('duplicate')
-        ) {
-          throw e;
-        }
-        console.warn('Network error creating member in Supabase, using offline vault:', e);
-      }
+    if (isOffline) {
+      throw new Error(
+        'Members cannot be registered while offline. An active internet connection is required.'
+      );
     }
 
-    if (!createdMember) {
-      const offlineId = `MEM-OFFLINE-${Date.now().toString().slice(-6)}`;
-      const offlineUUID = `off-mem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      createdMember = {
-        id: offlineUUID,
-        member_id: offlineId,
-        ...payload,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        avatar_url: payload.image_url || null,
-        sync_status: 'pending',
-      } as any;
+    let createdMember: Member | null = null;
 
-      try {
-        await stagePendingTransaction({
-          type: 'member_create',
-          userId: user || 'offline_staff',
-          userName: user || 'Staff Personnel',
-          payload: { ...payload, member_id: offlineId },
-        });
-      } catch (stgErr) {
-        console.warn('Failed to stage member in vault:', stgErr);
+    try {
+      const { data: created, error } = await supabase
+        .from('members')
+        .insert([payload])
+        .select()
+        .single();
+
+      if (error) {
+        if (
+          error.code === '23505' ||
+          String(error.message || '').toLowerCase().includes('duplicate')
+        ) {
+          throw new Error(
+            `Duplicate member record detected for "${normalizedName}".`
+          );
+        }
+        throw error;
       }
+      createdMember = {
+        ...created,
+        avatar_url: created.image_url || created.avatar_url || null,
+      };
+    } catch (e: any) {
+      throw new Error(
+        e?.message || 'Failed to register member. Please verify your internet connection.'
+      );
     }
 
     const finalMember: Member = createdMember!;
@@ -561,19 +536,22 @@ export const memberService = {
 
     let previousData: any = null;
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-
-    if (!isOffline) {
-      try {
-        let findQuery = supabase.from('members').select('*');
-        if (isUUID(id)) {
-          findQuery = findQuery.eq('id', id);
-        } else {
-          findQuery = findQuery.eq('member_id', id);
-        }
-        const { data } = await findQuery.maybeSingle();
-        previousData = data;
-      } catch {}
+    if (isOffline) {
+      throw new Error(
+        'Member profiles cannot be updated while offline. An active internet connection is required.'
+      );
     }
+
+    try {
+      let findQuery = supabase.from('members').select('*');
+      if (isUUID(id)) {
+        findQuery = findQuery.eq('id', id);
+      } else {
+        findQuery = findQuery.eq('member_id', id);
+      }
+      const { data } = await findQuery.maybeSingle();
+      previousData = data;
+    } catch {}
 
     if (!previousData) {
       try {
@@ -615,60 +593,38 @@ export const memberService = {
 
     let memberObj: Member | null = null;
 
-    if (!isOffline) {
-      try {
-        let query = supabase.from('members').update(payload);
-        if (isUUID(id)) {
-          query = query.eq('id', id);
-        } else {
-          query = query.eq('member_id', id);
-        }
-
-        const { data: updated, error } = await query.select().single();
-        if (error) {
-          if (
-            error.code === '23505' ||
-            String(error.message || '').toLowerCase().includes('duplicate')
-          ) {
-            throw new Error(
-              `Duplicate full name not allowed: "${payload.full_name}" already exists.`
-            );
-          }
-          throw error;
-        }
-        memberObj = {
-          ...updated,
-          avatar_url: updated.image_url || null,
-        };
-      } catch (netErr: any) {
-        if (
-          String(netErr?.message || '').toLowerCase().includes('duplicate')
-        ) {
-          throw netErr;
-        }
-        console.warn('Network error updating member, staging offline:', netErr);
+    try {
+      let query = supabase.from('members').update(payload);
+      if (isUUID(id)) {
+        query = query.eq('id', id);
+      } else {
+        query = query.eq('member_id', id);
       }
+
+      const { data: updated, error } = await query.select().single();
+      if (error) {
+        if (
+          error.code === '23505' ||
+          String(error.message || '').toLowerCase().includes('duplicate')
+        ) {
+          throw new Error(
+            `Duplicate full name not allowed: "${payload.full_name}" already exists.`
+          );
+        }
+        throw error;
+      }
+      memberObj = {
+        ...updated,
+        avatar_url: updated.image_url || null,
+      };
+    } catch (netErr: any) {
+      throw new Error(
+        netErr?.message || 'Failed to update member profile. Please check your internet connection.'
+      );
     }
 
     if (!memberObj) {
-      memberObj = {
-        ...(previousData || {}),
-        ...payload,
-        id,
-        member_id: previousData?.member_id || id,
-        sync_status: 'pending',
-      } as Member;
-
-      try {
-        await stagePendingTransaction({
-          type: 'member_update',
-          userId: user || 'offline_staff',
-          userName: user || 'Staff Personnel',
-          payload: { id, updates: payload },
-        });
-      } catch (stgErr) {
-        console.warn('Failed to stage member update in vault:', stgErr);
-      }
+      throw new Error('Failed to update member profile.');
     }
 
     // Update in local cache
@@ -893,62 +849,7 @@ export const subscriptionService = {
       }
     }
 
-    // Merge offline pending subscriptions from encrypted vault
-    try {
-      const pendingTxs = await getDecryptedPendingTransactions().catch(() => []);
-      const pendingSubs: Subscription[] = pendingTxs
-        .filter(
-          (tx) =>
-            tx.type === 'subscription' &&
-            tx.status !== 'conflict' &&
-            tx.payload?.member_id
-        )
-        .map((tx) => {
-          const pl = tx.payload || {};
-          const planName =
-            pl.plan_name ||
-            (pl.plan_type === 'yearly'
-              ? 'Yearly Membership'
-              : 'Monthly Membership');
-          const effStatus = getEffectiveSubscriptionStatus(
-            pl.status || 'Active',
-            pl.start_date,
-            pl.end_date
-          );
-
-          return {
-            id: tx.id,
-            member_id: pl.member_id,
-            plan_type:
-              pl.plan_type ||
-              (planName === 'Yearly Membership' ? 'yearly' : 'monthly'),
-            price: Number(pl.price || pl.amount || 0),
-            base_price: Number(pl.base_price || 0),
-            gcash_fee: Number(pl.gcash_fee || 0),
-            card_fee: Number(pl.card_fee || 0),
-            start_date: pl.start_date || tx.createdAt,
-            end_date: pl.end_date,
-            status: effStatus,
-            payment_status: 'Paid',
-            payment_method: pl.payment_method || 'Cash',
-            receipt_number: pl.receipt_number || null,
-            plan_name: planName,
-            created_at: tx.createdAt,
-            updated_at: tx.createdAt,
-            sync_status: 'pending',
-          } as Subscription;
-        });
-
-      if (pendingSubs.length > 0) {
-        const pendingMemberIds = new Set(pendingSubs.map((s) => s.member_id));
-        const filteredBase = baseList.filter(
-          (s) => !pendingMemberIds.has(s.member_id)
-        );
-        baseList = [...pendingSubs, ...filteredBase];
-      }
-    } catch (vaultErr) {
-      console.warn('Error reading pending subscriptions from vault:', vaultErr);
-    }
+    // Offline subscription staging is disabled; baseList uses cloud/cache only.
 
     // Update storage
     try {
@@ -974,58 +875,6 @@ export const subscriptionService = {
     if (!memberId) return [];
 
     const list: Subscription[] = [];
-
-    // 1. Check pending subscriptions in offline vault
-    try {
-      const pendingTxs = await getDecryptedPendingTransactions().catch(() => []);
-      const pendingForMember = pendingTxs
-        .filter(
-          (tx) =>
-            tx.type === 'subscription' &&
-            tx.status !== 'conflict' &&
-            (tx.payload?.member_id === memberId ||
-              (tx.payload?.member_id &&
-                String(tx.payload.member_id).toLowerCase() ===
-                  String(memberId).toLowerCase()))
-        )
-        .map((tx) => {
-          const pl = tx.payload || {};
-          const planName =
-            pl.plan_name ||
-            (pl.plan_type === 'yearly'
-              ? 'Yearly Membership'
-              : 'Monthly Membership');
-          const effStatus = getEffectiveSubscriptionStatus(
-            pl.status || 'Active',
-            pl.start_date,
-            pl.end_date
-          );
-
-          return {
-            id: tx.id,
-            member_id: pl.member_id,
-            plan_type:
-              pl.plan_type ||
-              (planName === 'Yearly Membership' ? 'yearly' : 'monthly'),
-            price: Number(pl.price || pl.amount || 0),
-            base_price: Number(pl.base_price || 0),
-            gcash_fee: Number(pl.gcash_fee || 0),
-            card_fee: Number(pl.card_fee || 0),
-            start_date: pl.start_date || tx.createdAt,
-            end_date: pl.end_date,
-            status: effStatus,
-            payment_status: 'Paid',
-            payment_method: pl.payment_method || 'Cash',
-            receipt_number: pl.receipt_number || null,
-            plan_name: planName,
-            created_at: tx.createdAt,
-            updated_at: tx.createdAt,
-            sync_status: 'pending',
-          } as Subscription;
-        });
-
-      list.push(...pendingForMember);
-    } catch {}
 
     // 2. Fetch remote / cache
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
@@ -1275,7 +1124,6 @@ export const subscriptionService = {
     end.setDate(end.getDate() + durationDays);
 
     const receiptNo = `REC-${Date.now().toString().slice(-8)}`;
-    const offlineSubId = `sub_off_${Date.now()}`;
 
     const isRenewal = Boolean(activeSub);
     const customerType = isRenewal ? 'Existing Member' : 'New Membership';
@@ -1303,61 +1151,37 @@ export const subscriptionService = {
       payment_method: paymentMethod,
     };
 
-    // Insert new subscription record
+    // Insert new subscription record (online-only; never staged offline)
     let finalSub: any = null;
-    if (!isOffline) {
-      try {
-        const { data: insertedSub, error: subErr } = await supabase
-          .from('subscriptions')
-          .insert([
-            {
-              member_id: subPayload.member_id,
-              plan_type: subPayload.plan_type,
-              price: subPayload.price,
-              base_price: subPayload.base_price,
-              gcash_fee: subPayload.gcash_fee,
-              card_fee: subPayload.card_fee,
-              gcash_ref_no: subPayload.gcash_ref_no,
-              start_date: subPayload.start_date,
-              end_date: subPayload.end_date,
-              status: subPayload.status,
-              payment_status: subPayload.payment_status,
-              payment_method: subPayload.payment_method,
-              receipt_number: receiptNo,
-            },
-          ])
-          .select()
-          .single();
-
-        if (subErr) throw subErr;
-        finalSub = insertedSub;
-      } catch (netErr: any) {
-        console.warn('Network error inserting subscription, staging offline:', netErr);
-      }
-    }
-
-    if (!finalSub) {
-      finalSub = {
-        id: offlineSubId,
-        receipt_number: receiptNo,
-        ...subPayload,
-        sync_status: 'pending',
-      };
-
-      try {
-        await stagePendingTransaction({
-          type: 'subscription',
-          userId: user || 'offline_staff',
-          userName: user || 'Staff Personnel',
-          payload: {
-            ...subPayload,
-            amount: totalAmount,
+    try {
+      const { data: insertedSub, error: subErr } = await supabase
+        .from('subscriptions')
+        .insert([
+          {
+            member_id: subPayload.member_id,
+            plan_type: subPayload.plan_type,
+            price: subPayload.price,
+            base_price: subPayload.base_price,
+            gcash_fee: subPayload.gcash_fee,
+            card_fee: subPayload.card_fee,
+            gcash_ref_no: subPayload.gcash_ref_no,
+            start_date: subPayload.start_date,
+            end_date: subPayload.end_date,
+            status: subPayload.status,
+            payment_status: subPayload.payment_status,
+            payment_method: subPayload.payment_method,
             receipt_number: receiptNo,
           },
-        });
-      } catch (stgErr) {
-        console.warn('Failed to stage subscription in vault:', stgErr);
-      }
+        ])
+        .select()
+        .single();
+
+      if (subErr) throw subErr;
+      finalSub = insertedSub;
+    } catch (netErr: any) {
+      throw new Error(
+        netErr?.message || 'Failed to create subscription. An active internet connection is required.'
+      );
     }
 
     const insertedSub = finalSub;
@@ -1469,7 +1293,9 @@ void: async (
 
     if (findErr || !target) throw new Error('Subscription record not found.');
 
-    const cleanReceiptNo = target.receipt_number ? String(target.receipt_number).replace(/^rcpt-/, '') : null;
+    const cleanReceiptNo = target.receipt_number
+      ? sanitizeFilterValue(String(target.receipt_number).replace(/^rcpt-/, ''))
+      : null;
     const nowIso = new Date().toISOString();
 
     if (cleanReceiptNo) {
@@ -1596,15 +1422,18 @@ void: async (
           updatedExpiry = remainingSubs[0].end_date;
         }
 
-        await supabase
-          .from('members')
-          .update({
-            status: updatedStatus,
-            membership_status: updatedStatus.toLowerCase(),
-            expiry_date: updatedExpiry,
-            updated_at: new Date().toISOString(),
-          })
-          .or(`member_id.eq.${target.member_id},id.eq.${target.member_id}`);
+        const safeTargetMemberId = sanitizeFilterValue(target.member_id);
+        if (safeTargetMemberId) {
+          await supabase
+            .from('members')
+            .update({
+              status: updatedStatus,
+              membership_status: updatedStatus.toLowerCase(),
+              expiry_date: updatedExpiry,
+              updated_at: new Date().toISOString(),
+            })
+            .or(`member_id.eq.${safeTargetMemberId},id.eq.${safeTargetMemberId}`);
+        }
       } catch (reconErr) {
         console.warn('Member status reconciliation note on void:', reconErr);
       }
@@ -1656,10 +1485,13 @@ void: async (
 
     // Purge linked receipts and attendance
     if (target.receipt_number) {
-      await supabase
-        .from('receipts')
-        .delete()
-        .or(`id.eq.${target.receipt_number},id.eq.rcpt-${target.receipt_number}`);
+      const safeRec = sanitizeFilterValue(target.receipt_number);
+      if (safeRec) {
+        await supabase
+          .from('receipts')
+          .delete()
+          .or(`id.eq.${safeRec},id.eq.rcpt-${safeRec}`);
+      }
 
       await supabase
         .from('attendance')
@@ -1708,15 +1540,18 @@ void: async (
         const newStatus = activeSub ? 'Active' : 'Expired';
         const newExpiry = activeSub ? activeSub.end_date : (remainingSubs?.[0]?.end_date || null);
 
-        await supabase
-          .from('members')
-          .update({
-            status: newStatus,
-            membership_status: newStatus.toLowerCase(),
-            expiry_date: newExpiry,
-            updated_at: new Date().toISOString(),
-          })
-          .or(`member_id.eq.${target.member_id},id.eq.${target.member_id}`);
+        const safeDropMemberId = sanitizeFilterValue(target.member_id);
+        if (safeDropMemberId) {
+          await supabase
+            .from('members')
+            .update({
+              status: newStatus,
+              membership_status: newStatus.toLowerCase(),
+              expiry_date: newExpiry,
+              updated_at: new Date().toISOString(),
+            })
+            .or(`member_id.eq.${safeDropMemberId},id.eq.${safeDropMemberId}`);
+        }
       } catch (err) {
         console.warn('Member status reconcile error in drop:', err);
       }
@@ -1766,62 +1601,36 @@ export const cardService = {
     }
 
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-    let rpcSuccess = false;
-    let rpcData: any = null;
-
-    if (!isOffline) {
-      try {
-        const { data, error } = await supabase.rpc('batch_purchase_member_cards', {
-          p_member_ids: memberIds,
-          p_payment_method: paymentMethod,
-          p_card_fee: feePerCard,
-          p_gcash_ref_no: gcashRefNo || null,
-          p_staff_name: user,
-        });
-
-        if (error) throw error;
-        rpcData = data;
-        rpcSuccess = true;
-      } catch (err: any) {
-        console.warn('Batch card purchase network call failed, falling back to offline vault:', err?.message);
-      }
+    if (isOffline) {
+      throw new Error(
+        'Batch card purchases cannot be processed while offline. An active internet connection is required.'
+      );
     }
 
+    let rpcData: any = null;
+
+    try {
+      const { data, error } = await supabase.rpc('batch_purchase_member_cards', {
+        p_member_ids: memberIds,
+        p_payment_method: paymentMethod,
+        p_card_fee: feePerCard,
+        p_gcash_ref_no: gcashRefNo || null,
+        p_staff_name: user,
+      });
+
+      if (error) throw error;
+      rpcData = data;
+    } catch (err: any) {
+      throw new Error(
+        err?.message || 'Failed to complete batch card purchase. Please check your internet connection.'
+      );
+    }
+
+    const rpcSuccess = true;
     const batchReceiptNo =
       (rpcData as any)?.receipt_number ||
       (rpcData as any)?.receipt_id ||
       `BATCH-CARD-${Date.now().toString().slice(-8)}`;
-
-    if (!rpcSuccess) {
-      try {
-        await stagePendingTransaction({
-          type: 'batch_card_purchase',
-          userId: user || 'offline_staff',
-          userName: user || 'Staff Personnel',
-          payload: {
-            member_ids: memberIds,
-            payment_method: paymentMethod,
-            fee_per_card: feePerCard,
-            total_amount: feePerCard * memberIds.length,
-            gcash_ref_no: gcashRefNo || null,
-            staff_name: user,
-            receipt_number: batchReceiptNo,
-            created_at: new Date().toISOString(),
-          },
-        });
-      } catch (stgErr) {
-        console.warn('Could not stage batch card purchase in vault:', stgErr);
-      }
-
-      writeAudit(
-        'CARDS_BATCH_PURCHASED',
-        'Cards',
-        user,
-        undefined,
-        undefined,
-        `Staged batch card purchase for ${memberIds.length} members (₱${feePerCard * memberIds.length} via ${paymentMethod}).`
-      ).catch(() => {});
-    }
 
     // Always update local card cache to immediately reflect paid cards
     try {
@@ -1949,142 +1758,11 @@ export const cardService = {
       }
     }
 
-    // Overlay pending card purchases from offline vault
-    try {
-      const pendingTxs = await getDecryptedPendingTransactions().catch(() => []);
-      for (const tx of pendingTxs) {
-        if (tx.status === 'conflict') continue;
-        if (tx.type === 'card_purchase') {
-          const mId = tx.payload?.member_id;
-          if (mId) {
-            const idx = baseList.findIndex((c) => c.member_id === mId);
-            if (idx >= 0) {
-              baseList[idx] = {
-                ...baseList[idx],
-                payment_status: 'PAID',
-                claim_status: 'UNCLAIMED',
-                card_fee_paid: Number(tx.payload?.amount || tx.payload?.card_fee || baseList[idx].card_fee_paid || 0),
-                receipt_number: tx.payload?.receipt_number || baseList[idx].receipt_number,
-              };
-            } else {
-              baseList.unshift({
-                id: tx.id,
-                member_id: mId,
-                card_number: tx.payload?.card_number || generateCardTokenUuid(),
-                card_type: 'QR',
-                status: 'Active',
-                version: 1,
-                payment_status: 'PAID',
-                claim_status: 'UNCLAIMED',
-                card_fee_paid: Number(tx.payload?.amount || tx.payload?.card_fee || 0),
-                receipt_number: tx.payload?.receipt_number || null,
-                issued_at: tx.createdAt,
-                expires_at: new Date(Date.now() + 3 * 365 * 86400000).toISOString(),
-                created_at: tx.createdAt,
-                updated_at: tx.createdAt,
-              });
-            }
-          }
-        } else if (tx.type === 'batch_card_purchase') {
-          const mIds: string[] = tx.payload?.member_ids || [];
-          for (const mId of mIds) {
-            const idx = baseList.findIndex((c) => c.member_id === mId);
-            if (idx >= 0) {
-              baseList[idx] = {
-                ...baseList[idx],
-                payment_status: 'PAID',
-                claim_status: 'UNCLAIMED',
-                card_fee_paid: Number(tx.payload?.fee_per_card || baseList[idx].card_fee_paid || 0),
-                receipt_number: tx.payload?.receipt_number || baseList[idx].receipt_number,
-              };
-            } else {
-              baseList.unshift({
-                id: `batch_card_${tx.id}_${mId}`,
-                member_id: mId,
-                card_number: generateCardTokenUuid(),
-                card_type: 'QR',
-                status: 'Active',
-                version: 1,
-                payment_status: 'PAID',
-                claim_status: 'UNCLAIMED',
-                card_fee_paid: Number(tx.payload?.fee_per_card || 0),
-                receipt_number: tx.payload?.receipt_number || null,
-                issued_at: tx.createdAt,
-                expires_at: new Date(Date.now() + 3 * 365 * 86400000).toISOString(),
-                created_at: tx.createdAt,
-                updated_at: tx.createdAt,
-              });
-            }
-          }
-        }
-      }
-    } catch {}
-
     return baseList;
   },
 
   getByMemberId: async (memberId: string): Promise<MemberCard | null> => {
     if (!memberId) return null;
-
-    // 1. Check pending transactions in offline vault first
-    try {
-      const pendingTxs = await getDecryptedPendingTransactions().catch(() => []);
-      for (const tx of pendingTxs) {
-        if (tx.status === 'conflict') continue;
-        if (
-          tx.type === 'card_purchase' &&
-          (tx.payload?.member_id === memberId ||
-            (tx.payload?.member_id &&
-              String(tx.payload.member_id).toLowerCase() ===
-                String(memberId).toLowerCase()))
-        ) {
-          return {
-            id: tx.id,
-            member_id: memberId,
-            card_number: tx.payload?.card_number || generateCardTokenUuid(),
-            card_type: 'QR',
-            status: 'Active',
-            version: 1,
-            payment_status: 'PAID',
-            claim_status: 'UNCLAIMED',
-            card_fee_paid: Number(tx.payload?.amount || tx.payload?.card_fee || 0),
-            claimed_at: null,
-            claimed_by: null,
-            receipt_number: tx.payload?.receipt_number || null,
-            issued_at: tx.createdAt,
-            expires_at: new Date(Date.now() + 3 * 365 * 86400000).toISOString(),
-            created_at: tx.createdAt,
-            updated_at: tx.createdAt,
-          };
-        } else if (
-          tx.type === 'batch_card_purchase' &&
-          Array.isArray(tx.payload?.member_ids) &&
-          tx.payload.member_ids.some(
-            (id: string) =>
-              id === memberId || String(id).toLowerCase() === String(memberId).toLowerCase()
-          )
-        ) {
-          return {
-            id: `batch_card_${tx.id}_${memberId}`,
-            member_id: memberId,
-            card_number: generateCardTokenUuid(),
-            card_type: 'QR',
-            status: 'Active',
-            version: 1,
-            payment_status: 'PAID',
-            claim_status: 'UNCLAIMED',
-            card_fee_paid: Number(tx.payload?.fee_per_card || 0),
-            claimed_at: null,
-            claimed_by: null,
-            receipt_number: tx.payload?.receipt_number || null,
-            issued_at: tx.createdAt,
-            expires_at: new Date(Date.now() + 3 * 365 * 86400000).toISOString(),
-            created_at: tx.createdAt,
-            updated_at: tx.createdAt,
-          };
-        }
-      }
-    } catch {}
 
     try {
       const { data, error } = await supabase
@@ -2169,7 +1847,6 @@ export const cardService = {
     }
 
     const now = getServerNow();
-    const nowIso = getServerISOString();
 
     let expiresIso = customExpireIso;
     if (!expiresIso) {
@@ -2180,81 +1857,40 @@ export const cardService = {
 
     const cardNumber = forcedCardNumber || generateCardTokenUuid();
 
-    const cardPayload = {
-      member_id: memberId,
-      card_number: cardNumber,
-      card_type: type,
-      status: 'Active' as CardStatus,
-      version: 1,
-      payment_status: paymentStatus,
-      claim_status: claimStatus,
-      card_fee_paid: cardFeePaid,
-      receipt_number: receiptNo || null,
-      claimed_at: claimStatus === 'CLAIMED' ? nowIso : null,
-      claimed_by: claimStatus === 'CLAIMED' ? user : null,
-      issued_at: nowIso,
-      expires_at: expiresIso,
-      updated_at: nowIso,
-    };
-
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-    let cardRow: any = null;
-    let rpcSuccess = false;
-
-    if (!isOffline) {
-      try {
-        const { data, error: cardErr } = await supabase.rpc(
-          'issue_or_switch_member_card',
-          {
-            p_member_id: memberId,
-            p_card_type: type,
-            p_staff_name: user,
-            p_custom_expires_at: expiresIso,
-            p_payment_status: paymentStatus,
-            p_claim_status: claimStatus,
-            p_card_fee_paid: cardFeePaid,
-            p_receipt_no: receiptNo || null,
-            p_forced_card_number: cardNumber,
-            p_is_replacement: false,
-            p_replacement_reason: null,
-          }
-        );
-
-        if (cardErr) throw cardErr;
-        cardRow = data;
-        rpcSuccess = true;
-      } catch (netErr: any) {
-        const msg = String(netErr?.message || '').toLowerCase();
-        if (
-          msg.includes('access denied') ||
-          msg.includes('cash drawer session') ||
-          msg.includes('not found') ||
-          msg.includes('authentication required')
-        ) {
-          throw new Error(netErr.message);
-        }
-        console.warn('Network error issuing card, staging offline in vault:', netErr?.message);
-      }
+    if (isOffline) {
+      throw new Error(
+        'Membership cards cannot be issued or modified while offline. An active internet connection is required.'
+      );
     }
 
-    if (!rpcSuccess || !cardRow) {
-      cardRow = {
-        id: `card_off_${Date.now()}`,
-        ...cardPayload,
-        created_at: nowIso,
-        sync_status: 'pending',
-      };
+    let cardRow: any = null;
 
-      try {
-        await stagePendingTransaction({
-          type: 'card_purchase',
-          userId: user || 'offline_staff',
-          userName: user || 'Staff Personnel',
-          payload: cardPayload,
-        });
-      } catch (stgErr) {
-        console.warn('Could not stage card purchase in vault:', stgErr);
-      }
+    try {
+      const { data, error: cardErr } = await supabase.rpc(
+        'issue_or_switch_member_card',
+        {
+          p_member_id: memberId,
+          p_card_type: type,
+          p_staff_name: user,
+          p_custom_expires_at: expiresIso,
+          p_payment_status: paymentStatus,
+          p_claim_status: claimStatus,
+          p_card_fee_paid: cardFeePaid,
+          p_receipt_no: receiptNo || null,
+          p_forced_card_number: cardNumber,
+          p_is_replacement: false,
+          p_replacement_reason: null,
+        }
+      );
+
+      if (cardErr) throw cardErr;
+      if (!data) throw new Error('Card issuance did not return a valid record.');
+      cardRow = data;
+    } catch (netErr: any) {
+      throw new Error(
+        netErr?.message || 'Failed to issue membership card. Please check your internet connection.'
+      );
     }
 
     // Update local card cache
@@ -2504,147 +2140,37 @@ export const cardService = {
     gcashRefNo?: string
   ): Promise<MemberCard> => {
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-    if (!isOffline) {
-      await assertActiveCashSession('process membership card payments').catch(() => {});
+    if (isOffline) {
+      throw new Error(
+        'Physical card payments cannot be processed while offline. An active internet connection is required.'
+      );
     }
+
+    await assertActiveCashSession('process membership card payments');
 
     if (!memberId) throw new Error('Member ID is required.');
 
-    // 1. Fetch member details with offline fallback
-    let member: any = null;
-    if (!isOffline) {
-      try {
-        const { data, error: mErr } = await supabase
-          .from('members')
-          .select('*')
-          .eq('member_id', memberId)
-          .maybeSingle();
-        if (!mErr && data) member = data;
-      } catch {}
-    }
-
-    if (!member) {
-      try {
-        const idb = await getCachedMembersFromIndexedDB();
-        if (Array.isArray(idb) && idb.length > 0) {
-          member = idb.find(
-            (m: any) =>
-              m.member_id === memberId ||
-              m.id === memberId ||
-              (m.member_id && String(m.member_id).toLowerCase() === String(memberId).toLowerCase())
-          );
-        }
-      } catch {}
-    }
-
-    if (!member) {
-      try {
-        const cacheKey = 'members_sanitized_cache';
-        const cachedRaw = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
-        if (cachedRaw) {
-          const parsed = JSON.parse(cachedRaw);
-          const list = Array.isArray(parsed) ? parsed : (parsed?.members || []);
-          member = list.find(
-            (m: any) =>
-              m.member_id === memberId ||
-              m.id === memberId ||
-              (m.member_id && String(m.member_id).toLowerCase() === String(memberId).toLowerCase())
-          );
-        }
-      } catch {}
-    }
-
-    if (!member) {
-      member = {
-        id: memberId,
-        member_id: memberId,
-        full_name: 'Member',
-        status: 'Active',
-      };
-    }
-
     const finalReceiptNo =
       receiptNo || `REC-CARD-${Date.now().toString().slice(-6)}`;
-    const nowIso = new Date().toISOString();
-    let rpcSuccess = false;
     let cardRow: any = null;
 
-    if (!isOffline) {
-      try {
-        const { data, error: rpcErr } = await supabase.rpc('pay_physical_card', {
-          p_member_id: memberId,
-          p_amount: amount,
-          p_payment_method: paymentMethod,
-          p_receipt_no: finalReceiptNo,
-          p_staff_name: user,
-          p_gcash_ref_no: gcashRefNo || null,
-        });
+    try {
+      const { data, error: rpcErr } = await supabase.rpc('pay_physical_card', {
+        p_member_id: memberId,
+        p_amount: amount,
+        p_payment_method: paymentMethod,
+        p_receipt_no: finalReceiptNo,
+        p_staff_name: user,
+        p_gcash_ref_no: gcashRefNo || null,
+      });
 
-        if (rpcErr) throw rpcErr;
-        cardRow = data;
-        rpcSuccess = true;
-      } catch (netErr: any) {
-        const msg = String(netErr?.message || '').toLowerCase();
-        if (
-          msg.includes('cash drawer session') ||
-          msg.includes('not found') ||
-          msg.includes('authentication required')
-        ) {
-          throw new Error(netErr.message);
-        }
-        console.warn('Network error processing card payment, staging in offline vault:', netErr?.message);
-      }
-    }
-
-    if (!rpcSuccess || !cardRow) {
-      const expDate = getServerNow();
-      expDate.setFullYear(expDate.getFullYear() + 3);
-      const expIso = expDate.toISOString();
-      const cardNumber = generateCardTokenUuid();
-
-      cardRow = {
-        id: `card_off_${Date.now()}`,
-        member_id: memberId,
-        card_number: cardNumber,
-        card_type: 'QR',
-        status: 'Active',
-        version: 1,
-        payment_status: 'PAID',
-        claim_status: 'UNCLAIMED',
-        card_fee_paid: amount,
-        receipt_number: finalReceiptNo,
-        issued_at: nowIso,
-        expires_at: expIso,
-        created_at: nowIso,
-        updated_at: nowIso,
-        sync_status: 'pending',
-      };
-
-      try {
-        await stagePendingTransaction({
-          type: 'card_purchase',
-          userId: user || 'offline_staff',
-          userName: user || 'Staff Personnel',
-          payload: {
-            member_id: memberId,
-            customer_name: member.full_name,
-            customer_type: 'Physical Card',
-            amount: amount,
-            base_price: 0,
-            gcash_fee: 0,
-            card_fee: amount,
-            gcash_ref_no: gcashRefNo || null,
-            payment_method: paymentMethod,
-            payment_status: 'Paid',
-            item_description: 'Physical Membership Card Fee',
-            receipt_number: finalReceiptNo,
-            card_number: cardNumber,
-            created_at: nowIso,
-          },
-        });
-      } catch (stgErr) {
-        console.warn('Failed to stage card purchase in vault:', stgErr);
-      }
+      if (rpcErr) throw rpcErr;
+      if (!data) throw new Error('Card payment did not return a card record.');
+      cardRow = data;
+    } catch (netErr: any) {
+      throw new Error(
+        netErr?.message || 'Failed to process physical card payment. Please check your internet connection.'
+      );
     }
 
     // Update local card cache
@@ -2673,17 +2199,6 @@ export const cardService = {
         }
       }
     } catch {}
-
-    if (!rpcSuccess) {
-      writeAudit(
-        'CARD_PAID',
-        'Cards',
-        user,
-        memberId,
-        undefined,
-        `Staged physical card fee payment of ₱${amount.toFixed(2)} (${paymentMethod}). Receipt: ${finalReceiptNo}.`
-      ).catch(() => {});
-    }
 
     window.dispatchEvent(new Event('palomar_logbook_updated'));
     window.dispatchEvent(new Event('member-refresh'));

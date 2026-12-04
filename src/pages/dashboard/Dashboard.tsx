@@ -279,30 +279,30 @@ export const Dashboard: React.FC = () => {
 const currentDateFormatted = format(new Date(), 'EEEE, MMMM dd, yyyy');
 
   return (
-    <div className="min-h-screen text-slate-900 dark:text-slate-100 transition-colors duration-300">
+    <div className="w-full text-slate-900 dark:text-slate-100 transition-colors duration-300">
       {/* Container with responsive bottom padding to clear mobile navigation bars */}
-      <div className="p-3.5 sm:p-5 lg:p-7 pb-28 sm:pb-20 lg:pb-12 space-y-4 sm:space-y-6 max-w-7xl mx-auto select-none">
+      <div className="p-3 sm:p-4 lg:px-5 lg:py-3 pb-28 sm:pb-20 lg:pb-4 space-y-4 sm:space-y-5 max-w-7xl mx-auto select-none">
         {/* ─── HEADER / GREETING BAR ─── */}
         <div className="bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="w-8 h-8 rounded-lg bg-(--color-primary) text-white flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-(--color-primary) text-white flex items-center justify-center shadow-xs shrink-0">
                 <Dumbbell className="w-4 h-4" />
               </div>
-              <h1 className="text-lg sm:text-2xl font-black tracking-tight uppercase font-heading text-slate-900 dark:text-white truncate">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight uppercase font-heading text-slate-900 dark:text-white break-words leading-snug">
                 GYM Analytics Dashboard
               </h1>
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex items-center gap-2 flex-wrap font-medium">
               <span className="flex items-center gap-1">
-                <CalendarIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                <CalendarIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
                 <span>{currentDateFormatted}</span>
               </span>
               <span className="hidden sm:inline text-slate-300 dark:text-slate-700">
                 •
               </span>
-              <span className="truncate">
+              <span className="break-all">
                 Logged In Email:{' '}
                 <span className="font-semibold text-slate-700 dark:text-slate-300">
                   {user?.email || 'Active Staff'}
@@ -412,9 +412,9 @@ const currentDateFormatted = format(new Date(), 'EEEE, MMMM dd, yyyy');
         />
 
         {/* ─── 4. TWO-COLUMN SPLIT: MEMBERSHIPS / INVENTORY & ACTIVITY FEED ─── */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-5 items-stretch">
           {/* Left Column (Span 2 on Desktop): Membership Overview & Inventory Alerts */}
-          <div className="xl:col-span-2 space-y-4 sm:space-y-6">
+          <div className="xl:col-span-2 flex flex-col gap-4 sm:gap-5 h-full">
             <MembershipOverviewSection
               metrics={metrics}
               expiringMembers={expiringSoonList}
@@ -434,16 +434,19 @@ const currentDateFormatted = format(new Date(), 'EEEE, MMMM dd, yyyy');
             <InventoryAlertsSection
               lowStockItems={lowStockItems}
               onViewInventory={() => navigate('/sales/products')}
+              className="flex-1"
             />
           </div>
 
           {/* Right Column (Span 1 on Desktop): Real-time Chronological Activity Feed */}
-          <div className="xl:col-span-1">
-            <RecentActivityFeed
-              activities={activityItems}
-              onRefresh={loadData}
-              isLoading={isLoading}
-            />
+          <div className="xl:col-span-1 relative flex flex-col min-h-[340px]">
+            <div className="xl:absolute xl:inset-0 flex flex-col">
+              <RecentActivityFeed
+                activities={activityItems}
+                onRefresh={loadData}
+                isLoading={isLoading}
+              />
+            </div>
           </div>
         </div>
 

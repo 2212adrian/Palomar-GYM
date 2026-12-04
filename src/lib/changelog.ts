@@ -16,6 +16,39 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.0.15',
+    date: '2026-12-04',
+    summary:
+      'Full-system security, Capacitor Android performance, responsiveness, and UX overhaul: forced sign-out and login redirect after password change, reliable Capacitor Google OAuth native deep-linking and in-app browser handoff, strict Sales-and-Logbook-only offline queueing (blocking offline subscriptions and card purchases), GPU-smooth Member Profile sheet and pooled scanner optimization, route-scoped modal draft preservation on backdrop dismissal, zero-scroll desktop Cash Management, Revenue Goals, and empty list states, balanced Dashboard Overview columns, clearer Overall Revenue Summary with report shortcuts, hover-to-expand Settings preferences matched to Display Scale height without footer snap-scrolling, compact Audit Logs rows with Year headers and merged <4-day date ranges, Membership Plans front-desk guidance notes, and server/client security hardening.',
+    sections: [
+      {
+        type: 'Authentication, Password Change & Capacitor Google OAuth',
+        items: [
+          'Forced Re-Login After Password Change: Updating an account password in Personal Account immediately executes a global sign-out, clears cached session state, and redirects cleanly to the Sign-In screen.',
+          'Capacitor Google Sign-In & Account Linking Fix: Split AndroidManifest.xml custom scheme deep-link intent filters, improved OAuthCallback browser closure and React Router handoff without WebView reload loops, and added clear manual Return-to-App recovery.',
+          'Least-Privilege Auth & API Hardening: Defaulted unresolved user roles strictly to staff using authoritative profile/app claims, kept primary auth tokens in storage with cookie fallback, restricted serverless CORS origin allowlists, and enforced 8-character non-enumerating password recovery.',
+        ],
+      },
+      {
+        type: 'Offline Sync Boundaries, Print/Export & Query Security',
+        items: [
+          'Strict Sales & Logbook Offline Scope: Disabled offline queueing and background sync replay for Membership Subscriptions and Physical Card Purchases (requiring an active internet connection) while preserving encrypted offline sync strictly for Product Sales and Logbook Check-Ins.',
+          'Sanitized Queries, Safe Prints & Formula-Safe Exports: Stripped PostgREST filter metacharacters from search/scanner queries, escaped untrusted HTML across printable receipts, member ID cards, posters, barcodes, and cash session reports via hidden same-origin frames, and escaped CSV formula triggers across all export reports.',
+          'Styled In-App Confirmations & Database Cache Hygiene: Replaced blocking browser alert/confirm popups in Audit Logs and Database Backup with accessible confirmation modals, bound notification alert queries with role-reactive listeners, shared singleton IndexedDB connections, and revoked stale Blob URLs.',
+        ],
+      },
+      {
+        type: 'Capacitor Android Smoothness, Modals & Desktop/Mobile Responsiveness',
+        items: [
+          'Zero-Lag Member Profile Sheet & Scanner: Switched mobile profile sheet dragging to pure GPU transforms without layout padding reflows and pre-warmed scanner audio with frame-paced preview sampling.',
+          'Route-Scoped Modal Draft Preservation & Contrast: Clicking outside any modal saves current inputs in an in-memory draft store (automatically cleared when switching routes, canceling, or submitting) and boosted light/dark modal surface contrast.',
+          'Zero-Scroll Desktop Fit & Display Scale Safety: Trimmed topbar/header chrome overhead, fit Cash Management, Revenue Goals, and Settings + Footer cleanly on desktop without outer scrollbars or snap traps, locked empty lists against scrolling, removed single-line ellipsis truncation across cards/headers, and fixed invalid Tailwind color classes.',
+          'Dashboard, Membership Plans, Audit Logs & Settings Polish: Matched Left Overview + Inventory height to Recent Activity on Dashboard, redesigned Overall Revenue Summary with direct View/Export Report buttons, added Staff Quick Notes in Membership Plans, grouped Audit Logs by Year with merged consecutive <4-entry days (e.g., Nov. 30 - Dec. 1) and compact rows, and added h-11 hover-to-expand Light Theme, Standard Heading, and Battery Saving Mode buttons aligned with the Display Scale bar.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.14',
     date: '2026-11-25',
     summary:

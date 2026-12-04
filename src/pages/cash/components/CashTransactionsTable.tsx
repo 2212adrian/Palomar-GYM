@@ -124,7 +124,7 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
   return (
     <div className="bg-white dark:bg-[#16181a] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
       {/* Table Toolbar */}
-      <div className="p-4 border-b border-slate-200 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="p-3 sm:px-4 sm:py-2.5 border-b border-slate-200 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
         {/* Main Movement Pill Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
           <button
@@ -204,9 +204,9 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
           Loading ledger movements...
         </div>
       ) : filteredTransactions.length === 0 ? (
-        <div className="p-12 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-neutral-800 flex items-center justify-center mx-auto mb-3 text-slate-400">
-            <Receipt className="w-6 h-6" />
+        <div className="p-6 sm:p-8 text-center">
+          <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-neutral-800 flex items-center justify-center mx-auto mb-2.5 text-slate-400">
+            <Receipt className="w-5 h-5" />
           </div>
           <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
             No activity records found
@@ -218,10 +218,10 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
         </div>
       ) : (
         <>
-          {/* Landscape / Desktop Table */}
-          <div className="hidden landscape:md:block overflow-x-auto">
+          {/* Landscape / Desktop Table (Internal scroll keeps desktop page scroll-free) */}
+          <div className="hidden landscape:md:block overflow-x-auto max-h-[calc(100vh-24.5rem)] overflow-y-auto">
             <table className="w-full text-left text-xs table-fixed">
-              <thead className="bg-slate-50 dark:bg-neutral-900/60 text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 dark:border-white/5">
+              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-neutral-900 text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 dark:border-white/5">
                 <tr>
                   <th className="py-3 px-4 w-24">Time</th>
                   <th className="py-3 px-4 w-44">Type</th>
@@ -296,16 +296,16 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-800 dark:text-slate-200 overflow-hidden">
+                      <td className="py-3 px-4 text-slate-800 dark:text-slate-200">
                         <span
-                          className="font-bold block truncate max-w-full"
+                          className="font-bold block break-words leading-snug"
                           title={tx.reason}
                         >
                           {tx.reason}
                         </span>
                         {tx.reference_number && (
                           <span
-                            className="text-[10px] font-mono text-blue-500 font-normal block truncate max-w-full"
+                            className="text-[10px] font-mono text-blue-500 font-normal block break-all"
                             title={`Ref: ${tx.reference_number}`}
                           >
                             Ref: {tx.reference_number}
@@ -313,18 +313,18 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
                         )}
                         {isVoid && tx.void_reason && (
                           <span
-                            className="text-[10px] text-rose-500 block truncate max-w-full not-italic"
+                            className="text-[10px] text-rose-500 block break-words leading-snug not-italic"
                             title={`Void reason: ${tx.void_reason} (by ${tx.voided_by_name || 'Admin'})`}
                           >
                             Void reason: {tx.void_reason} (by {tx.voided_by_name || 'Admin'})
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 truncate">
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5">
                           <User className="w-3 h-3 text-slate-400 shrink-0" />
                           <span
-                            className="font-bold text-slate-800 dark:text-slate-200 truncate"
+                            className="font-bold text-slate-800 dark:text-slate-200 break-words leading-snug"
                             title={tx.performed_by_name || 'System'}
                           >
                             {tx.performed_by_name || 'System'}
@@ -437,9 +437,9 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-start justify-between gap-2 text-xs">
                       <span
-                        className="text-slate-800 dark:text-slate-200 font-bold truncate flex-1 min-w-0"
+                        className="text-slate-800 dark:text-slate-200 font-bold break-words leading-snug flex-1 min-w-0"
                         title={tx.reason}
                       >
                         {tx.reason}
@@ -450,7 +450,7 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
                     </div>
 
                     {tx.reference_number && (
-                      <p className="text-[10px] font-mono text-blue-500 truncate" title={`Ref: ${tx.reference_number}`}>
+                      <p className="text-[10px] font-mono text-blue-500 break-all" title={`Ref: ${tx.reference_number}`}>
                         Ref: {tx.reference_number}
                       </p>
                     )}
@@ -511,9 +511,9 @@ export const CashTransactionsTable: React.FC<CashTransactionsTableProps> = ({
                 ₱{Number(voidTargetTx.amount).toFixed(2)}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Original Reason:</span>
-              <span className="font-bold text-slate-900 dark:text-white truncate max-w-[200px]" title={voidTargetTx.reason}>
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-500 shrink-0">Original Reason:</span>
+              <span className="font-bold text-slate-900 dark:text-white break-words text-right" title={voidTargetTx.reason}>
                 {voidTargetTx.reason}
               </span>
             </div>

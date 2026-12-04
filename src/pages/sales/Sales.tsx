@@ -1659,7 +1659,7 @@ export const Sales: React.FC = () => {
   ]);
 
   return (
-    <div className="relative min-h-[85vh] w-full">
+    <div className="relative w-full">
       <TabLoader isVisible={false} />
 
       {/* --- SLIM VERTICAL DESKTOP NAVIGATION TABS --- */}
@@ -1744,13 +1744,13 @@ export const Sales: React.FC = () => {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
-                      className="rounded-2xl border border-dashed border-(--border-color) p-12 text-center flex flex-col items-center justify-center bg-(--bg-card) shadow-xs"
+                      className="rounded-2xl border border-dashed border-(--border-color) p-6 sm:p-8 text-center flex flex-col items-center justify-center bg-(--bg-card) shadow-xs"
                     >
-                      <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-zinc-900 flex items-center justify-center text-slate-400 mb-4 animate-pulse">
+                      <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-zinc-900 flex items-center justify-center text-slate-400 mb-3 animate-pulse">
                         {hasFilter ? (
-                          <Search className="w-8 h-8" />
+                          <Search className="w-6 h-6" />
                         ) : (
-                          <ShoppingBag className="w-8 h-8" />
+                          <ShoppingBag className="w-6 h-6" />
                         )}
                       </div>
                       <h3 className="font-heading text-sm text-(--color-text) tracking-wider uppercase">

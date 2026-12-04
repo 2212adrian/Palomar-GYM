@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { supabase } from '../lib/supabase/client';
 import { useAuthStore } from './authStore';
 import { isSuperAdmin } from '../constants/auth';
-import { stagePendingTransaction, getDecryptedPendingTransactions } from '../lib/offlineVault';
+import { getDecryptedPendingTransactions } from '../lib/offlineVault';
 import {
   fetchActiveCashSession,
   fetchCashSessionHistory,
@@ -288,22 +288,6 @@ export const useCashSessionStore = create<CashSessionStoreState>((set, get) => (
         expectedDrawerCash: params.openingFloat,
       },
     });
-
-    stagePendingTransaction({
-      type: 'attendance',
-      cashSessionId: offlineId,
-      userId: params.openedBy || 'offline-user',
-      userName: params.openedByName || 'Staff',
-      payload: {
-        action: 'CASH_SESSION_OPEN_OFFLINE',
-        session_id: offlineId,
-        opening_float: params.openingFloat,
-        opened_by: params.openedBy,
-        opened_by_name: params.openedByName,
-        notes: params.notes,
-        created_at: nowIso,
-      },
-    }).catch(() => {});
   },
 
   loadActiveSession: async () => {
@@ -508,42 +492,6 @@ export const useCashSessionStore = create<CashSessionStoreState>((set, get) => (
                 reference_number: pl.gcash_ref_no || null,
                 performed_by_name: tx.userName || 'Reception',
                 amount: fee,
-                created_at: tx.createdAt,
-              });
-            }
-          } else if (tx.type === 'subscription') {
-            const amt = Number(pl.price || pl.amount || 0);
-            if (amt > 0) {
-              if (isCash) pendingCashLogbook += amt;
-              else pendingDigitalLogbook += amt;
-
-              pendingActivity.push({
-                id: tx.id,
-                source: 'receipt',
-                type: isCash ? 'cash_in' : 'digital_in',
-                displayType: isCash ? 'MEMBERSHIP (CASH) [OFFLINE]' : 'MEMBERSHIP (DIGITAL) [OFFLINE]',
-                reason: `${pl.customer_name || 'Member'} - ${pl.plan_name || 'Subscription'}`,
-                reference_number: pl.receipt_number || null,
-                performed_by_name: tx.userName || 'Reception',
-                amount: amt,
-                created_at: tx.createdAt,
-              });
-            }
-          } else if (tx.type === 'card_purchase' || tx.type === 'batch_card_purchase') {
-            const amt = Number(pl.amount || pl.card_fee || pl.total_amount || 0);
-            if (amt > 0) {
-              if (isCash) pendingCashLogbook += amt;
-              else pendingDigitalLogbook += amt;
-
-              pendingActivity.push({
-                id: tx.id,
-                source: 'receipt',
-                type: isCash ? 'cash_in' : 'digital_in',
-                displayType: isCash ? 'CARD FEE (CASH) [OFFLINE]' : 'CARD FEE (DIGITAL) [OFFLINE]',
-                reason: pl.item_description || 'Physical Membership Card Fee',
-                reference_number: pl.receipt_number || null,
-                performed_by_name: tx.userName || 'Reception',
-                amount: amt,
                 created_at: tx.createdAt,
               });
             }
@@ -971,24 +919,6 @@ export const useCashSessionStore = create<CashSessionStoreState>((set, get) => (
                 reference_number: pl.gcash_ref_no || null,
                 performed_by_name: tx.userName || 'Reception',
                 amount: fee,
-                created_at: tx.createdAt,
-              });
-            }
-          } else if (tx.type === 'card_purchase' || tx.type === 'batch_card_purchase') {
-            const amt = Number(pl.amount || pl.card_fee || pl.total_amount || 0);
-            if (amt > 0) {
-              if (isCash) cashReceipts += amt;
-              else digitalReceipts += amt;
-
-              mappedReceiptsTxs.push({
-                id: tx.id,
-                source: 'receipt',
-                type: isCash ? 'cash_in' : 'digital_in',
-                displayType: isCash ? 'CARD FEE (CASH) [OFFLINE]' : 'CARD FEE (DIGITAL) [OFFLINE]',
-                reason: pl.item_description || 'Physical Membership Card Fee',
-                reference_number: pl.receipt_number || null,
-                performed_by_name: tx.userName || 'Reception',
-                amount: amt,
                 created_at: tx.createdAt,
               });
             }

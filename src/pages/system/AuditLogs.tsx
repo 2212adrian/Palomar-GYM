@@ -39,6 +39,61 @@ const CATEGORIES = [
   { id: 'settings', label: 'Settings' },
 ];
 
+const SHORT_MONTHS = [
+  'Jan.',
+  'Feb.',
+  'Mar.',
+  'Apr.',
+  'May',
+  'Jun.',
+  'Jul.',
+  'Aug.',
+  'Sep.',
+  'Oct.',
+  'Nov.',
+  'Dec.',
+];
+
+const getManilaDateMeta = (dateStr: string) => {
+  const manilaTimeStr = new Date(dateStr).toLocaleString('en-US', {
+    timeZone: 'Asia/Manila',
+  });
+  const targetDate = new Date(manilaTimeStr);
+
+  const nowManilaStr = new Date().toLocaleString('en-US', {
+    timeZone: 'Asia/Manila',
+  });
+  const now = new Date(nowManilaStr);
+
+  const targetZero = new Date(
+    targetDate.getFullYear(),
+    targetDate.getMonth(),
+    targetDate.getDate()
+  );
+  const nowZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const diffTime = nowZero.getTime() - targetZero.getTime();
+  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+  const year = targetDate.getFullYear();
+  const month = targetDate.getMonth();
+  const dayNum = targetDate.getDate();
+  const dayKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(
+    dayNum
+  ).padStart(2, '0')}`;
+  const shortLabel = `${SHORT_MONTHS[month]} ${dayNum}`;
+  const singleLabel =
+    diffDays === 0 ? 'Today' : diffDays === 1 ? 'Yesterday' : shortLabel;
+
+  return {
+    year,
+    dayKey,
+    shortLabel,
+    singleLabel,
+    isToday: diffDays === 0,
+  };
+};
+
 export const AuditLogs: React.FC = () => {
   const [logs, setLogs] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -408,37 +463,6 @@ export const AuditLogs: React.FC = () => {
     return <Activity className={`${style} text-slate-400`} />;
   };
 
-  const getDayLabel = (dateStr: string): string => {
-    const ManilaTimeStr = new Date(dateStr).toLocaleString('en-US', {
-      timeZone: 'Asia/Manila',
-    });
-    const targetDate = new Date(ManilaTimeStr);
-
-    const nowManilaStr = new Date().toLocaleString('en-US', {
-      timeZone: 'Asia/Manila',
-    });
-    const now = new Date(nowManilaStr);
-
-    const targetZero = new Date(
-      targetDate.getFullYear(),
-      targetDate.getMonth(),
-      targetDate.getDate()
-    );
-    const nowZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-    const diffTime = nowZero.getTime() - targetZero.getTime();
-    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return 'Today';
-    if (diffDays === 1) return 'Yesterday';
-
-    return targetDate.toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
-
   const renderFormattedAuditDetails = (details: string) => {
     if (!details)
       return <span className="text-slate-400 italic">System action executed.</span>;
@@ -715,19 +739,80 @@ export const AuditLogs: React.FC = () => {
       grouped.push(currentGroup);
     }
 
-    const dayPartitions: Record<string, any[]> = {};
+    const rawDayBuckets: Array<{
+      dayKey: string;
+      year: number;
+      shortLabel: string;
+      singleLabel: string;
+      isToday: boolean;
+      items: any[];
+    }> = [];
+    const bucketIndexByKey = new Map<string, number>();
+
     grouped.forEach((group) => {
-      const label = getDayLabel(group.created_at);
-      if (!dayPartitions[label]) {
-        dayPartitions[label] = [];
+      const meta = getManilaDateMeta(group.created_at);
+      const existingIdx = bucketIndexByKey.get(meta.dayKey);
+      if (existingIdx !== undefined) {
+        rawDayBuckets[existingIdx].items.push(group);
+      } else {
+        bucketIndexByKey.set(meta.dayKey, rawDayBuckets.length);
+        rawDayBuckets.push({
+          dayKey: meta.dayKey,
+          year: meta.year,
+          shortLabel: meta.shortLabel,
+          singleLabel: meta.singleLabel,
+          isToday: meta.isToday,
+          items: [group],
+        });
       }
-      dayPartitions[label].push(group);
     });
 
-    return Object.entries(dayPartitions).map(([day, items]) => ({
-      day,
-      items,
-    }));
+    const mergedDayGroups: Array<{
+      key: string;
+      year: number;
+      day: string;
+      items: any[];
+    }> = [];
+
+    let idx = 0;
+    while (idx < rawDayBuckets.length) {
+      const startBucket = rawDayBuckets[idx];
+      const mergedItems = [...startBucket.items];
+      const newestShortLabel = startBucket.shortLabel;
+      let oldestShortLabel = startBucket.shortLabel;
+      let nextIdx = idx + 1;
+
+      if (!startBucket.isToday && mergedItems.length < 4) {
+        while (
+          nextIdx < rawDayBuckets.length &&
+          rawDayBuckets[nextIdx].year === startBucket.year &&
+          !rawDayBuckets[nextIdx].isToday &&
+          rawDayBuckets[nextIdx].items.length < 4 &&
+          mergedItems.length < 4
+        ) {
+          mergedItems.push(...rawDayBuckets[nextIdx].items);
+          oldestShortLabel = rawDayBuckets[nextIdx].shortLabel;
+          nextIdx++;
+        }
+      }
+
+      const daySpanCount = nextIdx - idx;
+      const label =
+        daySpanCount > 1
+          ? `${oldestShortLabel} - ${newestShortLabel}`
+          : startBucket.singleLabel;
+
+      mergedDayGroups.push({
+        key: `${startBucket.year}-${startBucket.dayKey}-${daySpanCount}`,
+        year: startBucket.year,
+        day: label,
+        items: mergedItems,
+      });
+
+      idx = nextIdx;
+    }
+
+    return mergedDayGroups;
   }, [processedLogs]);
 
   const totalGroupsCount = useMemo(() => {
@@ -742,7 +827,12 @@ export const AuditLogs: React.FC = () => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
 
-    const result: any[] = [];
+    const result: Array<{
+      key: string;
+      year: number;
+      day: string;
+      items: any[];
+    }> = [];
 
     timelineGroups.forEach((dayGroup) => {
       const visibleItemsInDay: any[] = [];
@@ -756,6 +846,8 @@ export const AuditLogs: React.FC = () => {
 
       if (visibleItemsInDay.length > 0) {
         result.push({
+          key: dayGroup.key,
+          year: dayGroup.year,
           day: dayGroup.day,
           items: visibleItemsInDay,
         });
@@ -763,7 +855,7 @@ export const AuditLogs: React.FC = () => {
     });
 
     return result;
-  }, [timelineGroups, currentPage]);
+  }, [timelineGroups, currentPage, itemsPerPage]);
 
   const totalPages = Math.ceil(totalGroupsCount / itemsPerPage);
 
@@ -895,13 +987,13 @@ export const AuditLogs: React.FC = () => {
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                 Today
               </span>
-              <Calendar className="w-4 h-4 text-emerald-450" />
+              <Calendar className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
             </div>
             <div>
               {isLoading ? (
                 <div className="h-6 w-12 bg-slate-200 dark:bg-white/10 rounded-md animate-pulse mt-0.5" />
               ) : (
-                <span className="text-lg font-extrabold text-emerald-450 font-mono block">
+                <span className="text-lg font-extrabold text-emerald-500 dark:text-emerald-400 font-mono block">
                   {summaryMetrics.today}
                 </span>
               )}
@@ -970,7 +1062,7 @@ export const AuditLogs: React.FC = () => {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full pl-10 pr-4 py-2.5 border border-(--border-color) rounded-xl bg-(--bg-page) text-sm text-(--color-text) outline-none focus:border-slate-450 transition-all font-medium"
+              className="w-full pl-10 pr-4 py-2.5 border border-(--border-color) rounded-xl bg-(--bg-page) text-sm text-(--color-text) outline-none focus:border-slate-400 transition-all font-medium"
             />
             <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           </div>
@@ -1017,7 +1109,7 @@ export const AuditLogs: React.FC = () => {
                 }}
                 title="Filter logs by system operator"
                 aria-label="Filter logs by system operator"
-                className="w-full px-3 py-2.5 bg-(--bg-page) border border-(--border-color) rounded-xl text-xs text-(--color-text) font-semibold outline-none focus:border-slate-400 transition-all cursor-pointer truncate whitespace-nowrap"
+                className="w-full px-3 py-2.5 bg-(--bg-page) border border-(--border-color) rounded-xl text-xs text-(--color-text) font-semibold outline-none focus:border-slate-400 transition-all cursor-pointer"
               >
                 <option value="all">All Users</option>
                 {uniqueOperators.map((operator) => (
@@ -1105,105 +1197,120 @@ export const AuditLogs: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="space-y-8 relative before:absolute before:inset-y-0 before:left-2.5 sm:before:left-6 before:w-0.5 before:bg-slate-800/60 dark:before:bg-slate-800/30">
-            {paginatedTimelineGroups.map((dayGroup) => (
-              <div key={dayGroup.day} className="space-y-4 relative">
-                <div className="relative z-10 -ml-1 sm:ml-0 text-left">
-                  <span className="px-3.5 py-1.5 bg-slate-100 dark:bg-zinc-900 border border-(--border-color) text-[10px] font-heading tracking-widest uppercase rounded-full text-slate-500 dark:text-slate-400 font-bold shadow-xs">
-                    {dayGroup.day}
-                  </span>
-                </div>
+          <div className="space-y-5 relative before:absolute before:inset-y-0 before:left-2.5 sm:before:left-6 before:w-0.5 before:bg-slate-800/60 dark:before:bg-slate-800/30">
+            {paginatedTimelineGroups.map((dayGroup, groupIndex) => {
+              const showYearHeader =
+                groupIndex === 0 ||
+                paginatedTimelineGroups[groupIndex - 1].year !== dayGroup.year;
 
-                <div className="space-y-3 pl-6 sm:pl-10">
-                  {dayGroup.items.map((group: any) => {
-                    const isExpanded = expandedGroupId === group.id;
-                    const itemCount = group.items.length;
-                    const representative = group.items[0];
-                    const latestTimestamp = new Date(group.created_at);
+              return (
+                <div key={dayGroup.key} className="space-y-2.5 relative">
+                  {showYearHeader && (
+                    <div className="relative z-10 flex items-center gap-2.5 pl-6 sm:pl-10 pb-0.5">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-600/10 border border-blue-500/25 text-[11px] font-mono font-extrabold text-blue-600 dark:text-blue-400 tracking-wider">
+                        <Calendar className="w-3 h-3 shrink-0" />
+                        {dayGroup.year}
+                      </span>
+                      <div className="h-px flex-1 bg-(--border-color)" />
+                    </div>
+                  )}
 
-                    return (
-                      <div
-                        key={group.id}
-                        className={`group relative rounded-2xl border transition-all duration-300 bg-(--bg-card) border-(--border-color) hover:border-slate-700/60 p-3.5 sm:p-5 shadow-xs overflow-hidden ${
-                          isExpanded ? 'ring-1 ring-slate-800/30' : ''
-                        }`}
-                      >
+                  <div className="relative z-10 -ml-1 sm:ml-0 text-left">
+                    <span className="px-3 py-1 bg-slate-100 dark:bg-zinc-900 border border-(--border-color) text-[10px] font-heading tracking-widest uppercase rounded-full text-slate-600 dark:text-slate-300 font-bold shadow-xs">
+                      {dayGroup.day}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 pl-6 sm:pl-10">
+                    {dayGroup.items.map((group: any) => {
+                      const isExpanded = expandedGroupId === group.id;
+                      const itemCount = group.items.length;
+                      const representative = group.items[0];
+                      const latestTimestamp = new Date(group.created_at);
+
+                      return (
                         <div
-                          className={`absolute hidden sm:block sm:left-[-22px] top-5.5 w-3 h-3 rounded-full border-2 bg-(--bg-page) transition-all ${
-                            group.severity === 'critical'
-                              ? 'border-red-500 shadow-md shadow-red-500/10'
-                              : group.severity === 'warning'
-                                ? 'border-amber-500 shadow-md shadow-amber-500/10'
-                                : 'border-blue-400 shadow-md shadow-blue-400/10'
+                          key={group.id}
+                          className={`group relative rounded-xl border transition-all duration-200 bg-(--bg-card) border-(--border-color) hover:border-slate-700/60 px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-xs overflow-hidden ${
+                            isExpanded ? 'ring-1 ring-slate-800/30' : ''
                           }`}
-                        />
-
-                        <div
-                          onClick={() => toggleGroupExpand(group.id)}
-                          className="flex items-start justify-between gap-2.5 sm:gap-4 cursor-pointer"
                         >
-                          <div className="flex items-start gap-2.5 sm:gap-4 flex-1 min-w-0">
-                            <div className="p-2.5 rounded-xl border shrink-0 bg-(--bg-page) border-(--border-color) group-hover:scale-105 transition-transform">
-                              {getActionIcon(group.action, group.severity)}
-                            </div>
-                            <div className="space-y-0.5 text-left flex-1 min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                <span className="text-sm font-semibold text-(--color-text) block tracking-wide">
-                                  {formatActionName(group.action)}
-                                </span>
-                                {itemCount > 1 && (
-                                  <span className="px-2 py-0.5 bg-blue-500/10 text-[9px] text-blue-400 border border-blue-500/20 rounded-md font-bold tracking-wider uppercase shrink-0">
-                                    {itemCount} Consecutive Actions
+                          <div
+                            className={`absolute hidden sm:block sm:left-[-22px] top-4 w-2.5 h-2.5 rounded-full border-2 bg-(--bg-page) transition-all ${
+                              group.severity === 'critical'
+                                ? 'border-red-500 shadow-md shadow-red-500/10'
+                                : group.severity === 'warning'
+                                  ? 'border-amber-500 shadow-md shadow-amber-500/10'
+                                  : 'border-blue-400 shadow-md shadow-blue-400/10'
+                            }`}
+                          />
+
+                          <div
+                            onClick={() => toggleGroupExpand(group.id)}
+                            className="flex items-start justify-between gap-2 sm:gap-3 cursor-pointer"
+                          >
+                            <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0">
+                              <div className="p-1.5 rounded-lg border shrink-0 bg-(--bg-page) border-(--border-color) group-hover:scale-105 transition-transform mt-0.5">
+                                {getActionIcon(group.action, group.severity)}
+                              </div>
+                              <div className="space-y-0.5 text-left flex-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                  <span className="text-xs sm:text-[13px] font-semibold text-(--color-text) tracking-wide leading-tight">
+                                    {formatActionName(group.action)}
                                   </span>
-                                )}
-                              </div>
+                                  {itemCount > 1 && (
+                                    <span className="px-1.5 py-0.5 bg-blue-500/10 text-[9px] text-blue-400 border border-blue-500/20 rounded font-bold tracking-wider uppercase shrink-0">
+                                      {itemCount} Consecutive
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] text-slate-500 font-semibold whitespace-nowrap">
+                                    •{' '}
+                                    {latestTimestamp.toLocaleTimeString('en-US', {
+                                      hour: 'numeric',
+                                      minute: '2-digit',
+                                      hour12: true,
+                                    })}{' '}
+                                    PHT
+                                  </span>
+                                </div>
 
-                              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed break-words">
-                                <span className="font-bold text-slate-800 dark:text-slate-200 mr-1.5 break-all">
-                                  {group.actor_username}
+                                <div className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-snug break-words">
+                                  <span className="font-bold text-slate-800 dark:text-slate-200 mr-1.5 break-all">
+                                    {group.actor_username}
+                                  </span>
+                                  {itemCount > 1
+                                    ? `recorded ${itemCount} events in a 5-minute interval`
+                                    : renderFormattedAuditDetails(
+                                        representative.details
+                                      )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0 ml-1 mt-0.5">
+                              {group.severity === 'critical' ? (
+                                <span className="px-2 py-0.5 bg-red-500/10 text-[9px] text-red-400 border border-red-500/20 rounded-full font-bold tracking-widest uppercase">
+                                  Critical
                                 </span>
-                                {itemCount > 1
-                                  ? `recorded ${itemCount} events in a 5-minute interval`
-                                  : renderFormattedAuditDetails(
-                                      representative.details
-                                    )}
-                              </div>
+                              ) : group.severity === 'warning' ? (
+                                <span className="px-2 py-0.5 bg-amber-500/10 text-[9px] text-amber-500 border border-amber-500/20 rounded-full font-bold tracking-widest uppercase">
+                                  Warning
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 bg-blue-500/10 text-[9px] text-blue-400 border border-blue-500/20 rounded-full font-bold tracking-widest uppercase">
+                                  Info
+                                </span>
+                              )}
 
-                              <span className="text-[10px] text-slate-500 block font-semibold mt-1">
-                                {latestTimestamp.toLocaleTimeString('en-US', {
-                                  hour: 'numeric',
-                                  minute: '2-digit',
-                                  hour12: true,
-                                })}{' '}
-                                (PHT)
+                              <span className="text-slate-500 group-hover:text-slate-300 transition-colors">
+                                {isExpanded ? (
+                                  <ChevronUp className="w-4 h-4" />
+                                ) : (
+                                  <ChevronDown className="w-4 h-4" />
+                                )}
                               </span>
                             </div>
                           </div>
-
-                          <div className="flex flex-col items-end gap-2 shrink-0 ml-1">
-                            {group.severity === 'critical' ? (
-                              <span className="px-2.5 py-0.5 bg-red-500/10 text-[9px] text-red-400 border border-red-500/20 rounded-full font-bold tracking-widest uppercase">
-                                Critical
-                              </span>
-                            ) : group.severity === 'warning' ? (
-                              <span className="px-2.5 py-0.5 bg-amber-500/10 text-[9px] text-amber-500 border border-amber-500/20 rounded-full font-bold tracking-widest uppercase">
-                                Warning
-                              </span>
-                            ) : (
-                              <span className="px-2.5 py-0.5 bg-blue-500/10 text-[9px] text-blue-400 border border-blue-500/20 rounded-full font-bold tracking-widest uppercase">
-                                Info
-                              </span>
-                            )}
-
-                            <span className="text-slate-500 group-hover:text-slate-300 transition-colors">
-                              {isExpanded ? (
-                                <ChevronUp className="w-4.5 h-4.5" />
-                              ) : (
-                                <ChevronDown className="w-4.5 h-4.5" />
-                              )}
-                            </span>
-                          </div>
-                        </div>
 
                         {/* Expandable Details */}
                         {isExpanded && (
@@ -1276,26 +1383,29 @@ export const AuditLogs: React.FC = () => {
                           </div>
                         )}
                       </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-(--bg-card) border border-(--border-color) rounded-2xl p-4 shadow-xs font-semibold">
-                <span className="text-xs text-slate-400 text-center sm:text-left">
+                <span className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
                   Showing{' '}
-                  <strong className="text-slate-550">
+                  <strong className="text-slate-700 dark:text-slate-200">
                     {(currentPage - 1) * itemsPerPage + 1}
                   </strong>{' '}
                   to{' '}
-                  <strong className="text-slate-550">
+                  <strong className="text-slate-700 dark:text-slate-200">
                     {Math.min(currentPage * itemsPerPage, totalGroupsCount)}
                   </strong>{' '}
                   of{' '}
-                  <strong className="text-slate-550">{totalGroupsCount}</strong>{' '}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    {totalGroupsCount}
+                  </strong>{' '}
                   grouped items
                 </span>
                 <div className="flex items-center gap-2">

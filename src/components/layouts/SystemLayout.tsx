@@ -23,9 +23,9 @@ import { ScannerPage } from '../../pages/scanner/ScannerPage';
 import { BackupSafetyBanner } from '../ui/BackupSafetyBanner';
 import { CashSessionClosedBanner } from '../ui/CashSessionClosedBanner';
 import { SystemGuideModal } from '../guide/SystemGuideModal';
-import { promptInitialPermissionsOnLogin } from '../../lib/permissions';
 import { getRouteVerticalIndex } from '../../constants/navigation';
 import { useBatterySaver } from '../../hooks/useBatterySaver';
+import { useModalDraftStore } from '../../stores/useModalDraftStore';
 
 interface TabLoadingContextType {
   startLoading: (id: string) => void;
@@ -101,6 +101,7 @@ export const SystemLayout: React.FC = () => {
         animKey: prev.animKey + 1,
       }));
     }
+    useModalDraftStore.getState().clearRouteDraftsExcept(location.pathname);
   }, [location.pathname]);
 
   // ─── Global Live Cash Drawer Sync ───
@@ -297,17 +298,6 @@ export const SystemLayout: React.FC = () => {
       setSlideOut(true);
       setCurtainHidden(true);
     }
-
-    const hasPrompted = sessionStorage.getItem(
-      'palomar_initial_permissions_prompted'
-    );
-    if (!hasPrompted) {
-      sessionStorage.setItem('palomar_initial_permissions_prompted', '1');
-      // Delay prompt until after curtain reveal finishes
-      setTimeout(() => {
-        promptInitialPermissionsOnLogin().catch(() => {});
-      }, 2000);
-    }
   }, []);
 
   const handleLogout = async () => {
@@ -344,37 +334,6 @@ export const SystemLayout: React.FC = () => {
   return (
     <TabLoadingContext.Provider value={tabLoadingValue}>
       <div className="relative h-[100dvh] overflow-hidden bg-slate-100/90 dark:bg-[#0b0e14] text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-500 font-sans">
-        {/* Direction-Aware Page Slide Animations */}
-        <style>{`
-  @keyframes pageSlideDown {
-    0% {
-      opacity: 0;
-      transform: translate3d(0, -48px, 0);
-    }
-    100% {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-  @keyframes pageSlideUp {
-    0% {
-      opacity: 0;
-      transform: translate3d(0, 48px, 0);
-    }
-    100% {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-  .page-slide-down {
-    animation: pageSlideDown 480ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
-    will-change: transform, opacity;
-  }
-  .page-slide-up {
-    animation: pageSlideUp 480ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
-    will-change: transform, opacity;
-  }
-`}</style>
 
         {/* GLOBAL RESTORATION BANNER */}
         <BackupSafetyBanner />
@@ -423,11 +382,11 @@ export const SystemLayout: React.FC = () => {
 
               <main
                 ref={mainScrollRef}
-                className={`flex-1 pt-3 sm:pt-5 md:pt-6 ${
+                className={`flex-1 flex flex-col pt-1.5 sm:pt-2 md:pt-2 ${
                   hasMobileBottomActionBar
                     ? 'pb-[calc(8.25rem+env(safe-area-inset-bottom,0px))]'
                     : 'pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))]'
-                } md:pb-24 lg:pb-6 px-2.5 sm:px-4 md:px-6 xl:px-8 2xl:px-12 overflow-y-auto overflow-x-auto min-w-0 [touch-action:pan-x_pan-y] ${
+                } md:pb-20 lg:pb-2.5 px-2.5 sm:px-4 md:px-6 xl:px-8 2xl:px-10 overflow-y-auto overflow-x-hidden min-w-0 [touch-action:pan-y] ${
                   isTabLoading
                     ? 'opacity-0 pointer-events-none'
                     : 'opacity-100 transition-opacity duration-300'
@@ -435,7 +394,7 @@ export const SystemLayout: React.FC = () => {
               >
                 <div
                   key={navTransition.animKey}
-                  className={`max-w-[1600px] w-full mx-auto min-h-full flex flex-col min-w-0 ${
+                  className={`max-w-[1600px] w-full mx-auto flex-1 flex flex-col min-w-0 min-h-0 ${
                     isBatterySaver
                       ? ''
                       : navTransition.direction === 'down'
@@ -445,7 +404,7 @@ export const SystemLayout: React.FC = () => {
                           : ''
                   }`}
                 >
-                  <div className="flex-1 flex flex-col min-w-0">
+                  <div className="flex-1 flex flex-col min-w-0 min-h-0">
                     <Outlet />
                   </div>
                   {location.pathname.startsWith('/settings') && (

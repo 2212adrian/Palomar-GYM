@@ -340,57 +340,140 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
             TAB 1: COMBINED REVENUE & VELOCITY
             ========================================================= */}
         {activeTab === 'combined' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-              <div className="p-4 bg-slate-50 dark:bg-[#1e232d]/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  {rangeLabel} - Total Combined
-                </span>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-heading mt-1">
-                  {formatPHP(rangeTotalRevenue)}
-                </div>
-                <div className="mt-2.5 flex items-center gap-1.5 text-xs">
-                  {isPositiveGrowth ? (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center">
-                      <ArrowUpRight className="w-3.5 h-3.5" /> +
-                      {revenueGrowthPercent.toFixed(1)}%
-                    </span>
-                  ) : (
-                    <span className="text-rose-600 dark:text-rose-400 font-extrabold flex items-center">
-                      <ArrowDownRight className="w-3.5 h-3.5" />{' '}
-                      {revenueGrowthPercent.toFixed(1)}%
-                    </span>
-                  )}
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                    monthly trend
+          <div className="space-y-5">
+            {/* Overall Revenue Summary Header with Direct Report & Print Actions */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+              <div>
+                <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white uppercase tracking-tight font-heading">
+                  Overall Revenue Summary
+                </h3>
+                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Combined gross earnings across Retail POS and Gym Logbook for{' '}
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    {rangeLabel.toLowerCase()}
                   </span>
-                </div>
-              </div>
-
-              <div className="p-4 bg-slate-50 dark:bg-[#1e232d]/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  {rangeLabel} - SALES
-                </span>
-                <div className="text-2xl sm:text-3xl font-black text-[#123c73] dark:text-blue-400 font-heading mt-1">
-                  {formatPHP(rangeSalesRevenue)}
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2.5">
-                  Product that has been sold
+                  .
                 </p>
               </div>
 
-              <div className="p-4 bg-slate-50 dark:bg-[#1e232d]/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  {rangeLabel} - Logbook
-                </span>
-                <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-heading mt-1">
-                  {formatPHP(rangeLogbookRevenue)}
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2.5">
-                  Walk-in Guest, Memberships, and Passes
-                </p>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onTabChange('reports')}
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-[#1e232d] dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#123c73] dark:text-blue-400 shrink-0" />
+                  <span>View Reports Hub</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedReportType('combined');
+                    setIsExportModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-(--color-primary) hover:bg-(--color-primary-hover) text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                  <span>Print / Export Reports</span>
+                </button>
               </div>
             </div>
+
+            {(() => {
+              const salesPct =
+                rangeTotalRevenue > 0
+                  ? Math.round((rangeSalesRevenue / rangeTotalRevenue) * 100)
+                  : 0;
+              const logbookPct =
+                rangeTotalRevenue > 0 ? Math.max(0, 100 - salesPct) : 0;
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
+                  {/* Primary Hero Card: Total Combined Revenue + Stream Split Bar */}
+                  <div className="lg:col-span-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#0f294a] to-[#123c73] dark:from-[#122645] dark:to-[#173664] text-white shadow-sm flex flex-col justify-between gap-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-200/90">
+                          {rangeLabel} Total Combined Revenue
+                        </span>
+                        <div className="text-2xl sm:text-3xl lg:text-4xl font-black font-heading tabular-nums tracking-tight mt-1 break-words">
+                          {formatPHP(rangeTotalRevenue)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-xs font-extrabold shrink-0">
+                        {isPositiveGrowth ? (
+                          <span className="text-emerald-300 flex items-center gap-0.5 tabular-nums">
+                            <ArrowUpRight className="w-3.5 h-3.5" />+
+                            {revenueGrowthPercent.toFixed(1)}%
+                          </span>
+                        ) : (
+                          <span className="text-rose-300 flex items-center gap-0.5 tabular-nums">
+                            <ArrowDownRight className="w-3.5 h-3.5" />
+                            {revenueGrowthPercent.toFixed(1)}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-blue-100/90">
+                        <span>POS Sales ({salesPct}%)</span>
+                        <span>Logbook ({logbookPct}%)</span>
+                      </div>
+                      <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden flex">
+                        <div
+                          className="h-full bg-sky-400 transition-all duration-500"
+                          style={{ width: `${salesPct}%` }}
+                        />
+                        <div
+                          className="h-full bg-emerald-400 transition-all duration-500"
+                          style={{ width: `${logbookPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Secondary Card 1: Retail POS Sales */}
+                  <div className="lg:col-span-3 p-4 sm:p-5 bg-slate-50 dark:bg-[#1e232d]/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                        Retail POS Sales
+                      </span>
+                      <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-[#123c73] dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xl sm:text-2xl font-black text-[#123c73] dark:text-blue-400 font-heading tabular-nums break-words">
+                        {formatPHP(rangeSalesRevenue)}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                        {salesPct}% of revenue • Retail products sold
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Secondary Card 2: Gym Logbook & Plans */}
+                  <div className="lg:col-span-3 p-4 sm:p-5 bg-slate-50 dark:bg-[#1e232d]/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                        Logbook & Plans
+                      </span>
+                      <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <Users className="w-3.5 h-3.5" />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 font-heading tabular-nums break-words">
+                        {formatPHP(rangeLogbookRevenue)}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                        {logbookPct}% of revenue • Walk-ins, plans & cards
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="space-y-3 pt-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1292,7 +1375,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-2xl sm:text-3xl font-heading font-black tracking-tight truncate">
+                  <div className="text-2xl sm:text-3xl font-heading font-black tracking-tight tabular-nums break-words">
                     ₱
                     {(
                       currentDrawerCash ??
@@ -1313,8 +1396,8 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
 
               {/* 2. OPENING FLOAT */}
               <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[#161920] border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between min-h-[105px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">
                     Opening Float
                   </span>
                   <div className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-neutral-800 flex items-center justify-center shrink-0">
@@ -1322,13 +1405,13 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-base sm:text-xl font-heading font-black text-slate-900 dark:text-white truncate">
+                  <div className="text-base sm:text-xl font-heading font-black text-slate-900 dark:text-white tabular-nums break-words">
                     ₱
                     {cashMetrics.openingFloat.toLocaleString('en-US', {
                       minimumFractionDigits: 2,
                     })}
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate mt-0.5">
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium leading-tight mt-0.5">
                     Starting float
                   </p>
                 </div>
@@ -1336,8 +1419,8 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
 
               {/* 3. COLLECTIONS */}
               <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[#161920] border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between min-h-[105px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">
                     Collections
                   </span>
                   <div className="w-6 h-6 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
@@ -1345,7 +1428,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-base sm:text-xl font-heading font-black text-emerald-600 dark:text-emerald-400 truncate">
+                  <div className="text-base sm:text-xl font-heading font-black text-emerald-600 dark:text-emerald-400 tabular-nums break-words">
                     ₱
                     {(
                       cashMetrics.cashSales + cashMetrics.cashLogbook
@@ -1353,7 +1436,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                       minimumFractionDigits: 2,
                     })}
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate mt-0.5">
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium leading-tight mt-0.5">
                     POS & Logbook Cash
                   </p>
                 </div>
@@ -1361,11 +1444,11 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
 
               {/* 4. MANUAL IN / OUT */}
               <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[#161920] border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between min-h-[105px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">
                     Manual In / Out
                   </span>
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex items-center gap-0.5 shrink-0">
                     <div className="w-5 h-5 rounded bg-emerald-500/10 flex items-center justify-center text-emerald-500">
                       <ArrowDownRight className="w-3 h-3" />
                     </div>
@@ -1375,7 +1458,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 truncate">
+                  <div className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center flex-wrap gap-x-1.5 gap-y-0.5 tabular-nums">
                     <span className="text-emerald-600 dark:text-emerald-400">
                       +₱{Math.round(cashMetrics.cashInTotal)}
                     </span>
@@ -1386,7 +1469,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                       -₱{Math.round(cashMetrics.cashOutTotal)}
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate mt-0.5">
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium leading-tight mt-0.5 tabular-nums">
                     Net:{' '}
                     {cashMetrics.cashInTotal - cashMetrics.cashOutTotal >= 0
                       ? '+'
@@ -1401,8 +1484,8 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
 
               {/* 5. DIGITAL NON-DRAWER */}
               <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[#161920] border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between min-h-[105px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">
                     Digital Non-Drawer
                   </span>
                   <div className="w-6 h-6 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
@@ -1410,7 +1493,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-base sm:text-xl font-heading font-black text-blue-600 dark:text-blue-400 truncate">
+                  <div className="text-base sm:text-xl font-heading font-black text-blue-600 dark:text-blue-400 tabular-nums break-words">
                     ₱
                     {cashMetrics.totalDigitalCollections.toLocaleString(
                       'en-US',
@@ -1419,7 +1502,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                       }
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate mt-0.5">
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium leading-tight mt-0.5">
                     GCash / Maya
                   </p>
                 </div>

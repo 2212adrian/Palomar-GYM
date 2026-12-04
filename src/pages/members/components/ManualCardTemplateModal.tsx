@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { X, Printer, CreditCard } from 'lucide-react';
 import type { Member } from '../../../types/members';
 import cardTemplateImg from '../../../assets/Member-Card-Template.webp';
+import { escapeHtml, printHtmlInHiddenFrame } from '../../../lib/securityUtils';
 
 interface ManualCardTemplateModalProps {
   member: Member;
@@ -15,14 +16,11 @@ export const ManualCardTemplateModal: React.FC<
   ManualCardTemplateModalProps
 > = ({ member, onClose }) => {
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
-    printWindow.document.write(`
+    void printHtmlInHiddenFrame(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Manual Card Template - ${member.full_name}</title>
+          <title>Manual Card Template - ${escapeHtml(member.full_name)}</title>
           <style>
             @media print {
               body { margin: 0; padding: 0; background: #000; }
@@ -50,25 +48,18 @@ export const ManualCardTemplateModal: React.FC<
             .card-container img {
               width: 100%;
               height: 100%;
-              object-fit: contain; /* FIXED: Prevents cutting off top & bottom text */
+              object-fit: contain;
               display: block;
             }
           </style>
         </head>
         <body>
           <div class="card-container">
-            <img src="${cardTemplateImg}" alt="Palomar Gym Physical Card Template" />
+            <img src="${escapeHtml(cardTemplateImg)}" alt="Palomar Gym Physical Card Template" />
           </div>
-          <script>
-            window.onload = function() {
-              window.print();
-              window.close();
-            }
-          </script>
         </body>
       </html>
     `);
-    printWindow.document.close();
   };
 
   return createPortal(

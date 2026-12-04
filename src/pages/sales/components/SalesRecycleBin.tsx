@@ -793,7 +793,7 @@ export const SalesRecycleBin: React.FC<SalesRecycleBinProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               className="field-input pr-10"
             />
-            <label className="field-label flex items-center gap-1.5 text-slate-455 uppercase tracking-widest text-[9px]">
+            <label className="field-label flex items-center gap-1.5 text-slate-500 dark:text-slate-400 uppercase tracking-widest text-[9px]">
               <Search className="w-3.5 h-3.5" />
               <span>Search Deletions...</span>
             </label>
@@ -1162,7 +1162,7 @@ export const SalesRecycleBin: React.FC<SalesRecycleBinProps> = ({
                               <span
                                 className={`py-1.5 px-3 rounded-lg font-heading text-[8px] tracking-wider uppercase font-bold shrink-0 border ${
                                   isExpired
-                                    ? 'bg-slate-300 dark:bg-zinc-800 text-slate-500 dark:text-slate-455 border-slate-400/20'
+                                    ? 'bg-slate-300 dark:bg-zinc-800 text-slate-600 dark:text-slate-400 border-slate-400/20'
                                     : hasOutOfStock
                                       ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
                                       : hasInsufficientStock

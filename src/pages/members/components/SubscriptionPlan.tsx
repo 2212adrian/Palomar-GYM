@@ -40,6 +40,7 @@ import {
   QrCode,
   Copy,
   ExternalLink,
+  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
@@ -2245,10 +2246,16 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in font-sans select-none">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) handleModalClose();
+      }}
+      className="fixed inset-0 z-[2000] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-md animate-fade-in font-sans select-none"
+    >
       <form
+        onClick={(e) => e.stopPropagation()}
         onSubmit={handleFormSubmit}
-        className={`relative bg-(--bg-card) text-(--color-text) border border-(--border-color) rounded-3xl w-full shadow-2xl overflow-hidden text-xs max-h-[92vh] flex flex-col transition-all duration-300 ${
+        className={`modal-readable-surface relative bg-(--bg-card) text-(--color-text) border border-slate-300/90 dark:border-slate-700/80 rounded-3xl w-full shadow-2xl overflow-hidden text-xs max-h-[92vh] flex flex-col transition-all duration-300 ${
           step === 3
             ? 'max-w-md'
             : step === 1 && intakeMode === 'Import'
@@ -2256,44 +2263,6 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
               : 'max-w-2xl'
         }`}
       >
-        {/* CSS RESET FOR QR CAMERA STREAM */}
-        <style>{`
-          #fast-intake-qr-reader {
-            width: 100% !important;
-            height: 100% !important;
-            border: none !important;
-            background: transparent !important;
-            position: relative !important;
-            overflow: hidden !important;
-          }
-          #fast-intake-qr-reader__scan_region {
-            width: 100% !important;
-            height: 100% !important;
-            position: absolute !important;
-            inset: 0 !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            overflow: hidden !important;
-            background: transparent !important;
-          }
-          #fast-intake-qr-reader video {
-            width: 100% !important;
-            height: 100% !important;
-            object-fit: cover !important;
-            position: absolute !important;
-            inset: 0 !important;
-            border-radius: 1rem !important;
-          }
-          #qr-shaded-region,
-          #fast-intake-qr-reader__scan_region svg,
-          #fast-intake-qr-reader__scan_region img,
-          #fast-intake-qr-reader__dashboard,
-          #fast-intake-qr-reader__dashboard_section,
-          #fast-intake-qr-reader__header_message {
-            display: none !important;
-          }
-        `}</style>
 
         {/* TOP ACCENT PROGRESS BAR */}
         <div className="w-full h-1 bg-(--bg-input) relative select-none shrink-0">
@@ -4406,128 +4375,165 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -12 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="w-full grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 lg:gap-7 select-none"
+            className="w-full space-y-4 select-none"
           >
-            {/* LEFT BIG ICON BUTTON: ONLINE QR / CODE */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                if (isOffline) {
-                  toast.error(
-                    'Subscriptions locked: Internet connection required to scan or register contracts.',
-                    { toastId: 'offline-scan-block' }
-                  );
-                  return;
-                }
-                if (!isSessionOpen) {
-                  toast.warning(
-                    'Cannot scan QR code: Cash drawer session is closed. Open a cash session in Cash Management first.'
-                  );
-                  return;
-                }
-                setModalConfig({
-                  isOpen: true,
-                  mode: 'Import',
-                  plan: 'Monthly Membership',
-                });
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  e.currentTarget.click();
-                }
-              }}
-              className={`group rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-11 min-h-[150px] sm:min-h-[240px] md:min-h-[340px] border-2 transition-all duration-200 flex flex-col items-center justify-between text-center gap-3 sm:gap-6 shadow-lg ${
-                isOffline || !isSessionOpen
-                  ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
-                  : 'bg-linear-to-b from-blue-500/10 via-(--bg-card) to-(--bg-card) md:hover:from-blue-500/22 md:hover:via-blue-500/[0.08] md:hover:to-blue-500/[0.03] dark:md:hover:from-blue-500/25 dark:md:hover:via-blue-950/35 dark:md:hover:to-(--bg-card) border-blue-500/30 hover:border-blue-500 hover:shadow-blue-500/15 cursor-pointer active:scale-[0.99]'
-              }`}
-            >
-              <div className="flex-1 flex flex-col items-center justify-center gap-2.5 sm:gap-5">
-                <div
-                  className={`w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl border flex items-center justify-center transition-all group-hover:scale-105 ${
-                    isOffline || !isSessionOpen
-                      ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
-                      : 'bg-blue-600/15 group-hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 border-blue-500/30 shadow-md shadow-blue-500/10'
-                  }`}
-                >
-                  <QrCode className="w-7 h-7 sm:w-10 sm:h-10 lg:w-12 lg:h-12" />
-                </div>
-
-                <div className="space-y-1 sm:space-y-2">
-                  <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase font-extrabold tracking-wide">
-                    Scan QR or Enter Code
-                  </h4>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed max-w-sm mx-auto">
-                    Customer already registered online on their phone.
-                  </p>
-                </div>
-              </div>
-
+            <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 lg:gap-6">
+              {/* LEFT BIG ICON BUTTON: ONLINE QR / CODE */}
               <div
-                className="flex items-center justify-center gap-2.5 pt-3 sm:pt-4 border-t border-(--border-color) w-full"
-                onClick={(e) => e.stopPropagation()}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  if (isOffline) {
+                    toast.error(
+                      'Subscriptions locked: Internet connection required to scan or register contracts.',
+                      { toastId: 'offline-scan-block' }
+                    );
+                    return;
+                  }
+                  if (!isSessionOpen) {
+                    toast.warning(
+                      'Cannot scan QR code: Cash drawer session is closed. Open a cash session in Cash Management first.'
+                    );
+                    return;
+                  }
+                  setModalConfig({
+                    isOpen: true,
+                    mode: 'Import',
+                    plan: 'Monthly Membership',
+                  });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.currentTarget.click();
+                  }
+                }}
+                className={`group rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 min-h-[150px] sm:min-h-[230px] md:min-h-[290px] border-2 transition-all duration-200 flex flex-col items-center justify-between text-center gap-3 sm:gap-5 shadow-lg ${
+                  isOffline || !isSessionOpen
+                    ? 'border-amber-500/30 bg-(--bg-card) opacity-70 cursor-not-allowed'
+                    : 'bg-linear-to-b from-blue-500/10 via-(--bg-card) to-(--bg-card) md:hover:from-blue-500/22 md:hover:via-blue-500/[0.08] md:hover:to-blue-500/[0.03] dark:md:hover:from-blue-500/25 dark:md:hover:via-blue-950/35 dark:md:hover:to-(--bg-card) border-blue-500/30 hover:border-blue-500 hover:shadow-blue-500/15 cursor-pointer active:scale-[0.99]'
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setShowRegQrModal(true)}
-                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-heading text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition-all whitespace-nowrap shrink-0"
+                <div className="flex-1 flex flex-col items-center justify-center gap-2.5 sm:gap-4">
+                  <div
+                    className={`w-14 h-14 sm:w-18 sm:h-18 lg:w-22 lg:h-22 rounded-2xl sm:rounded-3xl border flex items-center justify-center transition-all group-hover:scale-105 ${
+                      isOffline || !isSessionOpen
+                        ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                        : 'bg-blue-600/15 group-hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 border-blue-500/30 shadow-md shadow-blue-500/10'
+                    }`}
+                  >
+                    <QrCode className="w-7 h-7 sm:w-9 sm:h-9 lg:w-11 lg:h-11" />
+                  </div>
+
+                  <div className="space-y-1 sm:space-y-1.5">
+                    <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase font-extrabold tracking-wide">
+                      Scan QR or Enter Code
+                    </h4>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed max-w-sm mx-auto">
+                      Customer already registered online on their phone.
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className="flex items-center justify-center gap-2.5 pt-3 border-t border-(--border-color) w-full"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <Smartphone className="w-3.5 h-3.5 shrink-0" />
-                  <span>Show Reg QR</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyRegLink}
-                  title="Copy Online Registration Link"
-                  aria-label="Copy Online Registration Link"
-                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-(--border-color) bg-(--bg-input) hover:bg-slate-200 dark:hover:bg-zinc-800 active:scale-95 text-(--color-text)/80 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all whitespace-nowrap shrink-0"
-                >
-                  {hasCopiedRegLink ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Link</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRegQrModal(true)}
+                    className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-heading text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs transition-all whitespace-nowrap shrink-0"
+                  >
+                    <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                    <span>Show Reg QR</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyRegLink}
+                    title="Copy Online Registration Link"
+                    aria-label="Copy Online Registration Link"
+                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-(--border-color) bg-(--bg-input) hover:bg-slate-200 dark:hover:bg-zinc-800 active:scale-95 text-(--color-text)/80 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all whitespace-nowrap shrink-0"
+                  >
+                    {hasCopiedRegLink ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Link</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
+
+              {/* RIGHT BIG ICON BUTTON: NO PHONE — OPENS PLAN SELECTION SCREEN & REFRESHES RATES */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPlansView('counter-plans');
+                  fetchSettings();
+                }}
+                className="group rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 min-h-[150px] sm:min-h-[230px] md:min-h-[290px] border-2 transition-all duration-200 flex flex-col items-center justify-between text-center gap-3 sm:gap-5 shadow-lg cursor-pointer active:scale-[0.99] bg-linear-to-b from-emerald-500/10 via-(--bg-card) to-(--bg-card) md:hover:from-emerald-500/22 md:hover:via-emerald-500/[0.08] md:hover:to-emerald-500/[0.03] dark:md:hover:from-emerald-500/25 dark:md:hover:via-emerald-950/35 dark:md:hover:to-(--bg-card) border-emerald-500/30 hover:border-emerald-500 hover:shadow-emerald-500/15"
+              >
+                <div className="flex-1 flex flex-col items-center justify-center gap-2.5 sm:gap-4">
+                  <div className="w-14 h-14 sm:w-18 sm:h-18 lg:w-22 lg:h-22 rounded-2xl sm:rounded-3xl bg-emerald-500/15 group-hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/10 flex items-center justify-center transition-all group-hover:scale-105">
+                    <UserPlus className="w-7 h-7 sm:w-9 sm:h-9 lg:w-11 lg:h-11" />
+                  </div>
+
+                  <div className="space-y-1 sm:space-y-1.5">
+                    <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase font-extrabold tracking-wide">
+                      Register Here (No Phone)
+                    </h4>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed max-w-sm mx-auto">
+                      Customer has no phone — pick Monthly or Yearly plan next.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-center gap-2 pt-3 border-t border-(--border-color) w-full text-[11px] sm:text-xs font-heading font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  <span>Choose Plan</span>
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </div>
+              </button>
             </div>
 
-            {/* RIGHT BIG ICON BUTTON: NO PHONE — OPENS PLAN SELECTION SCREEN & REFRESHES RATES */}
-            <button
-              type="button"
-              onClick={() => {
-                setPlansView('counter-plans');
-                fetchSettings();
-              }}
-              className="group rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-11 min-h-[150px] sm:min-h-[240px] md:min-h-[340px] border-2 transition-all duration-200 flex flex-col items-center justify-between text-center gap-3 sm:gap-6 shadow-lg cursor-pointer active:scale-[0.99] bg-linear-to-b from-emerald-500/10 via-(--bg-card) to-(--bg-card) md:hover:from-emerald-500/22 md:hover:via-emerald-500/[0.08] md:hover:to-emerald-500/[0.03] dark:md:hover:from-emerald-500/25 dark:md:hover:via-emerald-950/35 dark:md:hover:to-(--bg-card) border-emerald-500/30 hover:border-emerald-500 hover:shadow-emerald-500/15"
-            >
-              <div className="flex-1 flex flex-col items-center justify-center gap-2.5 sm:gap-5">
-                <div className="w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl bg-emerald-500/15 group-hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/10 flex items-center justify-center transition-all group-hover:scale-105">
-                  <UserPlus className="w-7 h-7 sm:w-10 sm:h-10 lg:w-12 lg:h-12" />
+            {/* READABLE FRONTDESK QUICK GUIDE (Fills desktop dead space clearly without clutter) */}
+            <div className="rounded-2xl border border-(--border-color) bg-(--bg-card) p-3.5 sm:p-4 shadow-xs">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-left">
+                <div className="p-3 rounded-xl bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/20 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-heading font-extrabold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                    <QrCode className="w-3.5 h-3.5 shrink-0" />
+                    <span>1. Customer Has a Phone</span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Let them scan <strong>Show Reg QR</strong> to sign up on their phone, then tap <strong>Scan QR or Enter Code</strong> above.
+                  </p>
                 </div>
 
-                <div className="space-y-1 sm:space-y-2">
-                  <h4 className="font-heading text-base sm:text-xl lg:text-2xl text-slate-900 dark:text-white uppercase font-extrabold tracking-wide">
-                    Register Here (No Phone)
-                  </h4>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-snug sm:leading-relaxed max-w-sm mx-auto">
-                    Customer has no phone — pick Monthly or Yearly plan next.
+                <div className="p-3 rounded-xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/20 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-heading font-extrabold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                    <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>2. Customer Has No Phone</span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Tap <strong>Register Here (No Phone)</strong>, choose Monthly or Yearly, and fill in their name (add a Guardian if age 12–17).
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-heading font-extrabold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>3. Quick Payment Check</span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Make sure <strong>Cash Session is Open</strong>, double-check cash change or GCash reference number, then issue their receipt.
                   </p>
                 </div>
               </div>
-
-              <div className="flex items-center justify-center gap-2 pt-3 sm:pt-4 border-t border-(--border-color) w-full text-[11px] sm:text-xs font-heading font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                <span>Choose Plan</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-              </div>
-            </button>
+            </div>
           </motion.div>
         ) : (
           <motion.div

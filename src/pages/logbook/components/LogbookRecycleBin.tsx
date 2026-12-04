@@ -23,6 +23,7 @@ import {
   stagePendingTransaction,
   getDecryptedPendingTransactions,
 } from '../../../lib/offlineVault';
+import { sanitizeFilterValue } from '../../../lib/securityUtils';
 
 interface LogbookRecycleBinProps {
   isOpen: boolean;
@@ -66,7 +67,6 @@ export const LogbookRecycleBin: React.FC<LogbookRecycleBinProps> = ({
     if (isSuperAdmin(user?.email)) return true;
     const roleStr = (
       profile?.role ||
-      user?.user_metadata?.role ||
       user?.app_metadata?.role ||
       ''
     ).toLowerCase();
@@ -793,9 +793,9 @@ export const LogbookRecycleBin: React.FC<LogbookRecycleBinProps> = ({
             .in('receipt_number', uniqueReceipts);
         }
 
-        const uniqueMemberIds = Array.from(new Set(allCardMemberIds)).filter(
-          Boolean
-        );
+        const uniqueMemberIds = Array.from(new Set(allCardMemberIds))
+          .map((id) => sanitizeFilterValue(id))
+          .filter(Boolean);
 
         if (uniqueMemberIds.length > 0) {
           const { data: memberRows } = await supabase

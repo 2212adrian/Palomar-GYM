@@ -1,6 +1,7 @@
 // src/lib/appUpdateService.ts
 
 import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { saveAs } from 'file-saver';
 import { supabase } from './supabase/client';
@@ -432,8 +433,9 @@ export const reloadPwaApp = async (): Promise<void> => {
 export const triggerDirectDownload = (url: string, fileName?: string): void => {
   try {
     if (Capacitor.isNativePlatform()) {
-      const opened = window.open(url, '_system');
-      if (!opened) window.location.href = url;
+      Browser.open({ url }).catch(() => {
+        window.location.href = url;
+      });
     } else {
       const link = document.createElement('a');
       link.href = url;

@@ -56,18 +56,19 @@ export const Modal: React.FC<ModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/80 backdrop-blur-md"
+            className="fixed inset-0 bg-slate-950/75 backdrop-blur-md"
           />
           <motion.div
             initial={{ opacity: 0, y: 15, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 15, scale: 0.95 }}
-            transition={{ duration: 0.25 }}
-            /* Safe viewport bounds & center positioning */
-            className={`relative bg-slate-50 dark:bg-[#17191c] border border-slate-200 dark:border-white/10 rounded-3xl w-full shadow-2xl space-y-4 font-body z-10 my-auto max-h-[85vh] sm:max-h-[90vh] overflow-y-auto ${resolvedClassName}`}
+            transition={{ duration: 0.2 }}
+            onClick={(e) => e.stopPropagation()}
+            /* Safe viewport bounds & high-contrast surface positioning */
+            className={`relative modal-readable-surface bg-white dark:bg-[#17191c] text-slate-900 dark:text-slate-100 border border-slate-300/90 dark:border-slate-700/80 rounded-3xl w-full shadow-2xl space-y-4 font-body z-10 my-auto max-h-[85vh] sm:max-h-[90vh] overflow-y-auto ${resolvedClassName}`}
           >
             {title && (
-              <h3 className="text-lg font-heading text-slate-900 dark:text-white uppercase tracking-wider">
+              <h3 className="text-base sm:text-lg font-heading font-black text-slate-900 dark:text-white uppercase tracking-wider leading-snug">
                 {title}
               </h3>
             )}

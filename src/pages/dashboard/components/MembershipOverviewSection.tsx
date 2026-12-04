@@ -25,7 +25,7 @@ export const MembershipOverviewSection: React.FC<
             Membership Status Overview
           </h3>
           <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-            Subscsription and membership statistics at a glance.
+            Subscription and membership statistics at a glance.
           </p>
         </div>
         <button
@@ -113,14 +113,14 @@ export const MembershipOverviewSection: React.FC<
                     {member.full_name.charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white break-words leading-snug">
                       {member.full_name}
                     </div>
-                    <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 truncate">
+                    <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-0.5">
                       <span>{member.plan_type}</span>
                       <span>•</span>
                       <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" /> {member.end_date}
+                        <Calendar className="w-3 h-3 shrink-0" /> {member.end_date}
                       </span>
                     </div>
                   </div>

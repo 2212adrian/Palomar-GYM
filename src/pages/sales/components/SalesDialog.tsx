@@ -18,10 +18,12 @@ import {
   stopMediaStreamTracks,
   type CameraDeviceInfo,
 } from '../../../lib/cameraScanner';
+import { useLocation } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
 import { supabase } from '../../../lib/supabase/client';
 import { useCashSessionStore } from '../../../stores/useCashSessionStore';
+import { useModalDraftStore } from '../../../stores/useModalDraftStore';
 import { useSessionLock } from '../../../hooks/useSessionLock';
 import { useBatterySaver } from '../../../hooks/useBatterySaver';
 import {
@@ -50,11 +52,31 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
   products,
   onSaleSuccess,
 }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'GCash'>('Cash');
-  const [amountReceived, setAmountReceived] = useState('');
-  const [referenceNumber, setReferenceNumber] = useState('');
+  const location = useLocation();
+  const salesDraftKey = 'sales-dialog';
+  const setDraft = useModalDraftStore((s) => s.setDraft);
+  const getDraft = useModalDraftStore((s) => s.getDraft);
+  const clearDraft = useModalDraftStore((s) => s.clearDraft);
+
+  const initialDraft = getDraft<{
+    searchTerm: string;
+    cart: CartItem[];
+    paymentMethod: 'Cash' | 'GCash';
+    amountReceived: string;
+    referenceNumber: string;
+  }>(location.pathname, salesDraftKey);
+
+  const [searchTerm, setSearchTerm] = useState(initialDraft?.searchTerm || '');
+  const [cart, setCart] = useState<CartItem[]>(initialDraft?.cart || []);
+  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'GCash'>(
+    initialDraft?.paymentMethod || 'Cash'
+  );
+  const [amountReceived, setAmountReceived] = useState(
+    initialDraft?.amountReceived || ''
+  );
+  const [referenceNumber, setReferenceNumber] = useState(
+    initialDraft?.referenceNumber || ''
+  );
   const [isSuccess, setIsSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [ratesConfig, setRatesConfig] = useState<any>(null);
@@ -135,12 +157,36 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
       isSubmittingRef.current = false;
       setIsSubmitting(false);
       setShowLiveScanner(false);
-      setSearchTerm('');
+      const saved = getDraft<{
+        searchTerm: string;
+        cart: CartItem[];
+        paymentMethod: 'Cash' | 'GCash';
+        amountReceived: string;
+        referenceNumber: string;
+      }>(location.pathname, salesDraftKey);
+      if (saved) {
+        setSearchTerm(saved.searchTerm || '');
+        setCart(saved.cart || []);
+        setPaymentMethod(saved.paymentMethod || 'Cash');
+        setAmountReceived(saved.amountReceived || '');
+        setReferenceNumber(saved.referenceNumber || '');
+      }
     } else {
       setShowLiveScanner(false);
       stopAllCameraTracks();
     }
-  }, [isOpen]);
+  }, [isOpen, location.pathname, getDraft]);
+
+  useEffect(() => {
+    if (!isOpen || isSuccess) return;
+    setDraft(location.pathname, salesDraftKey, {
+      searchTerm,
+      cart,
+      paymentMethod,
+      amountReceived,
+      referenceNumber,
+    });
+  }, [searchTerm, cart, paymentMethod, amountReceived, referenceNumber, isOpen, isSuccess, location.pathname, setDraft]);
 
   // Fetch camera list and default to back/rear camera only when live scanner is turned on
   useEffect(() => {
@@ -517,6 +563,7 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
         setSearchTerm('');
         setAmountReceived('');
         setReferenceNumber('');
+        clearDraft(location.pathname, salesDraftKey);
         onClose();
       }, 1500);
     } catch (err: any) {

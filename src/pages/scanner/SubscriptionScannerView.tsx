@@ -22,14 +22,18 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { parseScannedMemberCode } from './scannerService';
 import { supabase } from '../../lib/supabase/client';
+import { sanitizeFilterValue } from '../../lib/securityUtils';
 
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
+let sharedBeepAudio: HTMLAudioElement | null = null;
 const playBeepSound = () => {
   try {
-    const audio = new Audio(beepSoundUrl);
-    audio.currentTime = 0;
-    audio.play().catch((err) => {
+    if (!sharedBeepAudio) {
+      sharedBeepAudio = new Audio(beepSoundUrl);
+    }
+    sharedBeepAudio.currentTime = 0;
+    sharedBeepAudio.play().catch((err) => {
       console.warn('Audio playback prevented or failed:', err);
     });
   } catch (err) {
@@ -78,8 +82,8 @@ export const SubscriptionScannerView: React.FC<
       setSubData(null);
 
       try {
-        const cleanCode = scannedCode.trim().toUpperCase();
-        if (cleanCode.startsWith('REG-') || cleanCode.includes('REG-')) {
+        const cleanCode = sanitizeFilterValue(scannedCode.trim().toUpperCase());
+        if (cleanCode && (cleanCode.startsWith('REG-') || cleanCode.includes('REG-'))) {
           const { data: regData } = await supabase
             .from('online_registrations')
             .select('*')

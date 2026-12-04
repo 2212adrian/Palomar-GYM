@@ -707,12 +707,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             return;
           }
 
-          // 2. Resolve account attributes with Superadmin taking absolute priority
+          // 2. Resolve account attributes with Superadmin taking absolute priority and least-privilege 'staff' default
           const rawRole = (
             dbProfile?.role ||
             activeUser.app_metadata?.role ||
-            activeUser.user_metadata?.role ||
-            'admin'
+            'staff'
           ).toLowerCase();
           const userRole = isSuperAdminUser
             ? 'admin'

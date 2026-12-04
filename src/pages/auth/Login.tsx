@@ -880,6 +880,16 @@ export const Login: React.FC = () => {
   }, [storeError, setError]);
 
   useEffect(() => {
+    const handleOAuthFinished = () => {
+      setIsGoogleSubmitting(false);
+    };
+    window.addEventListener('app:oauth-finished', handleOAuthFinished);
+    return () => {
+      window.removeEventListener('app:oauth-finished', handleOAuthFinished);
+    };
+  }, []);
+
+  useEffect(() => {
     const hasLoggedOut =
       (location.state as any)?.loggedOut ||
       new URLSearchParams(location.search).has('logout');
@@ -2406,32 +2416,6 @@ export const Login: React.FC = () => {
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-slate-100 dark:bg-[#0c0e12] font-sans text-slate-900 dark:text-slate-100 font-body">
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-        @keyframes slideUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to   { opacity: 1; transform: translateY(0);    }
-        }
-        @keyframes liquidFloat1 {
-          0%, 100% { transform: translate(0px, 0px) scale(1); }
-          50% { transform: translate(30px, -40px) scale(1.12); }
-        }
-        @keyframes liquidFloat2 {
-          0%, 100% { transform: translate(0px, 0px) scale(1); }
-          50% { transform: translate(-35px, 25px) scale(1.18); }
-        }
-        @keyframes greetingProgress {
-          from { width: 100%; }
-          to   { width: 0%;   }
-        }
-        .animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .animate-liquid-1 { animation: liquidFloat1 16s ease-in-out infinite; }
-        .animate-liquid-2 { animation: liquidFloat2 20s ease-in-out infinite; }
-      `,
-        }}
-      />
-
       {/* ─── GLOBAL VERTICAL SLIDING WRAPPER (LOGIN <-> DOWNLOAD) ─── */}
       <div
         className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.77,0,0.175,1)] will-change-transform"

@@ -92,6 +92,9 @@ export const DatabaseBackup: React.FC = () => {
   const [countdown, setCountdown] = useState<number>(3);
   const [verifyPassword, setVerifyPassword] = useState<string>('');
   const [restoreConfirmText, setRestoreConfirmText] = useState<string>('');
+  const [deleteBackupTarget, setDeleteBackupTarget] =
+    useState<BackupItem | null>(null);
+  const [isDeletingBackup, setIsDeletingBackup] = useState<boolean>(false);
 
   // Encrypted Export / Import Data State (Re-auth required)
   const encryptedFileInputRef = useRef<HTMLInputElement>(null);
@@ -244,14 +247,14 @@ export const DatabaseBackup: React.FC = () => {
     }
   };
 
-  const handleDeleteBackup = async (backup: BackupItem) => {
-    if (
-      !window.confirm(
-        `Are you sure you want to permanently delete backup "${backup.notes || backup.filename}"? This action cannot be undone.`
-      )
-    ) {
-      return;
-    }
+  const handleDeleteBackup = (backup: BackupItem) => {
+    setDeleteBackupTarget(backup);
+  };
+
+  const handleConfirmDeleteBackup = async () => {
+    const backup = deleteBackupTarget;
+    if (!backup) return;
+    setIsDeletingBackup(true);
     try {
       await supabase.storage.from('backups').remove([backup.filename]);
       const { error } = await supabase
@@ -267,9 +270,12 @@ export const DatabaseBackup: React.FC = () => {
       );
 
       toast.success('Backup permanently deleted.');
+      setDeleteBackupTarget(null);
       fetchBackups();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to delete backup.');
+    } finally {
+      setIsDeletingBackup(false);
     }
   };
 
@@ -3454,6 +3460,51 @@ export const DatabaseBackup: React.FC = () => {
             </div>
           );
         })()}
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(deleteBackupTarget)}
+        onClose={() => !isDeletingBackup && setDeleteBackupTarget(null)}
+        title="Delete Database Backup"
+        className="max-w-md w-full p-6 text-left"
+      >
+        {deleteBackupTarget && (
+          <div className="space-y-4 text-xs text-slate-700 dark:text-slate-300">
+            <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-red-500 mt-0.5" />
+              <p className="leading-relaxed">
+                Are you sure you want to permanently delete backup{' '}
+                <span className="font-bold">
+                  "{deleteBackupTarget.notes || deleteBackupTarget.filename}"
+                </span>
+                ? This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-(--border-color)">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isDeletingBackup}
+                onClick={() => setDeleteBackupTarget(null)}
+              >
+                Cancel
+              </Button>
+              <button
+                type="button"
+                disabled={isDeletingBackup}
+                onClick={handleConfirmDeleteBackup}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 cursor-pointer border-none"
+              >
+                {isDeletingBackup ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                <span>Delete Permanently</span>
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
