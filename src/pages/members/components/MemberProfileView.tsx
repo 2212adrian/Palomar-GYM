@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, useMotionValue, animate } from 'motion/react';
+import { motion, useMotionValue, useTransform, animate } from 'motion/react';
 import {
   X,
   ShieldAlert,
@@ -355,6 +355,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       ? window.innerHeight || 800
       : 0
   );
+  const sheetFooterY = useTransform(sheetY, (v) => {
+    const restingY = getRestingSheetY();
+    return -Math.min(Math.max(0, v), restingY);
+  });
   const isDraggingSheetRef = useRef<boolean>(false);
   const pointerStartYRef = useRef<number>(0);
   const startSheetYRef = useRef<number>(getRestingSheetY());
@@ -468,8 +472,14 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       return;
     }
 
-    // Stay resting smoothly right where released (between 55% and 90%)
+    // Snap cleanly back to resting detent so the footer stays aligned at the viewport bottom
     setIsSheetExpanded(false);
+    animate(sheetY, restingY, {
+      type: 'spring',
+      damping: 30,
+      stiffness: 360,
+      mass: 0.85,
+    });
   };
 
   // Inline Profile Edit State
@@ -1712,7 +1722,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             ? { height: '100%' }
             : {
                 y: sheetY,
-                height: '100dvh',
+                height: '100%',
                 willChange: 'transform',
               }
         }
@@ -3549,7 +3559,17 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         </div>
 
        {/* FOOTER ACTIONS */}
-        <div className="p-3.5 sm:p-4 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-4 border-t border-(--border-color) bg-(--bg-card) shrink-0 select-none z-30 shadow-2xl">
+        <motion.div
+          style={
+            !isDesktop
+              ? {
+                  y: sheetFooterY,
+                  willChange: 'transform',
+                }
+              : undefined
+          }
+          className="relative p-3.5 sm:p-4 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-4 border-t border-(--border-color) bg-(--bg-card) shrink-0 select-none z-30 shadow-2xl"
+        >
           {isEditing ? (
             /* EDITING MODE: Hide status and suspend, show indicator and Cancel / Save Changes */
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 animate-fade-in">
@@ -3696,7 +3716,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               )}
             </div>
           )}
-        </div>
+        </motion.div>
 
         {/* PROFILE PICTURE VIEW & CHANGE MODAL */}
         {isPhotoModalOpen && (

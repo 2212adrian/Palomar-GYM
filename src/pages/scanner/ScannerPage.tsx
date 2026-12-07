@@ -36,7 +36,13 @@ import {
   FlashlightOff,
   Barcode as BarcodeIcon,
 } from 'lucide-react';
-import { motion, AnimatePresence, useMotionValue, animate } from 'motion/react';
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useTransform,
+  animate,
+} from 'motion/react';
 import { toast } from 'react-toastify';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -170,8 +176,12 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   );
   const [isCartSheetExpanded, setIsCartSheetExpanded] = useState<boolean>(false);
   const getRestingCartY = () =>
-    typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.28) : 220;
+    typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.24) : 192;
   const cartSheetY = useMotionValue<number>(getRestingCartY());
+  const cartFooterY = useTransform(cartSheetY, (v) => {
+    const restingY = getRestingCartY();
+    return -Math.min(Math.max(0, v), restingY);
+  });
   const isDraggingCartRef = useRef<boolean>(false);
   const cartPointerStartYRef = useRef<number>(0);
   const cartStartYRef = useRef<number>(getRestingCartY());
@@ -243,7 +253,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
       return;
     }
     const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const restingY = Math.round(screenH * 0.28);
+    const restingY = Math.round(screenH * 0.24);
     setIsCartSheetExpanded(false);
     cartSheetY.set(screenH);
     const controls = animate(cartSheetY, restingY, {
@@ -303,7 +313,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
 
     const screenH = typeof window !== 'undefined' ? window.innerHeight : 800;
     const currentY = cartSheetY.get();
-    const restingY = Math.round(screenH * 0.28);
+    const restingY = Math.round(screenH * 0.24);
 
     if (!cartHasMovedRef.current) {
       const expanding = currentY > screenH * 0.12;
@@ -342,6 +352,12 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     }
 
     setIsCartSheetExpanded(false);
+    animate(cartSheetY, restingY, {
+      type: 'spring',
+      damping: 30,
+      stiffness: 360,
+      mass: 0.85,
+    });
   };
 
   // Fetch rates
@@ -2057,7 +2073,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                         </button>
 
                         <span className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                          <span>Cart</span>
+                          <span>Checkout</span>
                           <ChevronUp className="w-3.5 h-3.5" />
                         </span>
                       </div>
@@ -2092,7 +2108,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                 isMobileCartViewport
                   ? {
                       y: cartSheetY,
-                      height: '100dvh',
+                      height: '100%',
                       willChange: 'transform',
                     }
                   : undefined
@@ -2160,7 +2176,13 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
               </div>
 
               {/* SCROLLABLE CART ITEMS & PAYMENT DETAILS */}
-              <div className="flex-1 overflow-y-auto p-4 pb-[calc(30dvh+env(safe-area-inset-bottom,0px))] sm:pb-4 space-y-3 min-h-0">
+              <div
+                className={`flex-1 overflow-y-auto p-4 space-y-3 min-h-0 ${
+                  isCartSheetExpanded
+                    ? 'pb-4'
+                    : 'pb-[calc(26dvh+1.5rem+env(safe-area-inset-bottom,0px))] sm:pb-4'
+                }`}
+              >
                 <div className="space-y-2">
                   {productCart.map((item, idx) => (
                     <div
@@ -2341,7 +2363,17 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
               </div>
 
               {/* PINNED CHECKOUT FOOTER */}
-              <div className="p-4 pt-3 border-t border-zinc-800 bg-zinc-900 shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4">
+              <motion.div
+                style={
+                  isMobileCartViewport
+                    ? {
+                        y: cartFooterY,
+                        willChange: 'transform',
+                      }
+                    : undefined
+                }
+                className="relative z-30 p-4 pt-3 border-t border-zinc-800 bg-zinc-900 shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]"
+              >
                 <Button
                   type="button"
                   variant="primary"
@@ -2365,7 +2397,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                       : `Place Order (₱${cartTotalPayable.toFixed(2)})`}
                   </span>
                 </Button>
-              </div>
+              </motion.div>
             </motion.div>
           </motion.div>
         )}

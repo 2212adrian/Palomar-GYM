@@ -1803,7 +1803,7 @@ export const PersonalAccount: React.FC = () => {
                   <div className="grid gap-1.5">
                     <label
                       htmlFor="new-password"
-                      className="text-xs font-bold uppercase tracking-wider text-slate-450"
+                      className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                     >
                       {hasPassword ? 'New Password' : 'Password'}
                     </label>
@@ -1842,7 +1842,7 @@ export const PersonalAccount: React.FC = () => {
                   <div className="grid gap-1.5">
                     <label
                       htmlFor="confirm-password"
-                      className="text-xs font-bold uppercase tracking-wider text-slate-450"
+                      className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                     >
                       {hasPassword ? 'Confirm New Password' : 'Confirm Password'}
                     </label>

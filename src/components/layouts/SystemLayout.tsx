@@ -179,7 +179,8 @@ export const SystemLayout: React.FC = () => {
     location.pathname.startsWith('/sales') ||
     location.pathname.startsWith('/logbook') ||
     location.pathname.startsWith('/members/list') ||
-    location.pathname.startsWith('/incidents');
+    location.pathname.startsWith('/reports') ||
+    location.pathname.startsWith('/settings/database-backup');
 
   // Scroll reset
   useEffect(() => {
@@ -382,11 +383,7 @@ export const SystemLayout: React.FC = () => {
 
               <main
                 ref={mainScrollRef}
-                className={`flex-1 flex flex-col pt-1.5 sm:pt-2 md:pt-2 ${
-                  hasMobileBottomActionBar
-                    ? 'pb-[calc(8.25rem+env(safe-area-inset-bottom,0px))]'
-                    : 'pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))]'
-                } md:pb-20 lg:pb-2.5 px-2.5 sm:px-4 md:px-6 xl:px-8 2xl:px-10 overflow-y-auto overflow-x-hidden min-w-0 [touch-action:pan-y] ${
+                className={`flex-1 flex flex-col pt-1.5 sm:pt-2 md:pt-2 pb-2 lg:pb-2.5 px-2.5 sm:px-4 md:px-6 xl:px-8 2xl:px-10 overflow-y-auto overflow-x-hidden min-w-0 [touch-action:pan-y] ${
                   isTabLoading
                     ? 'opacity-0 pointer-events-none'
                     : 'opacity-100 transition-opacity duration-300'
@@ -394,7 +391,7 @@ export const SystemLayout: React.FC = () => {
               >
                 <div
                   key={navTransition.animKey}
-                  className={`max-w-[1600px] w-full mx-auto flex-1 flex flex-col min-w-0 min-h-0 ${
+                  className={`max-w-[1600px] w-full mx-auto shrink-0 min-h-full lg:shrink lg:flex-1 flex flex-col min-w-0 lg:min-h-0 ${
                     isBatterySaver
                       ? ''
                       : navTransition.direction === 'down'
@@ -404,12 +401,20 @@ export const SystemLayout: React.FC = () => {
                           : ''
                   }`}
                 >
-                  <div className="flex-1 flex flex-col min-w-0 min-h-0">
+                  <div className="flex-1 flex flex-col min-w-0 lg:min-h-0">
                     <Outlet />
                   </div>
                   {location.pathname.startsWith('/settings') && (
                     <AppFooter variant="system" />
                   )}
+                  <div
+                    aria-hidden="true"
+                    className={`shrink-0 w-full pointer-events-none lg:hidden ${
+                      hasMobileBottomActionBar
+                        ? 'h-[calc(10rem+env(safe-area-inset-bottom,0px))] md:h-[calc(7.5rem+env(safe-area-inset-bottom,0px))]'
+                        : 'h-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:h-[calc(6.75rem+env(safe-area-inset-bottom,0px))]'
+                    }`}
+                  />
                 </div>
               </main>
             </div>

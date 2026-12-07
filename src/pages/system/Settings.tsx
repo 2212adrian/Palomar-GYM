@@ -513,7 +513,7 @@ export default function Settings() {
     <div
       className={`mx-auto pt-3 pb-1 ${
         activeTabId === 'audit' ? 'px-0 sm:px-3' : 'px-4 sm:px-3'
-      } xl:pt-2 xl:px-4 xl:pb-1 max-w-full w-full h-auto xl:h-[calc(100vh-8.75rem)] xl:max-h-[760px] xl:min-h-[480px] flex flex-col overflow-visible xl:overflow-hidden relative`}
+      } xl:pt-2 xl:px-4 xl:pb-1 max-w-full w-full shrink-0 xl:shrink h-auto xl:h-[calc(100vh-8.75rem)] xl:max-h-[760px] xl:min-h-[480px] flex flex-col overflow-visible xl:overflow-hidden relative`}
     >
       {/* Header */}
       <div className="hidden xl:flex items-center justify-between gap-4 mb-4 shrink-0">
@@ -618,12 +618,12 @@ export default function Settings() {
       </div>
 
       {/* Main Split-View Area */}
-      <div className="flex flex-col xl:flex-row gap-6 flex-1 min-h-0 overflow-visible xl:overflow-hidden">
+      <div className="flex flex-col xl:flex-row gap-6 shrink-0 xl:shrink xl:flex-1 xl:min-h-0 overflow-visible xl:overflow-hidden">
         {/* Mobile / Tablet Navigation List (Clean flow, no overscroll-contain trapping) */}
         <div
           className={`${
             mobileView === 'menu' ? 'block animate-slide-up' : 'hidden'
-          } xl:hidden w-full shrink-0 pb-16`}
+          } xl:hidden w-full shrink-0 pb-2`}
         >
           <div className="hidden md:flex mb-4">
             <DisplayScaleSelector className="w-full" />
@@ -904,7 +904,7 @@ export default function Settings() {
         <div
           className={`${
             mobileView === 'detail' ? 'flex' : 'hidden xl:flex'
-          } flex-1 min-h-0 h-auto xl:h-full xl:bg-white xl:dark:bg-[#111317] xl:rounded-xl xl:border xl:border-slate-200 xl:dark:border-white/5 xl:shadow-sm flex-col overflow-visible xl:overflow-hidden`}
+          } shrink-0 xl:shrink xl:flex-1 xl:min-h-0 h-auto xl:h-full xl:bg-white xl:dark:bg-[#111317] xl:rounded-xl xl:border xl:border-slate-200 xl:dark:border-white/5 xl:shadow-sm flex-col overflow-visible xl:overflow-hidden`}
         >
           {/* Back Navigation Bar */}
           {mobileView === 'detail' && (
@@ -922,7 +922,7 @@ export default function Settings() {
           {/* Detail Scroll Pane (Natural document flow on mobile; Internal scroll container on desktop) */}
           <div
             ref={settingsScrollRef}
-            className={`w-full flex-1 h-auto xl:h-full overflow-visible xl:overflow-y-auto xl:scroll-smooth xl:overscroll-contain ${
+            className={`w-full shrink-0 xl:shrink xl:flex-1 h-auto xl:h-full overflow-visible xl:overflow-y-auto xl:scroll-smooth xl:overscroll-contain ${
               activeTabId === 'audit' || activeTabId === 'info'
                 ? 'px-0 py-3 xl:p-5'
                 : 'p-3 sm:p-4 md:p-5'

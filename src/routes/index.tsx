@@ -307,7 +307,7 @@ const HeaderLayout: React.FC = () => {
 
   return (
     <HeaderActionsContext.Provider value={contextValue}>
-      <div className="space-y-1.5 sm:space-y-2 flex-1 h-full flex flex-col min-w-0 min-h-0 relative text-[var(--color-text,#0f172a)] dark:text-slate-100">
+      <div className="space-y-1.5 sm:space-y-2 flex-1 flex flex-col min-w-0 lg:h-full lg:min-h-0 relative text-[var(--color-text,#0f172a)] dark:text-slate-100">
         {headerInfo && (
           <div className="hidden md:flex flex-wrap items-center justify-between gap-2 px-4 lg:px-5 pt-0.5 pb-0 shrink-0">
             <div className="min-w-0">
@@ -338,7 +338,7 @@ const HeaderLayout: React.FC = () => {
           </div>
         )}
 
-        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <div className="flex-1 flex flex-col min-w-0 lg:min-h-0">
           <Outlet />
         </div>
       </div>
