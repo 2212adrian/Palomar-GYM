@@ -66,6 +66,7 @@ import { ImageZoomModal } from './ImageZoomModal';
 import { useSessionLock } from '../../hooks/useSessionLock';
 import { useBatterySaver } from '../../hooks/useBatterySaver';
 import { sanitizeFilterValue } from '../../lib/securityUtils';
+import { CachedImg } from '../../components/common/CachedImg';
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
 let sharedScannerBeepAudio: HTMLAudioElement | null = null;
@@ -1212,7 +1213,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                 <button
                   type="button"
                   onClick={handleCloseScanner}
-                  className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                   title="Close"
                 >
                   <X className="w-5 h-5" />
@@ -1333,8 +1334,9 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                       >
                         {scanResult.member?.avatarUrl ? (
                           <>
-                            <img
+                            <CachedImg
                               src={scanResult.member.avatarUrl}
+                              updatedAt={scanResult.member.updatedAt}
                               alt={scanResult.member.fullName}
                               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                             />
@@ -1671,7 +1673,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                       <button
                         type="button"
                         onClick={toggleTorch}
-                        className={`p-2 rounded-xl border transition-all cursor-pointer ${
+                        className={`w-9 h-9 flex items-center justify-center rounded-full border transition-all cursor-pointer shrink-0 ${
                           torchEnabled
                             ? 'bg-amber-500 text-black border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.5)]'
                             : 'bg-white/10 hover:bg-white/20 border-white/15 text-slate-300'
@@ -1689,7 +1691,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                     <button
                       type="button"
                       onClick={handleCloseScanner}
-                      className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-95"
+                      className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-95 shrink-0"
                       title="Close Scanner"
                     >
                       <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -1882,7 +1884,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                               e.stopPropagation();
                               handleCycleCamera();
                             }}
-                            className={`px-3 py-1 rounded-full bg-black/80 hover:bg-black/95 text-white border border-white/15 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-md shrink-0 ${
+                            className={`px-3 py-1 rounded-lg bg-black/80 hover:bg-black/95 text-white border border-white/15 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-md shrink-0 ${
                               isSwitchingCamera ? 'opacity-50 cursor-wait' : ''
                             }`}
                             title="Flip / Switch Camera"
@@ -1955,8 +1957,9 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                           >
                             {lastScannedProduct.product.imageUrl ? (
                               <>
-                                <img
+                                <CachedImg
                                   src={lastScannedProduct.product.imageUrl}
+                                  updatedAt={lastScannedProduct.product.updatedAt}
                                   alt={lastScannedProduct.product.productName}
                                   className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-110"
                                 />
@@ -2066,7 +2069,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                             e.stopPropagation();
                             handleClearCart();
                           }}
-                          className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer"
+                          className="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
                           title="Clear Cart"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2159,7 +2162,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   <button
                     type="button"
                     onClick={handleClearCart}
-                    className="p-2 rounded-xl text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
                     title="Clear Cart"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -2167,7 +2170,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsCartModalOpen(false)}
-                    className="p-2 rounded-xl bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-700 transition-colors cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center rounded-full bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-700 transition-colors cursor-pointer shrink-0"
                     title="Close Cart"
                   >
                     <X className="w-4 h-4" />
@@ -2195,8 +2198,9 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                     >
                       <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-700/80 overflow-hidden flex items-center justify-center shrink-0">
                         {item.product.imageUrl ? (
-                          <img
+                          <CachedImg
                             src={item.product.imageUrl}
+                            updatedAt={item.product.updatedAt}
                             alt={item.product.productName}
                             className="w-full h-full object-cover"
                           />
@@ -2223,7 +2227,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                         <button
                           type="button"
                           onClick={() => handleUpdateCartQty(idx, -1)}
-                          className="w-7 h-7 rounded-lg bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 transition-colors cursor-pointer"
+                          className="w-7 h-7 rounded-full bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 transition-colors cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -2233,7 +2237,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                         <button
                           type="button"
                           onClick={() => handleUpdateCartQty(idx, 1)}
-                          className="w-7 h-7 rounded-lg bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 transition-colors cursor-pointer"
+                          className="w-7 h-7 rounded-full bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>

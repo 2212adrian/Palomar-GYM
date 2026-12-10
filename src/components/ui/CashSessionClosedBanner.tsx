@@ -80,7 +80,7 @@ export const CashSessionClosedBanner: React.FC = () => {
         <button
           type="button"
           onClick={handleDismiss}
-          className="p-1 hover:bg-white/20 rounded-lg text-white/80 hover:text-white transition-colors cursor-pointer"
+          className="w-7 h-7 hover:bg-white/20 rounded-full flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
           aria-label="Dismiss banner"
           title="Dismiss notice"
         >

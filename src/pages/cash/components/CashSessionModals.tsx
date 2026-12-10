@@ -481,7 +481,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleIncrement(key, -1)}
-                            className="w-7 h-7 rounded-lg bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
+                            className="w-7 h-7 aspect-square p-0 shrink-0 rounded-full bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
                           >
                             <MinusCircle className="w-4 h-4" />
                           </button>
@@ -504,7 +504,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleIncrement(key, 1)}
-                            className="w-7 h-7 rounded-lg bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
+                            className="w-7 h-7 aspect-square p-0 shrink-0 rounded-full bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
                           >
                             <PlusCircle className="w-4 h-4" />
                           </button>
@@ -552,7 +552,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleIncrement(key, -1)}
-                            className="w-7 h-7 rounded-lg bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
+                            className="w-7 h-7 aspect-square p-0 shrink-0 rounded-full bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
                           >
                             <MinusCircle className="w-4 h-4" />
                           </button>
@@ -579,7 +579,7 @@ export const CloseSessionModal: React.FC<CloseSessionModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleIncrement(key, 1)}
-                            className="w-7 h-7 rounded-lg bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
+                            className="w-7 h-7 aspect-square p-0 shrink-0 rounded-full bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
                           >
                             <PlusCircle className="w-4 h-4" />
                           </button>

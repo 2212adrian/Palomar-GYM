@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { supabase } from '../../lib/supabase/client';
 import { toast } from 'react-toastify';
 import { useResponsiveItemsPerPage } from '../../lib/useResponsiveItemsPerPage';
+import { AuditDiffDetails } from '../../components/common/AuditDiffDetails';
 import {
   Database,
   RefreshCw,
@@ -463,169 +464,9 @@ export const AuditLogs: React.FC = () => {
     return <Activity className={`${style} text-slate-400`} />;
   };
 
-  const renderFormattedAuditDetails = (details: string) => {
-    if (!details)
-      return <span className="text-slate-400 italic">System action executed.</span>;
-
-    // Rich visual formatting for Voided Cash Transactions
-    if (details.includes('Voided cash transaction') && details.includes('Reason:')) {
-      const voidMatch = details.match(/Voided cash transaction\s*#?([A-Za-z0-9]*)\s*by\s*([^•—.]+)/i);
-      const activityMatch = details.match(/Activity:\s*"([^"]+)"/i);
-      const amountMatch = details.match(/\(₱([0-9,.]+)\)/);
-      const reasonMatch = details.match(/Reason:\s*(.+)$/i);
-
-      if (voidMatch || activityMatch || reasonMatch) {
-        const txId = voidMatch?.[1]?.trim() || '';
-        const actor = voidMatch?.[2]?.trim() || '';
-        const activity = activityMatch?.[1]?.trim() || '';
-        const amount = amountMatch?.[1]?.trim() || '';
-        const reason = reasonMatch?.[1]?.trim() || '';
-
-        return (
-          <div className="space-y-1.5 py-0.5 text-left">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                Voided transaction
-              </span>
-              {txId && (
-                <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300">
-                  #{txId}
-                </span>
-              )}
-              {actor && (
-                <span className="text-slate-500 text-[11px]">
-                  by <strong className="text-slate-700 dark:text-slate-300">{actor}</strong>
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              {activity && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 text-xs">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-500/80">
-                    Activity:
-                  </span>
-                  <span className="font-semibold">{activity}</span>
-                </div>
-              )}
-
-              {amount && (
-                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-mono font-bold line-through" title="Voided Amount">
-                  ₱{amount}
-                </div>
-              )}
-
-              {reason && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500/80">
-                    Reason:
-                  </span>
-                  <span className="font-medium">{reason}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      }
-    }
-
-    const hasArrowChange =
-      details.includes('->') ||
-      details.includes(' -> ') ||
-      details.includes('changed from');
-
-    if (!hasArrowChange) {
-      return <span className="leading-relaxed">{details}</span>;
-    }
-
-    let prefixDescription = '';
-    let diffsText = details;
-
-    const firstArrowIdx = details.indexOf('->');
-    const firstColonIdx = details.indexOf(':');
-
-    if (firstColonIdx > -1 && firstColonIdx < firstArrowIdx) {
-      const secondColonIdx = details.indexOf(':', firstColonIdx + 1);
-      if (secondColonIdx > -1 && secondColonIdx < firstArrowIdx) {
-        prefixDescription = details.substring(0, firstColonIdx).trim();
-        diffsText = details.substring(firstColonIdx + 1).trim();
-      }
-    }
-
-    const parts = diffsText
-      .split(/[,;\n]+/)
-      .map((p) => p.trim())
-      .filter(Boolean);
-
-    return (
-      <div className="space-y-2 mt-1">
-        {prefixDescription && (
-          <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
-            {prefixDescription}:
-          </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {parts.map((part, idx) => {
-            if (part.includes('->') || part.includes('changed from')) {
-              let label = '';
-              let beforeVal = '';
-              let afterVal = '';
-
-              if (part.includes('->')) {
-                const colonIdx = part.indexOf(':');
-                if (colonIdx > -1 && colonIdx < part.indexOf('->')) {
-                  label = part.substring(0, colonIdx).trim();
-                  const rest = part.substring(colonIdx + 1).trim();
-                  const [b, a] = rest.split('->');
-                  beforeVal = (b || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
-                  afterVal = (a || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
-                } else {
-                  const [b, a] = part.split('->');
-                  beforeVal = (b || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
-                  afterVal = (a || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
-                }
-              } else if (part.includes('changed from')) {
-                const [prefix, rest] = part.split('changed from');
-                label = prefix.trim().replace(/:$/, '');
-                const [b, a] = (rest || '').split('to');
-                beforeVal = (b || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
-                afterVal = (a || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
-              }
-
-              return (
-                <div
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs shadow-2xs"
-                >
-                  {label && (
-                    <span className="font-semibold text-slate-600 dark:text-slate-300 text-[11px] uppercase tracking-wider">
-                      {label}:
-                    </span>
-                  )}
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-mono text-[11px] line-through font-medium">
-                    {beforeVal || 'None'}
-                  </span>
-                  <span className="text-slate-400 font-bold text-xs">➜</span>
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono text-[11px] font-bold">
-                    {afterVal || 'None'}
-                  </span>
-                </div>
-              );
-            }
-
-            return (
-              <div
-                key={idx}
-                className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100/50 dark:bg-slate-900/50 px-2 py-1 rounded border border-slate-200/50 dark:border-slate-800/50"
-              >
-                {part}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
+  const renderFormattedAuditDetails = (details: string) => (
+    <AuditDiffDetails details={details} />
+  );
 
   const summaryMetrics = useMemo(() => {
     const activeOperators = new Set(logs.map((l) => l.actor_username)).size;
@@ -906,7 +747,7 @@ export const AuditLogs: React.FC = () => {
       <div className="hidden md:block group/kpis relative transition-all duration-500 ease-in-out border border-transparent hover:border-(--border-color)/40 rounded-3xl p-1">
         <div className="flex items-center justify-between px-4 py-2.5 bg-slate-500/5 border border-dashed border-(--border-color) rounded-2xl text-xs font-bold text-slate-400 uppercase tracking-wider cursor-pointer transition-all hover:bg-slate-500/10">
           <span className="flex items-center gap-2">
-            <Activity className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
+            <Activity className="w-3.5 h-3.5 text-blue-400" />
             System Metrics Overview
           </span>
           <span className="text-[9px] text-slate-500 font-bold group-hover/kpis:hidden">
@@ -1134,7 +975,7 @@ export const AuditLogs: React.FC = () => {
                 setActiveCategory(cat.id);
                 setCurrentPage(1);
               }}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border transition-all shrink-0 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border transition-all shrink-0 ${
                 activeCategory === cat.id
                   ? 'bg-(--color-primary) border-(--color-primary) text-white'
                   : 'bg-(--bg-page) border-(--border-color) text-slate-400 hover:text-(--color-text)'

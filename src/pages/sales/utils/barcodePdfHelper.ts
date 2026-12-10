@@ -430,3 +430,228 @@ export const triggerBrowserPrint = (printableElementId: string): void => {
     `);
   });
 };
+
+const loadCanvasImage = (src: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+
+const drawBarcodeLabelOnCanvas = async (
+  ctx: CanvasRenderingContext2D,
+  labelItem: PrintableItem,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  pxPerMm: number,
+  settings: BarcodeSettingsState,
+  isSmallLabel: boolean,
+  drawDashedBorder: boolean
+) => {
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, width, height);
+
+  if (drawDashedBorder) {
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = Math.max(1, 0.25 * pxPerMm);
+    ctx.setLineDash([1.2 * pxPerMm, 1.2 * pxPerMm]);
+    ctx.strokeRect(x, y, width, height);
+    ctx.setLineDash([]);
+  }
+
+  const productNamePx = (isSmallLabel ? 2.2 : 2.9) * pxPerMm;
+  const barcodeTextPx = (isSmallLabel ? 2.0 : 2.6) * pxPerMm;
+  const priceTextPx = (isSmallLabel ? 2.5 : 3.2) * pxPerMm;
+
+  let padTop = (isSmallLabel ? 0.9 : 1.4) * pxPerMm;
+  if (settings.showProductName) {
+    const cleanName = String(labelItem.product_name || '').toUpperCase();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `900 ${Math.round(productNamePx)}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    let display = cleanName;
+    while (
+      display.length > 4 &&
+      ctx.measureText(display).width > width * 0.9
+    ) {
+      display = display.slice(0, -4).trimEnd() + '...';
+    }
+    ctx.fillText(display, x + width / 2, y + padTop);
+    padTop += productNamePx + (isSmallLabel ? 0.5 : 0.8) * pxPerMm;
+  }
+
+  let padBottom = (isSmallLabel ? 0.9 : 1.3) * pxPerMm;
+  if (settings.showPrice) {
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `800 ${Math.round(priceTextPx)}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(
+      `₱${Number(labelItem.selling_price).toFixed(2)}`,
+      x + width / 2,
+      y + height - padBottom
+    );
+    padBottom += priceTextPx + (isSmallLabel ? 0.4 : 0.7) * pxPerMm;
+  }
+
+  if (settings.showBarcodeText) {
+    ctx.fillStyle = '#475569';
+    ctx.font = `700 ${Math.round(barcodeTextPx)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(
+      String(labelItem.barcode_id || ''),
+      x + width / 2,
+      y + height - padBottom
+    );
+    padBottom += barcodeTextPx + (isSmallLabel ? 0.4 : 0.7) * pxPerMm;
+  }
+
+  const availHeight = Math.max(0, height - padTop - padBottom);
+  const barcodeDataUrl = generateBarcodeDataUrl(labelItem.barcode_id, {
+    width: 2,
+    height: 60,
+    margin: 10,
+  });
+
+  if (barcodeDataUrl && availHeight > 6) {
+    const img = await loadCanvasImage(barcodeDataUrl);
+    const imgAspect = img.width / img.height;
+    const maxW = width * 0.92;
+    const maxH = Math.min(availHeight, height * 0.65);
+
+    let drawW = maxW;
+    let drawH = drawW / imgAspect;
+    if (drawH > maxH) {
+      drawH = maxH;
+      drawW = drawH * imgAspect;
+    }
+
+    const drawX = x + (width - drawW) / 2;
+    const drawY = y + padTop + (availHeight - drawH) / 2;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  }
+
+  ctx.restore();
+};
+
+/**
+ * Renders a crisp high-resolution single barcode sticker JPEG canvas for an individual product.
+ */
+export const generateSingleBarcodeLabelCanvas = async (
+  item: PrintableItem,
+  settings: BarcodeSettingsState
+): Promise<HTMLCanvasElement> => {
+  const pxPerMm = 300 / 25.4;
+  // Minimum sticker export dimensions so even compact 80-label templates export clearly
+  const labelWmm = Math.max(58, LABEL_TEMPLATES[settings.templateId].labelWidth);
+  const labelHmm = Math.max(32, LABEL_TEMPLATES[settings.templateId].labelHeight);
+  const paddingMm = 3;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round((labelWmm + paddingMm * 2) * pxPerMm);
+  canvas.height = Math.round((labelHmm + paddingMm * 2) * pxPerMm);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not initialize canvas.');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  await drawBarcodeLabelOnCanvas(
+    ctx,
+    item,
+    paddingMm * pxPerMm,
+    paddingMm * pxPerMm,
+    labelWmm * pxPerMm,
+    labelHmm * pxPerMm,
+    pxPerMm,
+    settings,
+    false,
+    true
+  );
+
+  return canvas;
+};
+
+/**
+ * Renders 300 DPI full Letter sheet canvases matching the print layout grid.
+ */
+export const generateBarcodeSheetCanvases = async (
+  items: PrintableItem[],
+  settings: BarcodeSettingsState
+): Promise<HTMLCanvasElement[]> => {
+  const template = LABEL_TEMPLATES[settings.templateId];
+  const labelsToPrint: PrintableItem[] = [];
+  items.forEach((item) => {
+    const totalCopies = item.copiesToPrint ?? settings.copies;
+    for (let i = 0; i < totalCopies; i++) {
+      labelsToPrint.push(item);
+    }
+  });
+
+  if (labelsToPrint.length === 0) return [];
+
+  const pxPerMm = 300 / 25.4;
+  const pageWidthPx = Math.round(LETTER_PAPER.width * pxPerMm);
+  const pageHeightPx = Math.round(LETTER_PAPER.height * pxPerMm);
+  const totalPages = Math.ceil(labelsToPrint.length / template.labelsPerPage);
+  const isSmallLabel = template.labelHeight < 22;
+
+  const canvases: HTMLCanvasElement[] = [];
+
+  for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = pageWidthPx;
+    canvas.height = pageHeightPx;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pageWidthPx, pageHeightPx);
+
+    const startIndex = pageIdx * template.labelsPerPage;
+    const pageLabels = labelsToPrint.slice(
+      startIndex,
+      startIndex + template.labelsPerPage
+    );
+
+    for (let i = 0; i < pageLabels.length; i++) {
+      const col = i % template.cols;
+      const row = Math.floor(i / template.cols);
+      const x =
+        (template.marginLeft +
+          col * (template.labelWidth + template.gapHorizontal)) *
+        pxPerMm;
+      const y =
+        (template.marginTop +
+          row * (template.labelHeight + template.gapVertical)) *
+        pxPerMm;
+      const w = template.labelWidth * pxPerMm;
+      const h = template.labelHeight * pxPerMm;
+
+      await drawBarcodeLabelOnCanvas(
+        ctx,
+        pageLabels[i],
+        x,
+        y,
+        w,
+        h,
+        pxPerMm,
+        settings,
+        isSmallLabel,
+        true
+      );
+    }
+
+    canvases.push(canvas);
+  }
+
+  return canvases;
+};
+

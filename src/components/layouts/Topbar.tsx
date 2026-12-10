@@ -655,7 +655,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               window.dispatchEvent(new CustomEvent('settings-go-back'))
             }
             aria-label="Go Back"
-            className="lg:hidden h-8 w-8 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 hover:bg-slate-100 dark:bg-neutral-900 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-all duration-200 active:scale-95 shrink-0"
+            className="lg:hidden h-8 w-8 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 hover:bg-slate-100 dark:bg-neutral-900 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-all duration-200 active:scale-95 shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -692,7 +692,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 type="button"
                 onClick={handleToggleKpi}
                 aria-label="Active Session Metrics"
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200 dark:border-zinc-700/80 shadow-xs hover:border-emerald-500/50 cursor-pointer active:scale-95 transition-all select-none backdrop-blur-md"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200 dark:border-zinc-700/80 shadow-xs hover:border-emerald-500/50 cursor-pointer active:scale-95 transition-all select-none backdrop-blur-md"
               >
                 {isMembersPath ? (
                   <>
@@ -1261,7 +1261,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               id="btn-topbar-notifications"
               onClick={handleToggleNotifications}
               aria-label="Toggle notifications"
-              className={`relative h-9 w-9 rounded-xl border transition-all duration-200 flex items-center justify-center cursor-pointer shadow-xs active:scale-95 ${
+              className={`relative h-9 w-9 aspect-square p-0 shrink-0 rounded-full border transition-all duration-200 flex items-center justify-center cursor-pointer shadow-xs active:scale-95 ${
                 isNotificationOpen
                   ? 'bg-blue-600/10 border-blue-500 text-blue-600 dark:bg-white/10 dark:border-white/20 dark:text-white'
                   : unreadBadgeCount > 0
@@ -1269,11 +1269,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                     : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-zinc-800/80 dark:hover:bg-zinc-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-zinc-700/80'
               }`}
             >
-              <Bell
-                className={`w-4 h-4 ${
-                  unreadBadgeCount > 0 ? 'animate-bounce' : ''
-                }`}
-              />
+              <Bell className="w-4 h-4" />
 
               {unreadBadgeCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[8px] font-heading font-black flex items-center justify-center shadow-md border-2 border-white dark:border-[#161920]">
@@ -1294,7 +1290,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           onClick={onMenuClick}
           aria-label="Open Navigation Drawer"
           title="Open Navigation"
-          className="block lg:hidden text-slate-600 dark:text-slate-400 cursor-pointer p-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg transition-colors shrink-0"
+          className="lg:hidden w-9 h-9 aspect-square p-0 flex items-center justify-center text-slate-600 dark:text-slate-400 cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-full transition-colors shrink-0"
         >
           <Menu className="w-5 h-5" />
         </button>

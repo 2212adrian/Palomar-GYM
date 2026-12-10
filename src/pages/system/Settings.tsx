@@ -648,7 +648,7 @@ export default function Settings() {
                 }
                 aria-label="Toggle Light Theme"
                 aria-pressed={theme === 'light'}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
+                className={`w-9 h-9 aspect-square p-0 shrink-0 rounded-full border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
                   theme === 'light'
                     ? 'bg-blue-600 text-white border-blue-500 shadow-[0_0_16px_rgba(37,99,235,0.65)] ring-2 ring-blue-500/35'
                     : 'bg-white dark:bg-zinc-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-zinc-800 shadow-none'
@@ -675,7 +675,7 @@ export default function Settings() {
                 }
                 aria-label="Toggle Standard Heading Font"
                 aria-pressed={isSystemHeadingFont}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
+                className={`w-9 h-9 aspect-square p-0 shrink-0 rounded-full border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
                   isSystemHeadingFont
                     ? 'bg-blue-600 text-white border-blue-500 shadow-[0_0_16px_rgba(37,99,235,0.65)] ring-2 ring-blue-500/35'
                     : 'bg-white dark:bg-zinc-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-zinc-800 shadow-none'
@@ -702,7 +702,7 @@ export default function Settings() {
                 }
                 aria-label="Toggle Battery Saving Mode"
                 aria-pressed={isBatterySaver}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
+                className={`w-9 h-9 aspect-square p-0 shrink-0 rounded-full border flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
                   isBatterySaver
                     ? 'bg-blue-600 text-white border-blue-500 shadow-[0_0_16px_rgba(37,99,235,0.65)] ring-2 ring-blue-500/35'
                     : 'bg-white dark:bg-zinc-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-zinc-800 shadow-none'
@@ -993,7 +993,7 @@ export default function Settings() {
         <div className="fixed bottom-24 xl:bottom-10 left-1/2 -translate-x-1/2 z-200 flex items-center gap-3 animate-slide-up">
           <button
             onClick={handleTriggerChildCancel}
-            className="inline-flex items-center gap-1.5 px-5 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-800 dark:text-slate-200 text-[10px] font-heading tracking-widest uppercase rounded-full shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer border border-slate-200 dark:border-white/5"
+            className="inline-flex items-center gap-1.5 px-5 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-800 dark:text-slate-200 text-[10px] font-heading tracking-widest uppercase rounded-xl shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer border border-slate-200 dark:border-white/5"
           >
             Cancel
           </button>
@@ -1001,7 +1001,7 @@ export default function Settings() {
           <button
             onClick={handleTriggerChildSave}
             disabled={isChildSaving}
-            className="inline-flex items-center gap-2.5 px-6 py-3 bg-(--color-primary) hover:bg-(--color-primary-hover) text-white text-[10px] font-heading tracking-widest uppercase rounded-full shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer border border-blue-500/20"
+            className="inline-flex items-center gap-2.5 px-6 py-3 bg-(--color-primary) hover:bg-(--color-primary-hover) text-white text-[10px] font-heading tracking-widest uppercase rounded-xl shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer border border-blue-500/20"
           >
             {isChildSaving ? (
               <Loader2 className="w-4 h-4 animate-spin" />

@@ -215,7 +215,7 @@ export const UserManagement: React.FC = () => {
       setIsLoadingUsers(true);
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username, email, role, status, avatar_url, created_at')
+        .select('id, username, email, role, status, avatar_url, created_at, updated_at')
         .order('username', { ascending: true });
 
       if (error) throw error;
@@ -778,7 +778,7 @@ export const UserManagement: React.FC = () => {
         );
       if (avatarChanged)
         auditNotes.push(
-          newAvatarPath ? 'Uploaded new profile photo' : 'Removed profile photo'
+          `Avatar: "${editTargetUser.avatar_url ? 'Existing Photo' : 'None'}" -> "${newAvatarPath ? 'New Profile Photo' : 'Removed'}"`
         );
 
       await logAudit(
@@ -1044,6 +1044,7 @@ export const UserManagement: React.FC = () => {
             <div className="w-8 h-8 rounded-full overflow-hidden bg-(--bg-input) flex items-center justify-center text-xs border border-(--border-color) shrink-0">
               <AvatarImage
                 src={u.avatar_url}
+                updatedAt={u.updated_at || u.created_at}
                 title={`Zoom ${u.username || 'User'}'s photo`}
                 onImageClick={(resolvedUrl) =>
                   setZoomImage({
@@ -1289,7 +1290,7 @@ export const UserManagement: React.FC = () => {
                 onClick={() => handleOpenEditProfile(u)}
                 title={`Edit profile picture & username for ${u.username}`}
                 aria-label={`Edit profile for ${u.username}`}
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/60 hover:bg-blue-500/10 hover:border-blue-500/30 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95"
+                className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/60 hover:bg-blue-500/10 hover:border-blue-500/30 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 shrink-0"
               >
                 <Edit3 className="w-3.5 h-3.5" />
               </button>
@@ -1306,7 +1307,7 @@ export const UserManagement: React.FC = () => {
                   : `Send password reset email to ${u.email}`
               }
               aria-label={`Send password reset to ${u.username}`}
-              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all shadow-xs active:scale-95 ${
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all shadow-xs active:scale-95 shrink-0 ${
                 isNoEmailAccount
                   ? 'border-slate-200 dark:border-slate-800/40 bg-slate-50 dark:bg-transparent text-slate-400 dark:text-slate-600 opacity-40 cursor-not-allowed'
                   : 'border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/60 hover:bg-emerald-500/10 hover:border-emerald-500/30 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer disabled:opacity-50'
@@ -1323,14 +1324,14 @@ export const UserManagement: React.FC = () => {
             {isTargetSuperAdmin ? (
               <div
                 title="Superadmin account protected"
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800/40 bg-slate-50 dark:bg-transparent text-slate-400 dark:text-slate-600 opacity-40 flex items-center justify-center cursor-not-allowed"
+                className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-800/40 bg-slate-50 dark:bg-transparent text-slate-400 dark:text-slate-600 opacity-40 flex items-center justify-center cursor-not-allowed shrink-0"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
               </div>
             ) : isProtectedAdmin ? (
               <div
                 title="Admin accounts can only be deleted by the Superadmin"
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800/40 bg-slate-50 dark:bg-transparent text-slate-400 dark:text-slate-600 opacity-40 flex items-center justify-center cursor-not-allowed"
+                className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-800/40 bg-slate-50 dark:bg-transparent text-slate-400 dark:text-slate-600 opacity-40 flex items-center justify-center cursor-not-allowed shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </div>
@@ -1341,7 +1342,7 @@ export const UserManagement: React.FC = () => {
                 disabled={isDeletingUser === u.id}
                 title={`Delete user account ${u.username}`}
                 aria-label={`Delete user account ${u.username}`}
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/60 hover:bg-rose-500/10 hover:border-rose-500/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-500 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+                className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/60 hover:bg-rose-500/10 hover:border-rose-500/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-500 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50 shrink-0"
               >
                 {isDeletingUser === u.id ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
@@ -1535,6 +1536,7 @@ export const UserManagement: React.FC = () => {
                     <div className="w-10 h-10 rounded-full overflow-hidden bg-(--bg-input) flex items-center justify-center text-xs border border-(--border-color) shrink-0">
                       <AvatarImage
                         src={u.avatar_url}
+                        updatedAt={u.updated_at || u.created_at}
                         title={`Zoom ${u.username || 'User'}'s photo`}
                         onImageClick={(resolvedUrl) =>
                           setZoomImage({
@@ -1791,6 +1793,7 @@ export const UserManagement: React.FC = () => {
               ) : editTargetUser?.avatar_url && !removeExistingAvatar ? (
                 <AvatarImage
                   src={editTargetUser.avatar_url}
+                  updatedAt={editTargetUser.updated_at || editTargetUser.created_at}
                   title="Click to inspect photo"
                   onImageClick={(resolvedUrl) =>
                     setZoomImage({
@@ -2115,7 +2118,7 @@ export const UserManagement: React.FC = () => {
                     type="button"
                     onClick={generateRandomPassword}
                     title="Generate secure password"
-                    className="p-1 rounded-md text-slate-400 hover:text-blue-500 cursor-pointer"
+                    className="w-7 h-7 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-blue-500 cursor-pointer transition-colors"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                   </button>
@@ -2123,7 +2126,7 @@ export const UserManagement: React.FC = () => {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     title={showPassword ? 'Hide password' : 'Show password'}
-                    className="p-1 rounded-md text-slate-400 hover:text-(--color-text) cursor-pointer"
+                    className="w-7 h-7 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-(--color-text) cursor-pointer transition-colors"
                   >
                     {showPassword ? (
                       <EyeOff className="w-3.5 h-3.5" />
@@ -2379,6 +2382,7 @@ export const UserManagement: React.FC = () => {
                   <div className="w-16 h-16 rounded-2xl overflow-hidden bg-(--bg-input) border border-(--border-color) flex items-center justify-center shrink-0 shadow-xs">
                     <AvatarImage
                       src={u.avatar_url}
+                      updatedAt={u.updated_at || u.created_at}
                       title="Click to inspect & zoom profile image"
                       onImageClick={(resolvedUrl) =>
                         setZoomImage({
@@ -2530,7 +2534,7 @@ export const UserManagement: React.FC = () => {
                       onClick={() => fetchUserAuditLogs(u)}
                       disabled={isLoadingUserLogs}
                       title="Refresh user audit logs"
-                      className="p-1.5 rounded-lg border border-(--border-color) bg-(--bg-page) text-slate-400 hover:text-(--color-text) cursor-pointer disabled:opacity-50"
+                      className="w-8 h-8 flex items-center justify-center rounded-full border border-(--border-color) bg-(--bg-page) text-slate-400 hover:text-(--color-text) cursor-pointer disabled:opacity-50 shrink-0"
                     >
                       <RefreshCw
                         className={`w-3.5 h-3.5 ${isLoadingUserLogs ? 'animate-spin' : ''}`}

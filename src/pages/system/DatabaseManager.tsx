@@ -980,7 +980,7 @@ export const DatabaseManager: React.FC = () => {
                     ? 'Protected: Cannot delete an active OPEN cash session'
                     : 'Delete closed session & cascade remove its cash_transactions'
                 }
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
               >
                 {isOpen ? (
                   <Lock className="w-3.5 h-3.5 text-amber-500" />
@@ -1090,7 +1090,7 @@ export const DatabaseManager: React.FC = () => {
                     ? 'Protected: Cannot delete transactions in an active OPEN cash session'
                     : 'Delete cash transaction'
                 }
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
               >
                 {isOpenSession ? (
                   <Lock className="w-3.5 h-3.5 text-amber-500" />

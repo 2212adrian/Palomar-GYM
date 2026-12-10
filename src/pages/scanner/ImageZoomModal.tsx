@@ -131,7 +131,7 @@ export const ImageZoomModal: React.FC<ImageZoomModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-95"
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-95 shrink-0"
               title="Close (Esc)"
             >
               <X className="w-5 h-5" />
@@ -168,7 +168,7 @@ export const ImageZoomModal: React.FC<ImageZoomModalProps> = ({
             type="button"
             onClick={handleZoomOut}
             disabled={scale <= 0.8}
-            className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 text-white transition-all cursor-pointer active:scale-95 flex items-center gap-1 text-xs font-bold"
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center text-xs font-bold shrink-0"
             title="Zoom Out (-)"
           >
             <ZoomOut className="w-4 h-4" />
@@ -188,7 +188,7 @@ export const ImageZoomModal: React.FC<ImageZoomModalProps> = ({
             type="button"
             onClick={handleZoomIn}
             disabled={scale >= 4}
-            className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-30 text-white transition-all cursor-pointer active:scale-95 flex items-center gap-1 text-xs font-bold"
+            className="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-500 disabled:opacity-30 text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center text-xs font-bold shrink-0"
             title="Zoom In (+)"
           >
             <ZoomIn className="w-4 h-4" />

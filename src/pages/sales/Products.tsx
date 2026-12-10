@@ -26,8 +26,8 @@ import { useModalDraftStore } from '../../stores/useModalDraftStore';
 import { stagePendingTransaction } from '../../lib/offlineVault';
 import {
   getCachedImageUrl,
-  getCachedImageUrlSync,
   prefetchProductImages,
+  useCachedImage,
 } from '../../lib/cacheUtils';
 // Component imports
 import { BarcodeComponent } from './components/BarcodeComponent';
@@ -111,6 +111,7 @@ interface ProductDiff {
 
 interface ProductImageProps {
   src?: string | null;
+  updatedAt?: string | number | null;
   alt: string;
   className?: string;
   fallbackLetter?: string;
@@ -119,50 +120,18 @@ interface ProductImageProps {
 
 const ProductImage: React.FC<ProductImageProps> = ({
   src,
+  updatedAt,
   alt,
   className = '',
   fallbackLetter,
   fallbackClassName = '',
 }) => {
-  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() => {
-    if (!src) return null;
-    const trimmed = src.trim();
-    if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
-    return getCachedImageUrlSync(trimmed) || trimmed;
-  });
+  const resolvedSrc = useCachedImage(src, updatedAt);
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    let isCancelled = false;
     setHasError(false);
-
-    if (!src || !src.trim()) {
-      setResolvedSrc(null);
-      return;
-    }
-
-    const trimmed = src.trim();
-    if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
-      setResolvedSrc(trimmed);
-      return;
-    }
-
-    const cachedSync = getCachedImageUrlSync(trimmed);
-    if (cachedSync) {
-      setResolvedSrc(cachedSync);
-      return;
-    }
-
-    getCachedImageUrl(trimmed).then((cached) => {
-      if (!isCancelled && cached) {
-        setResolvedSrc(cached);
-      }
-    });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [src]);
+  }, [src, updatedAt]);
 
   if (!resolvedSrc || hasError) {
     return (
@@ -474,10 +443,15 @@ export const Products: React.FC<ProductsProps> = ({
       .fetchNotifications(user?.email, profile?.role, false);
   }, [stats, user?.email, profile?.role]);
 
-  // Eagerly pre-cache product images for offline persistence
+  // Eagerly pre-cache product images for offline persistence with updated_at tracking
   useEffect(() => {
     if (products.length > 0) {
-      prefetchProductImages(products.map((p) => p.image_url)).catch(() => {});
+      prefetchProductImages(
+        products.map((p) => ({
+          url: p.image_url,
+          updatedAt: p.updated_at || p.created_at,
+        }))
+      ).catch(() => {});
     }
   }, [products]);
 
@@ -763,7 +737,7 @@ export const Products: React.FC<ProductsProps> = ({
         .getPublicUrl(fileName);
 
       setFormImageUrl(urlData.publicUrl);
-      getCachedImageUrl(urlData.publicUrl).catch(() => {});
+      getCachedImageUrl(urlData.publicUrl, new Date().toISOString()).catch(() => {});
       toast.success(`Image processed successfully.`);
     } catch {
       toast.error('Image upload failed.');
@@ -1719,6 +1693,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
           <div className="flex items-center gap-3 py-1">
             <ProductImage
               src={item.image_url}
+              updatedAt={item.updated_at || item.created_at}
               alt={item.product_name}
               className={`w-12 h-12 rounded-xl object-cover border border-(--border-color) shrink-0 ${
                 item.status === 'Inactive' || isDeleted
@@ -1954,7 +1929,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                   setSelectedProductIds([item.id]);
                   setShowRestockModal(true);
                 }}
-                className="flex items-center justify-center h-8 w-8 rounded-xl border transition-all duration-200 cursor-pointer shadow-xs active:scale-95 shrink-0 bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 dark:hover:bg-emerald-600 dark:hover:text-white"
+                className="flex items-center justify-center h-8 w-8 aspect-square p-0 rounded-full border transition-all duration-200 cursor-pointer shadow-xs active:scale-95 shrink-0 bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 dark:hover:bg-emerald-600 dark:hover:text-white"
                 title="Restock Product"
               >
                 <Boxes className="w-3.5 h-3.5" />
@@ -1964,7 +1939,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
             {/* Edit Button */}
             <button
               onClick={() => handleEditClick(item)}
-              className="flex items-center justify-center h-8 w-8 rounded-xl border transition-all duration-200 cursor-pointer shadow-xs active:scale-95 shrink-0
+              className="flex items-center justify-center h-8 w-8 aspect-square p-0 rounded-full border transition-all duration-200 cursor-pointer shadow-xs active:scale-95 shrink-0
     bg-slate-100 text-slate-700 border-slate-200 hover:bg-(--color-primary) hover:text-white hover:border-(--color-primary)
     dark:bg-[#1e232d] dark:text-slate-200 dark:border-white/10 dark:hover:bg-(--color-primary) dark:hover:text-white dark:hover:border-(--color-primary)"
               title="Edit Product"
@@ -1975,7 +1950,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
             {/* Delete Button */}
             <button
               onClick={() => setDeleteConfirmId(item.id)}
-              className="flex items-center justify-center h-8 w-8 rounded-xl border transition-all duration-200 cursor-pointer shadow-xs active:scale-95 shrink-0
+              className="flex items-center justify-center h-8 w-8 aspect-square p-0 rounded-full border transition-all duration-200 cursor-pointer shadow-xs active:scale-95 shrink-0
     bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600
     dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20 dark:hover:bg-rose-600 dark:hover:text-white dark:hover:border-rose-600"
               title="Delete Product"
@@ -2037,7 +2012,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-(--color-text) cursor-pointer p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-[#161920] transition-colors"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-slate-400 hover:text-(--color-text) cursor-pointer rounded-full hover:bg-slate-200 dark:hover:bg-[#161920] transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -2127,6 +2102,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                         <div className="w-12 h-12 sm:w-14 sm:h-14 aspect-square rounded-xl overflow-hidden shrink-0 border border-slate-200 dark:border-white/10 bg-slate-100 flex items-center justify-center shadow-xs">
                           <ProductImage
                             src={singleSelected.image_url}
+                            updatedAt={singleSelected.updated_at || singleSelected.created_at}
                             alt={singleSelected.product_name}
                             className="w-full h-full object-cover"
                             fallbackLetter={singleSelected.product_name[0]}
@@ -2367,6 +2343,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                         <div className="relative shrink-0 w-14 h-14 rounded-2xl overflow-hidden select-none border border-(--border-color)">
                           <ProductImage
                             src={product.image_url}
+                            updatedAt={product.updated_at || product.created_at}
                             alt={product.product_name}
                             className={`w-full h-full object-cover shrink-0 ${
                               isHidden || isDeleted ? 'grayscale opacity-65' : ''
@@ -2627,6 +2604,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                   <div className="p-4 bg-slate-100 dark:bg-[#1e232d] border border-(--border-color) rounded-2xl flex items-center gap-4 text-left shadow-inner">
                     <ProductImage
                       src={productToDelete.image_url}
+                      updatedAt={productToDelete.updated_at || productToDelete.created_at}
                       alt={productToDelete.product_name}
                       className="w-16 h-16 rounded-xl object-cover border border-(--border-color) shadow-sm shrink-0"
                       fallbackLetter={productToDelete.product_name[0]}
@@ -2751,6 +2729,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                     >
                       <ProductImage
                         src={productToDelete.image_url}
+                        updatedAt={productToDelete.updated_at || productToDelete.created_at}
                         alt={productToDelete.product_name}
                         className="w-12 h-12 rounded-xl object-cover border border-(--border-color) shadow-sm shrink-0"
                         fallbackLetter={productToDelete.product_name[0]}
@@ -2818,7 +2797,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
               <button
                 type="button"
                 onClick={() => setBarcodeModalProduct(null)}
-                className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="absolute top-4 right-4 w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                 title="Close"
               >
                 <X className="w-5 h-5" />
@@ -2966,7 +2945,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                 <button
                   type="button"
                   onClick={() => setShowRecoveryModal(true)}
-                  className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                  className="w-9 h-9 aspect-square p-0 shrink-0 rounded-full bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
                   title="Recycle Bin"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -2977,7 +2956,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                 <button
                   type="button"
                   onClick={() => setShowStockMovementModal(true)}
-                  className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                  className="w-9 h-9 aspect-square p-0 shrink-0 rounded-full bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
                   title="Stock Movements"
                 >
                   <Boxes className="w-4 h-4" />
@@ -2987,7 +2966,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
               <button
                 type="button"
                 onClick={() => setShowPrintModal(true)}
-                className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 border border-blue-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                className="w-9 h-9 aspect-square p-0 shrink-0 rounded-full bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 border border-blue-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
                 title="Print Sheet Labels"
               >
                 <Printer className="w-4 h-4" />
@@ -2997,7 +2976,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                 <button
                   type="button"
                   onClick={handleCreateClick}
-                  className="h-9 px-3 rounded-xl bg-(--color-primary) hover:bg-(--color-primary-hover) text-white flex items-center justify-center gap-1 text-xs font-heading font-bold uppercase tracking-wider shadow-md border border-white/10 cursor-pointer active:scale-95 transition-transform"
+                  className="w-9 h-9 xs:w-auto xs:px-3 rounded-full xs:rounded-xl bg-(--color-primary) hover:bg-(--color-primary-hover) text-white flex items-center justify-center gap-1 text-xs font-heading font-bold uppercase tracking-wider shadow-md border border-white/10 cursor-pointer active:scale-95 transition-transform shrink-0"
                   title="Add New Item"
                 >
                   <Plus className="w-4 h-4" />

@@ -1852,7 +1852,7 @@ export const Login: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowPassword((p) => !p)}
-                className="field-visibility-toggle cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded transition-colors"
+                className="field-visibility-toggle cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-7 h-7 flex items-center justify-center rounded-full transition-colors"
                 aria-label="Toggle password visibility"
               >
                 {showPassword ? (
@@ -2469,7 +2469,7 @@ export const Login: React.FC = () => {
           {/* Theme Toggle Switch */}
           <button
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className={`absolute top-4 right-4 z-[200] flex items-center gap-2.5 bg-white/80 dark:bg-neutral-900/80 border border-slate-200/80 dark:border-white/10 rounded-full px-3.5 py-2 shadow-lg backdrop-blur-xl cursor-pointer hover:opacity-95 transition-all duration-700 ease-out select-none pointer-events-auto ${
+            className={`absolute top-4 right-4 z-[200] flex items-center gap-2.5 bg-white/80 dark:bg-neutral-900/80 border border-slate-200/80 dark:border-white/10 rounded-xl px-3.5 py-2 shadow-lg backdrop-blur-xl cursor-pointer hover:opacity-95 transition-all duration-700 ease-out select-none pointer-events-auto ${
               isLoggingIn
                 ? 'opacity-0 translate-y-4 pointer-events-none'
                 : isReady
@@ -2748,7 +2748,7 @@ export const Login: React.FC = () => {
                 disabled={isPreview}
                 aria-disabled={isPreview}
                 tabIndex={isPreview ? -1 : 0}
-                className={`group flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/85 dark:bg-[#161920]/90 border border-slate-200/90 dark:border-white/10 shadow-lg backdrop-blur-xl transition-all duration-300 transform text-slate-800 dark:text-slate-200 select-none ${
+                className={`group flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-white/85 dark:bg-[#161920]/90 border border-slate-200/90 dark:border-white/10 shadow-lg backdrop-blur-xl transition-all duration-300 transform text-slate-800 dark:text-slate-200 select-none ${
                   isPreview
                     ? 'pointer-events-none opacity-40 saturate-0 cursor-not-allowed'
                     : 'pointer-events-auto hover:shadow-xl dark:shadow-blue-950/20 hover:-translate-y-0.5 active:translate-y-0 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer'
@@ -2835,7 +2835,7 @@ export const Login: React.FC = () => {
               <button
                 type="button"
                 onClick={closeGreetingAndProceed}
-                className="absolute top-3.5 right-3.5 z-20 p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 transition-all cursor-pointer"
+                className="absolute top-3.5 right-3.5 z-20 w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 transition-all cursor-pointer shrink-0"
                 aria-label="Close and enter dashboard"
               >
                 <X className="w-4 h-4" />

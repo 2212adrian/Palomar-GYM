@@ -31,6 +31,7 @@ import {
   printHtmlInHiddenFrame,
   sanitizeFilterValue,
 } from '../../lib/securityUtils';
+import { CachedImg } from '../common/CachedImg';
 
 export interface ReceiptItem {
   productName: string;
@@ -1842,8 +1843,9 @@ if (effectiveCardFee > 0)
 
         {/* Store Branding Header */}
         <div className="text-center pt-1 pb-0.5 space-y-1">
-          <img
+          <CachedImg
             src={gymLogo}
+            updatedAt={(gymProfile as any)?.updated_at}
             alt="Gym Logo"
             className="receipt-logo mx-auto w-10 h-10 object-contain block mb-1"
           />
@@ -2121,7 +2123,8 @@ if (effectiveCardFee > 0)
             <button
               type="button"
               onClick={onClose}
-              className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-[var(--color-text)] hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer z-50"
+              aria-label="Close official receipt"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-[var(--color-text)] hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer z-50"
             >
               <X className="w-4 h-4" />
             </button>
@@ -2216,7 +2219,8 @@ if (effectiveCardFee > 0)
             <button
               type="button"
               onClick={() => setIsPreviewOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-[var(--color-text)] hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer z-50"
+              aria-label="Close receipt preview"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-[var(--color-text)] hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer z-50"
             >
               <X className="w-4 h-4" />
             </button>

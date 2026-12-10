@@ -438,9 +438,12 @@ body,
 
 .field-visibility-toggle {
   position: absolute;
-  right: 12px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
   color: #a9b5ca;
   background: transparent;
   border: none;
@@ -448,6 +451,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .field-visibility-toggle:hover {
@@ -973,13 +977,6 @@ html.is-capacitor [contenteditable='true'] {
 .font-mono,
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 1023px) {
-  button[aria-label],
-  [role="button"] {
-    min-height: 40px;
-  }
 }
 
 /* ==========================================================

@@ -7,6 +7,7 @@ import { Eye, Trash2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { supabase } from '../../../lib/supabase/client';
 import { logAudit } from '../../../lib/supabase/audit';
+import { AuditDiffDetails } from '../../../components/common/AuditDiffDetails';
 
 interface AuditLogsManagerProps {
   auditLogsList: any[];
@@ -118,9 +119,9 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
       key: 'details',
       header: 'Event Context & Payload',
       render: (item) => (
-        <span className="text-xs text-slate-600 dark:text-slate-300 max-w-sm sm:max-w-md break-words leading-snug block text-left">
-          {item.details || 'System event recorded.'}
-        </span>
+        <div className="text-xs text-slate-600 dark:text-slate-300 max-w-sm sm:max-w-md break-words leading-snug block text-left">
+          <AuditDiffDetails details={item.details} />
+        </div>
       ),
     },
     {
@@ -149,7 +150,7 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
           <button
             type="button"
             onClick={() => setSelectedLog(item)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
             title="View Details"
           >
             <Eye className="w-3.5 h-3.5" />
@@ -157,7 +158,7 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
           <button
             type="button"
             onClick={() => setDeleteTarget(item)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 cursor-pointer"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 cursor-pointer shrink-0"
             title="Delete Log"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -223,8 +224,10 @@ export const AuditLogsManager: React.FC<AuditLogsManagerProps> = ({
               <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
                 Payload Context
               </span>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 font-mono text-[11px] leading-relaxed whitespace-pre-wrap select-all">
-                {selectedLog.details || 'No extended details.'}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 text-xs leading-relaxed select-all">
+                <AuditDiffDetails
+                  details={selectedLog.details || 'No extended details.'}
+                />
               </div>
             </div>
 

@@ -1083,7 +1083,7 @@ export const CashManagementPage: React.FC = () => {
                       setMobileHistoryPage((prev) => Math.max(prev - 1, 1))
                     }
                     disabled={mobileHistoryPage === 1}
-                    className="p-2 border border-slate-200/80 dark:border-white/10 dark:bg-[#161920] rounded-lg hover:bg-slate-100 dark:hover:bg-[#1e232d] text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center border border-slate-200/80 dark:border-white/10 dark:bg-[#161920] rounded-full hover:bg-slate-100 dark:hover:bg-[#1e232d] text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer shrink-0"
                     aria-label="Previous page"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
@@ -1112,7 +1112,7 @@ export const CashManagementPage: React.FC = () => {
                       )
                     }
                     disabled={mobileHistoryPage === totalMobilePages}
-                    className="p-2 border border-slate-200/80 dark:border-white/10 dark:bg-[#161920] rounded-lg hover:bg-slate-100 dark:hover:bg-[#1e232d] text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center border border-slate-200/80 dark:border-white/10 dark:bg-[#161920] rounded-full hover:bg-slate-100 dark:hover:bg-[#1e232d] text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer shrink-0"
                     aria-label="Next page"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />

@@ -143,9 +143,49 @@ export const SalesManager: React.FC<SalesManagerProps> = ({
       if (error) throw error;
 
       toast.success('Sale updated successfully');
+      const prevItemsSummary =
+        editingSale.parsed_items && editingSale.parsed_items.length > 0
+          ? editingSale.parsed_items
+              .map(
+                (it: any) =>
+                  `${Number(it.quantity || 1)}x ${it.productName || it.product_name || 'Item'}`
+              )
+              .join(', ')
+          : editingSale.product_name || 'None';
+      const changes: string[] = [];
+      if (prevItemsSummary !== productSummary) {
+        changes.push(`Items: "${prevItemsSummary}" -> "${productSummary}"`);
+      }
+      if (String(editingSale.payment_method || '') !== paymentMethod) {
+        changes.push(
+          `Method: "${editingSale.payment_method || 'Cash'}" -> "${paymentMethod}"`
+        );
+      }
+      if (Number(editingSale.total_amount || 0) !== Number(totalAmount)) {
+        changes.push(
+          `Total: ₱${Number(editingSale.total_amount || 0).toFixed(2)} -> ₱${Number(totalAmount).toFixed(2)}`
+        );
+      }
+      if (
+        Number(editingSale.amount_received || editingSale.total_amount || 0) !==
+        Number(amountReceived)
+      ) {
+        changes.push(
+          `Received: ₱${Number(editingSale.amount_received || editingSale.total_amount || 0).toFixed(2)} -> ₱${Number(amountReceived).toFixed(2)}`
+        );
+      }
+      const prevRef = String(editingSale.reference_number || 'None');
+      const nextRef = String(referenceNo.trim() || 'None');
+      if (prevRef !== nextRef) {
+        changes.push(`Reference: "${prevRef}" -> "${nextRef}"`);
+      }
+      const diffSummary =
+        changes.length > 0
+          ? changes.join(', ')
+          : `${productSummary} (₱${Number(totalAmount).toFixed(2)})`;
       await logAudit(
         'SUPERADMIN_SALE_EDIT',
-        `SuperAdmin updated sale ${editingSale.id}: ${productSummary} (₱${totalAmount})`,
+        `SuperAdmin updated sale ${editingSale.id}: ${diffSummary}`,
         editingSale.id
       );
 
@@ -284,7 +324,7 @@ export const SalesManager: React.FC<SalesManagerProps> = ({
           <button
             type="button"
             onClick={() => handleOpenEditModal(item)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-neutral-800 text-blue-600 dark:text-blue-400 cursor-pointer"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-neutral-800 text-blue-600 dark:text-blue-400 cursor-pointer shrink-0"
             title="Edit Multi-Product Sale"
           >
             <Edit2 className="w-3.5 h-3.5" />
@@ -292,7 +332,7 @@ export const SalesManager: React.FC<SalesManagerProps> = ({
           <button
             type="button"
             onClick={() => setDeleteCandidate(item)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 cursor-pointer"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 cursor-pointer shrink-0"
             title="Hard Delete Permanently"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -422,7 +462,7 @@ export const SalesManager: React.FC<SalesManagerProps> = ({
                   <button
                     type="button"
                     onClick={() => removeItemRow(idx)}
-                    className="p-1 mt-3.5 text-slate-400 hover:text-red-500 cursor-pointer"
+                    className="w-7 h-7 flex items-center justify-center mt-3.5 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-500 cursor-pointer shrink-0 transition-colors"
                     title="Remove item"
                   >
                     <X className="w-4 h-4" />

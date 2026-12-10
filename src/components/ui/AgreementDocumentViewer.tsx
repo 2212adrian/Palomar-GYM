@@ -236,7 +236,7 @@ export const AgreementDocumentViewer: React.FC<
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl bg-slate-200 dark:bg-neutral-800 hover:bg-slate-300 dark:hover:bg-neutral-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer border border-slate-300 dark:border-neutral-700"
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-slate-200 dark:bg-neutral-800 hover:bg-slate-300 dark:hover:bg-neutral-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer border border-slate-300 dark:border-neutral-700"
                 title="Close"
               >
                 <X className="w-4 h-4" />
@@ -736,7 +736,7 @@ const RolesAndRulesContent: React.FC<{ profile: LiveGymLegalProfile }> = ({
           (scan online registration QR/codes or register walk-in customers with no
           phone), Camera Scanner, and Incident Reports (submit reports and
           edit/delete only own Unread reports). Staff cannot access Member List
-          directory editing, Product inventory/pricing, Dashboard Revenue Summary,
+          directory editing, Product inventory/pricing, Dashboard Summary &amp; Reports,
           User Management, Audit Logs, Recycle Bin restoration, or SuperAdmin
           database tools.
         </p>
@@ -762,7 +762,7 @@ const RolesAndRulesContent: React.FC<{ profile: LiveGymLegalProfile }> = ({
           control over Cash Drawer Sessions (open with starting float, approve or
           reject staff cash requests, count and close shifts), Product inventory &amp;
           restocking, Member Directory management &amp; QR card issuance/revocation,
-          Dashboard Revenue Summary &amp; Goals, Official Reports Export Hub,
+          Dashboard Summary &amp; Reports &amp; Goals, Official Reports Export Hub,
           Incident Report review/archiving (including 30-day retention tracking),
           User Management (Staff accounts), Audit Logs, and Recycle Bin recovery.
           Admins cannot access SuperAdmin-only Database Backup, Database Manager,

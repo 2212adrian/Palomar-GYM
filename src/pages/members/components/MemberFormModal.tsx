@@ -89,7 +89,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-neutral-900 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-neutral-900 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -149,7 +149,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFormMemberId(generateMemberId())}
-                className="px-3 border border-slate-200 dark:border-white/10 rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800 text-slate-500 cursor-pointer bg-transparent"
+                className="w-10 h-10 flex items-center justify-center border border-slate-200 dark:border-white/10 rounded-full hover:bg-slate-200 dark:hover:bg-neutral-800 text-slate-500 cursor-pointer bg-transparent shrink-0"
                 title="Regenerate ID"
               >
                 <RotateCcw className="w-4 h-4" />

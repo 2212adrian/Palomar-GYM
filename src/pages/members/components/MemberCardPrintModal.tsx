@@ -23,7 +23,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
+  Image as ImageIcon,
+  FileArchive,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import type { Member, Subscription, MemberCard } from '../../../types/members';
 import {
   subscriptionService,
@@ -35,7 +38,14 @@ import { saveAs } from 'file-saver';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { logAudit } from '../../../lib/supabase/audit';
 import cardTemplateImg from '../../../assets/Member-Card-Template.webp';
+import { generateOfflineQrDataUrl } from '../../../components/ui/OfficialReceipt';
+import {
+  canvasToJpegBytes,
+  exportJpegBundle,
+  sanitizeArchiveEntryName,
+} from '../../../lib/zipArchive';
 
 export type CardFormatType = 'qr_digital' | 'manual_template';
 
@@ -164,7 +174,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
   const [showUnpaidConfirmModal, setShowUnpaidConfirmModal] =
     useState<boolean>(false);
   const [pendingAction, setPendingAction] = useState<
-    'print' | 'download' | null
+    'print' | 'download' | 'jpeg_single' | 'jpeg_zip' | null
   >(null);
 
   // Unpaid members are locked unless allowUnpaidPrinting is checked
@@ -203,6 +213,9 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
   const [activeMobileTab, setActiveMobileTab] = useState<
     'configure' | 'preview'
   >('configure');
+  const [jpegScope, setJpegScope] = useState<'cards' | 'sheets'>('cards');
+  const previewViewportRef = useRef<HTMLDivElement>(null);
+  const [previewFitScale, setPreviewFitScale] = useState<number>(1);
 
   const [isExpiryConfigOpen, setIsExpiryConfigOpen] = useState(false);
   const issueDate = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -308,14 +321,35 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
   const totalPagesRequired =
     Math.ceil(effectiveCardsList.length / template.cardsPerPage) || 1;
 
-  const zoomFactor = zoom / 100;
+  const MM_TO_CSS_PX = 96 / 25.4;
   const paperWidthMm = LETTER_PAPER.width;
   const paperHeightMm = LETTER_PAPER.height;
+  const paperWidthPx = paperWidthMm * MM_TO_CSS_PX;
+  const paperHeightPx = paperHeightMm * MM_TO_CSS_PX;
 
-  const scaledWidthMm = paperWidthMm * zoomFactor;
-  const scaledHeightMm =
-    paperHeightMm * totalPagesRequired * zoomFactor +
-    20 * totalPagesRequired * zoomFactor;
+  useEffect(() => {
+    const el = previewViewportRef.current;
+    if (!el) return;
+
+    const updateFitScale = () => {
+      const availableW = el.clientWidth - 16;
+      if (availableW > 40) {
+        setPreviewFitScale(Math.min(1, availableW / paperWidthPx));
+      }
+    };
+
+    updateFitScale();
+    const ro = new ResizeObserver(updateFitScale);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeMobileTab, paperWidthPx]);
+
+  const zoomFactor = zoom / 100;
+  const effectiveScale = previewFitScale * zoomFactor;
+  const scaledWidthPx = paperWidthPx * effectiveScale;
+  const scaledHeightPx =
+    (paperHeightPx * totalPagesRequired + 24 * totalPagesRequired) *
+    effectiveScale;
 
   const applyPresetDays = (days: number) => {
     setOverrideDates(true);
@@ -415,27 +449,296 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
     }
   };
 
+  const loadBase64Image = async (url: string): Promise<HTMLImageElement> => {
+    if (url.startsWith('data:')) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+    const response = await fetch(url);
+    const blob = await response.blob();
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+  };
+
+  const drawMemberCardOnCanvas = async (
+    ctx: CanvasRenderingContext2D,
+    m: Member,
+    cardX: number,
+    cardY: number,
+    cardW: number,
+    cardH: number,
+    scale: number,
+    cardTemplateImgObj: HTMLImageElement
+  ) => {
+    if (cardFormat === 'manual_template') {
+      ctx.save();
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(cardX, cardY, cardW, cardH, 3.5 * scale);
+      else ctx.rect(cardX, cardY, cardW, cardH);
+      ctx.clip();
+      ctx.drawImage(cardTemplateImgObj, cardX, cardY, cardW, cardH);
+      ctx.restore();
+      return;
+    }
+
+    const sub = getMemberSub(m.member_id);
+    const activeSubExp = sub?.end_date
+      ? new Date(sub.end_date).toISOString().split('T')[0]
+      : 'NO ACTIVE PLAN';
+    const finalExpDate = overrideDates
+      ? customExpireDate
+      : sub?.end_date
+        ? activeSubExp
+        : customExpireDate;
+    const isExp = new Date(finalExpDate) < new Date();
+
+    const qrPayload = getMemberQrUuid(m.member_id);
+    const qrDataUrl = generateOfflineQrDataUrl(qrPayload, 260);
+    const qrImgObj = await loadBase64Image(qrDataUrl);
+
+    ctx.save();
+
+    // Black Card Background
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cardX, cardY, cardW, cardH, 3.5 * scale);
+    else ctx.rect(cardX, cardY, cardW, cardH);
+    ctx.fill();
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.lineWidth = 1 * scale;
+    ctx.stroke();
+
+    // Header Title
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 ${Math.round(3.3 * scale)}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('WOLF PALOMAR GYM', cardX + cardW / 2, cardY + 5.2 * scale);
+
+    // Header Blue Accent Line
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(
+      cardX + cardW * 0.04,
+      cardY + 6.8 * scale,
+      cardW * 0.92,
+      0.35 * scale
+    );
+
+    // Subtitle (MUAYTHAI BOXING)
+    ctx.fillStyle = '#3b82f6';
+    ctx.font = `900 ${Math.round(2.7 * scale)}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('MUAYTHAI BOXING', cardX + cardW / 2, cardY + 10.2 * scale);
+
+    // Address & Contact
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `600 ${Math.round(1.5 * scale)}px Arial, sans-serif`;
+    ctx.fillText(
+      '6B Judge A. Roldan St., Navotas City, Metro Manila',
+      cardX + cardW / 2,
+      cardY + 12.3 * scale
+    );
+    ctx.fillText(
+      '09098893819 / 09054380792',
+      cardX + cardW / 2,
+      cardY + 14.1 * scale
+    );
+
+    // QR Code Box
+    const qrSize = 22 * scale;
+    const qrX = cardX + 3.5 * scale;
+    const qrY = cardY + 16.5 * scale;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(qrX, qrY, qrSize, qrSize, 2 * scale);
+    else ctx.rect(qrX, qrY, qrSize, qrSize);
+    ctx.fill();
+
+    if (isExp) ctx.globalAlpha = 0.25;
+    ctx.drawImage(
+      qrImgObj,
+      qrX + 1.5 * scale,
+      qrY + 1.5 * scale,
+      qrSize - 3 * scale,
+      qrSize - 3 * scale
+    );
+    ctx.globalAlpha = 1.0;
+
+    if (isExp) {
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.85)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(qrX, qrY, qrSize, qrSize, 2 * scale);
+      else ctx.rect(qrX, qrY, qrSize, qrSize);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.round(1.8 * scale)}px Arial, sans-serif`;
+      ctx.fillText(
+        'EXPIRED',
+        qrX + qrSize / 2,
+        qrY + qrSize / 2 - 0.5 * scale
+      );
+      ctx.fillText('BADGE', qrX + qrSize / 2, qrY + qrSize / 2 + 2 * scale);
+    }
+
+    // Details Section
+    const detailsX = qrX + qrSize + 3 * scale;
+    const detailsY = cardY + 16.5 * scale;
+    const detailsW = cardX + cardW - detailsX - 3.5 * scale;
+
+    ctx.textAlign = 'left';
+
+    // FULL NAME
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(1.6 * scale)}px Arial, sans-serif`;
+    ctx.fillText('FULL NAME', detailsX, detailsY + 1.8 * scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    if (ctx.roundRect)
+      ctx.roundRect(
+        detailsX,
+        detailsY + 2.5 * scale,
+        detailsW,
+        5.2 * scale,
+        1 * scale
+      );
+    else ctx.rect(detailsX, detailsY + 2.5 * scale, detailsW, 5.2 * scale);
+    ctx.fill();
+
+    ctx.fillStyle = '#000000';
+    ctx.font = `800 ${Math.round(2.1 * scale)}px Arial, sans-serif`;
+    ctx.fillText(
+      m.full_name.toUpperCase().substring(0, 22),
+      detailsX + 1.5 * scale,
+      detailsY + 6 * scale
+    );
+
+    // CONTACT NUMBER
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(1.6 * scale)}px Arial, sans-serif`;
+    ctx.fillText('CONTACT NUMBER', detailsX, detailsY + 9.8 * scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    if (ctx.roundRect)
+      ctx.roundRect(
+        detailsX,
+        detailsY + 10.5 * scale,
+        detailsW,
+        5.2 * scale,
+        1 * scale
+      );
+    else ctx.rect(detailsX, detailsY + 10.5 * scale, detailsW, 5.2 * scale);
+    ctx.fill();
+
+    ctx.fillStyle = '#000000';
+    ctx.font = `800 ${Math.round(2.1 * scale)}px Arial, sans-serif`;
+    ctx.fillText(
+      m.phone || 'N/A',
+      detailsX + 1.5 * scale,
+      detailsY + 14 * scale
+    );
+
+    // DATES ROW
+    const boxHalfW = (detailsW - 1.2 * scale) / 2;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(1.5 * scale)}px Arial, sans-serif`;
+    ctx.fillText('ISSUE DATE', detailsX, detailsY + 17.8 * scale);
+    ctx.fillText(
+      'EXPIRATION',
+      detailsX + boxHalfW + 1.2 * scale,
+      detailsY + 17.8 * scale
+    );
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    if (ctx.roundRect)
+      ctx.roundRect(
+        detailsX,
+        detailsY + 18.5 * scale,
+        boxHalfW,
+        4.8 * scale,
+        1 * scale
+      );
+    else ctx.rect(detailsX, detailsY + 18.5 * scale, boxHalfW, 4.8 * scale);
+    ctx.fill();
+
+    ctx.fillStyle = '#000000';
+    ctx.font = `800 ${Math.round(1.8 * scale)}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      new Date(issueDate).toLocaleDateString(),
+      detailsX + boxHalfW / 2,
+      detailsY + 21.8 * scale
+    );
+
+    // Vertical Blue Divider Line
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(
+      detailsX + boxHalfW + 0.45 * scale,
+      detailsY + 17.5 * scale,
+      0.3 * scale,
+      6 * scale
+    );
+
+    const expX = detailsX + boxHalfW + 1.2 * scale;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    if (ctx.roundRect)
+      ctx.roundRect(
+        expX,
+        detailsY + 18.5 * scale,
+        boxHalfW,
+        4.8 * scale,
+        1 * scale
+      );
+    else ctx.rect(expX, detailsY + 18.5 * scale, boxHalfW, 4.8 * scale);
+    ctx.fill();
+
+    ctx.fillStyle = isExp ? '#dc2626' : '#000000';
+    ctx.font = `800 ${Math.round(1.8 * scale)}px Arial, sans-serif`;
+    ctx.fillText(
+      new Date(finalExpDate).toLocaleDateString(),
+      expX + boxHalfW / 2,
+      detailsY + 21.8 * scale
+    );
+
+    const footerY = cardY + cardH - 5 * scale;
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(cardX, footerY, cardW, 0.35 * scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(1.35 * scale)}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      'NON-REFUNDABLE  •  NON-TRANSFERRABLE  •  BE RESPONSIBLE WITH EQUIPMENT',
+      cardX + cardW / 2,
+      footerY + 3.2 * scale
+    );
+
+    ctx.restore();
+  };
+
   // Build High-Res 300 DPI PDF document
   const buildPdfDocument = async (): Promise<{
     pdfBytes: Uint8Array;
     fileName: string;
   }> => {
-    const loadBase64Image = async (url: string): Promise<HTMLImageElement> => {
-      const response = await fetch(url);
-      const blob = await response.blob();
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = dataUrl;
-      });
-    };
-
     const cardTemplateImgObj = await loadBase64Image(cardTemplateImg);
     const { PDFDocument } = await import('pdf-lib');
     const pdfDoc = await PDFDocument.create();
@@ -476,263 +779,16 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
         const cardW = template.cardWidthMm * scale;
         const cardH = template.cardHeightMm * scale;
 
-        if (cardFormat === 'manual_template') {
-          ctx.save();
-          ctx.beginPath();
-          if (ctx.roundRect)
-            ctx.roundRect(cardX, cardY, cardW, cardH, 3.5 * scale);
-          else ctx.rect(cardX, cardY, cardW, cardH);
-          ctx.clip();
-          ctx.drawImage(cardTemplateImgObj, cardX, cardY, cardW, cardH);
-          ctx.restore();
-        } else {
-          const sub = getMemberSub(m.member_id);
-          const activeSubExp = sub?.end_date
-            ? new Date(sub.end_date).toISOString().split('T')[0]
-            : 'NO ACTIVE PLAN';
-          const finalExpDate = overrideDates
-            ? customExpireDate
-            : sub?.end_date
-              ? activeSubExp
-              : customExpireDate;
-          const isExp = new Date(finalExpDate) < new Date();
-
-          // STRICT UUID ENCODING: Always uses valid UUID token
-          const qrPayload = getMemberQrUuid(m.member_id);
-          const qrRawUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrPayload)}`;
-          const qrImgObj = await loadBase64Image(qrRawUrl);
-
-          ctx.save();
-
-          // Black Card Background
-          ctx.fillStyle = '#000000';
-          ctx.beginPath();
-          if (ctx.roundRect)
-            ctx.roundRect(cardX, cardY, cardW, cardH, 3.5 * scale);
-          else ctx.rect(cardX, cardY, cardW, cardH);
-          ctx.fill();
-          ctx.strokeStyle = '#1a1a1a';
-          ctx.lineWidth = 1 * scale;
-          ctx.stroke();
-
-          // Header Blue Accent Line
-          ctx.fillStyle = '#2563eb';
-          ctx.fillRect(
-            cardX + cardW * 0.04,
-            cardY + 6.8 * scale,
-            cardW * 0.92,
-            0.35 * scale
-          );
-
-          // Subtitle (MUAYTHAI BOXING)
-          ctx.fillStyle = '#3b82f6';
-          ctx.font = `900 ${Math.round(2.7 * scale)}px Arial, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.fillText(
-            'MUAYTHAI BOXING',
-            cardX + cardW / 2,
-            cardY + 10.2 * scale
-          );
-
-          // Address & Contact
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `600 ${Math.round(1.5 * scale)}px Arial, sans-serif`;
-          ctx.fillText(
-            '6B Judge A. Roldan St., Navotas City, Metro Manila',
-            cardX + cardW / 2,
-            cardY + 12.3 * scale
-          );
-          ctx.fillText(
-            '09098893819 / 09054380792',
-            cardX + cardW / 2,
-            cardY + 14.1 * scale
-          );
-
-          // QR Code Box
-          const qrSize = 22 * scale;
-          const qrX = cardX + 3.5 * scale;
-          const qrY = cardY + 16.5 * scale;
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(qrX, qrY, qrSize, qrSize, 2 * scale);
-          else ctx.rect(qrX, qrY, qrSize, qrSize);
-          ctx.fill();
-
-          if (isExp) ctx.globalAlpha = 0.25;
-          ctx.drawImage(
-            qrImgObj,
-            qrX + 1.5 * scale,
-            qrY + 1.5 * scale,
-            qrSize - 3 * scale,
-            qrSize - 3 * scale
-          );
-          ctx.globalAlpha = 1.0;
-
-          if (isExp) {
-            ctx.fillStyle = 'rgba(220, 38, 38, 0.85)';
-            ctx.beginPath();
-            if (ctx.roundRect)
-              ctx.roundRect(qrX, qrY, qrSize, qrSize, 2 * scale);
-            else ctx.rect(qrX, qrY, qrSize, qrSize);
-            ctx.fill();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `900 ${Math.round(1.8 * scale)}px Arial, sans-serif`;
-            ctx.fillText(
-              'EXPIRED',
-              qrX + qrSize / 2,
-              qrY + qrSize / 2 - 0.5 * scale
-            );
-            ctx.fillText(
-              'BADGE',
-              qrX + qrSize / 2,
-              qrY + qrSize / 2 + 2 * scale
-            );
-          }
-
-          // Details Section
-          const detailsX = qrX + qrSize + 3 * scale;
-          const detailsY = cardY + 16.5 * scale;
-          const detailsW = cardX + cardW - detailsX - 3.5 * scale;
-
-          ctx.textAlign = 'left';
-
-          // FULL NAME
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `800 ${Math.round(1.6 * scale)}px Arial, sans-serif`;
-          ctx.fillText('FULL NAME', detailsX, detailsY + 1.8 * scale);
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          if (ctx.roundRect)
-            ctx.roundRect(
-              detailsX,
-              detailsY + 2.5 * scale,
-              detailsW,
-              5.2 * scale,
-              1 * scale
-            );
-          else
-            ctx.rect(detailsX, detailsY + 2.5 * scale, detailsW, 5.2 * scale);
-          ctx.fill();
-
-          ctx.fillStyle = '#000000';
-          ctx.font = `800 ${Math.round(2.1 * scale)}px Arial, sans-serif`;
-          ctx.fillText(
-            m.full_name.toUpperCase().substring(0, 22),
-            detailsX + 1.5 * scale,
-            detailsY + 6 * scale
-          );
-
-          // CONTACT NUMBER
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `800 ${Math.round(1.6 * scale)}px Arial, sans-serif`;
-          ctx.fillText('CONTACT NUMBER', detailsX, detailsY + 9.8 * scale);
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          if (ctx.roundRect)
-            ctx.roundRect(
-              detailsX,
-              detailsY + 10.5 * scale,
-              detailsW,
-              5.2 * scale,
-              1 * scale
-            );
-          else
-            ctx.rect(detailsX, detailsY + 10.5 * scale, detailsW, 5.2 * scale);
-          ctx.fill();
-
-          ctx.fillStyle = '#000000';
-          ctx.font = `800 ${Math.round(2.1 * scale)}px Arial, sans-serif`;
-          ctx.fillText(
-            m.phone || 'N/A',
-            detailsX + 1.5 * scale,
-            detailsY + 14 * scale
-          );
-
-          // DATES ROW
-          const boxHalfW = (detailsW - 1.2 * scale) / 2;
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `800 ${Math.round(1.5 * scale)}px Arial, sans-serif`;
-          ctx.fillText('ISSUE DATE', detailsX, detailsY + 17.8 * scale);
-          ctx.fillText(
-            'EXPIRATION',
-            detailsX + boxHalfW + 1.2 * scale,
-            detailsY + 17.8 * scale
-          );
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          if (ctx.roundRect)
-            ctx.roundRect(
-              detailsX,
-              detailsY + 18.5 * scale,
-              boxHalfW,
-              4.8 * scale,
-              1 * scale
-            );
-          else
-            ctx.rect(detailsX, detailsY + 18.5 * scale, boxHalfW, 4.8 * scale);
-          ctx.fill();
-
-          ctx.fillStyle = '#000000';
-          ctx.font = `800 ${Math.round(1.8 * scale)}px Arial, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.fillText(
-            new Date(issueDate).toLocaleDateString(),
-            detailsX + boxHalfW / 2,
-            detailsY + 21.8 * scale
-          );
-
-          // Vertical Blue Divider Line
-          ctx.fillStyle = '#2563eb';
-          ctx.fillRect(
-            detailsX + boxHalfW + 0.45 * scale,
-            detailsY + 17.5 * scale,
-            0.3 * scale,
-            6 * scale
-          );
-
-          const expX = detailsX + boxHalfW + 1.2 * scale;
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          if (ctx.roundRect)
-            ctx.roundRect(
-              expX,
-              detailsY + 18.5 * scale,
-              boxHalfW,
-              4.8 * scale,
-              1 * scale
-            );
-          else ctx.rect(expX, detailsY + 18.5 * scale, boxHalfW, 4.8 * scale);
-          ctx.fill();
-
-          ctx.fillStyle = isExp ? '#dc2626' : '#000000';
-          ctx.font = `800 ${Math.round(1.8 * scale)}px Arial, sans-serif`;
-          ctx.fillText(
-            new Date(finalExpDate).toLocaleDateString(),
-            expX + boxHalfW / 2,
-            detailsY + 21.8 * scale
-          );
-
-          const footerY = cardY + cardH - 5 * scale;
-          ctx.fillStyle = '#2563eb';
-          ctx.fillRect(cardX, footerY, cardW, 0.35 * scale);
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `800 ${Math.round(1.35 * scale)}px Arial, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.fillText(
-            'NON-REFUNDABLE  •  NON-TRANSFERRABLE  •  BE RESPONSIBLE WITH EQUIPMENT',
-            cardX + cardW / 2,
-            footerY + 3.2 * scale
-          );
-
-          ctx.restore();
-        }
+        await drawMemberCardOnCanvas(
+          ctx,
+          m,
+          cardX,
+          cardY,
+          cardW,
+          cardH,
+          scale,
+          cardTemplateImgObj
+        );
       }
 
       const pngDataUrl = pageCanvas.toDataURL('image/png', 1.0);
@@ -753,9 +809,166 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
     return { pdfBytes, fileName };
   };
 
+  const handleExportJpeg = async (mode: 'individual' | 'zip') => {
+    setIsGeneratingPdf(true);
+    const dateStr = new Date().toISOString().split('T')[0];
+    toast.info(
+      mode === 'zip'
+        ? 'Packaging member card .jpeg files into .zip archive...'
+        : 'Rendering member card .jpeg image(s)...'
+    );
+
+    try {
+      await persistCardIssuance();
+      onSuccess?.();
+
+      const cardTemplateImgObj = await loadBase64Image(cardTemplateImg);
+      const scale = 300 / 25.4;
+      const files: Array<{ name: string; bytes: Uint8Array }> = [];
+
+      if (jpegScope === 'cards') {
+        const cardW = Math.round(template.cardWidthMm * scale);
+        const cardH = Math.round(template.cardHeightMm * scale);
+        const padPx = Math.round(3 * scale);
+
+        for (let idx = 0; idx < effectiveCardsList.length; idx++) {
+          const m = effectiveCardsList[idx];
+          const canvas = document.createElement('canvas');
+          canvas.width = cardW + padPx * 2;
+          canvas.height = cardH + padPx * 2;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) continue;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          await drawMemberCardOnCanvas(
+            ctx,
+            m,
+            padPx,
+            padPx,
+            cardW,
+            cardH,
+            scale,
+            cardTemplateImgObj
+          );
+
+          const bytes = await canvasToJpegBytes(canvas, 0.94);
+          const safeName = sanitizeArchiveEntryName(m.full_name, `member_${idx + 1}`);
+          const safeId = sanitizeArchiveEntryName(m.member_id, String(idx + 1));
+          files.push({
+            name: `Card_${safeName}_${safeId}.jpeg`,
+            bytes,
+          });
+        }
+      } else {
+        const sheetWidthPx = Math.round(LETTER_PAPER.width * scale);
+        const sheetHeightPx = Math.round(LETTER_PAPER.height * scale);
+
+        for (let pageIdx = 0; pageIdx < totalPagesRequired; pageIdx++) {
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = sheetWidthPx;
+          pageCanvas.height = sheetHeightPx;
+          const ctx = pageCanvas.getContext('2d');
+          if (!ctx) continue;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, sheetWidthPx, sheetHeightPx);
+
+          const pageStartIndex = pageIdx * template.cardsPerPage;
+          const pageItems = effectiveCardsList.slice(
+            pageStartIndex,
+            pageStartIndex + template.cardsPerPage
+          );
+
+          for (let idx = 0; idx < pageItems.length; idx++) {
+            const m = pageItems[idx];
+            const col = idx % template.cols;
+            const row = Math.floor(idx / template.cols);
+            const cardX =
+              (template.marginLeftMm +
+                col * (template.cardWidthMm + template.gapHorizontalMm)) *
+              scale;
+            const cardY =
+              (template.marginTopMm +
+                row * (template.cardHeightMm + template.gapVerticalMm)) *
+              scale;
+            const cardW = template.cardWidthMm * scale;
+            const cardH = template.cardHeightMm * scale;
+
+            await drawMemberCardOnCanvas(
+              ctx,
+              m,
+              cardX,
+              cardY,
+              cardW,
+              cardH,
+              scale,
+              cardTemplateImgObj
+            );
+          }
+
+          const bytes = await canvasToJpegBytes(pageCanvas, 0.94);
+          files.push({
+            name: `MemberCards_Sheet_${pageIdx + 1}_${dateStr}.jpeg`,
+            bytes,
+          });
+        }
+      }
+
+      await exportJpegBundle({
+        files,
+        mode,
+        zipFileName: `PalomarGym_MemberCards_${dateStr}.zip`,
+        shareTitle:
+          mode === 'zip'
+            ? 'Member Cards ZIP Archive'
+            : 'Member Credential Card JPEG(s)',
+      });
+
+      const targetLabel = effectiveCardsList
+        .slice(0, 3)
+        .map((m) => m.full_name)
+        .join(', ');
+      const extraCount =
+        effectiveCardsList.length > 3
+          ? ` (+${effectiveCardsList.length - 3} more)`
+          : '';
+      logAudit(
+        'MEMBER_CARDS_PRINTED',
+        `Exported ${effectiveCardsList.length} member card(s) as ${mode === 'zip' ? '.ZIP archive of .JPEG files' : '.JPEG image(s)'} (${jpegScope === 'cards' ? 'Individual' : 'Sheet Layout'}): ${targetLabel}${extraCount}.`
+      ).catch(() => {});
+
+      toast.success(
+        mode === 'zip'
+          ? `Exported ${files.length} card .jpeg file(s) inside ZIP archive!`
+          : `Exported ${files.length} card .jpeg file(s) successfully!`
+      );
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Failed to export JPEG cards:', err);
+        toast.error('Failed to export JPEG image(s). Please try again.');
+      }
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
   const handlePrint = async () => {
     await persistCardIssuance();
     onSuccess?.();
+    const targetLabel = effectiveCardsList
+      .slice(0, 3)
+      .map((m) => m.full_name)
+      .join(', ');
+    const extraCount =
+      effectiveCardsList.length > 3
+        ? ` (+${effectiveCardsList.length - 3} more)`
+        : '';
+    logAudit(
+      'MEMBER_CARDS_PRINTED',
+      `Printed ${effectiveCardsList.length} member ID card(s) (${cardFormat}): ${targetLabel}${extraCount}.`
+    ).catch(() => {});
     if (Capacitor.isNativePlatform()) {
       setIsGeneratingPdf(true);
       try {
@@ -826,7 +1039,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
 
           const isExp = new Date(finalExpDate) < new Date();
           const qrPayload = getMemberQrUuid(m.member_id);
-          const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrPayload)}`;
+          const qrImg = generateOfflineQrDataUrl(qrPayload, 260);
 
           cardsGridHtml += `
             <div class="card">
@@ -1086,6 +1299,18 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
       await persistCardIssuance();
       onSuccess?.();
       const { pdfBytes, fileName } = await buildPdfDocument();
+      const targetLabel = effectiveCardsList
+        .slice(0, 3)
+        .map((m) => m.full_name)
+        .join(', ');
+      const extraCount =
+        effectiveCardsList.length > 3
+          ? ` (+${effectiveCardsList.length - 3} more)`
+          : '';
+      logAudit(
+        'MEMBER_CARDS_PRINTED',
+        `Generated PDF for ${effectiveCardsList.length} member ID card(s): ${targetLabel}${extraCount}.`
+      ).catch(() => {});
 
       if (Capacitor.isNativePlatform()) {
         const base64Data = arrayBufferToBase64(pdfBytes.buffer as ArrayBuffer);
@@ -1191,12 +1416,42 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
     handleDownloadPdf();
   };
 
+  const handleExportJpegClick = (mode: 'individual' | 'zip') => {
+    if (isInvalidDate) {
+      toast.error('Expiration date cannot be earlier than the issue date.');
+      return;
+    }
+
+    if (cardFormat === 'qr_digital' && selectedMembersList.length === 0) {
+      toast.error('Please select at least one member card.');
+      return;
+    }
+
+    if (cardFormat === 'manual_template' && manualCardCount < 1) {
+      toast.error('Please specify at least 1 template card copy.');
+      return;
+    }
+
+    setPendingAction(mode === 'zip' ? 'jpeg_zip' : 'jpeg_single');
+
+    if (unpaidSelectedMembers.length > 0) {
+      setShowUnpaidConfirmModal(true);
+      return;
+    }
+
+    handleExportJpeg(mode);
+  };
+
   const handleConfirmUnpaidPrompt = () => {
     setShowUnpaidConfirmModal(false);
     if (pendingAction === 'print') {
       handlePrint();
     } else if (pendingAction === 'download') {
       handleDownloadPdf();
+    } else if (pendingAction === 'jpeg_single') {
+      handleExportJpeg('individual');
+    } else if (pendingAction === 'jpeg_zip') {
+      handleExportJpeg('zip');
     }
     setPendingAction(null);
   };
@@ -1306,7 +1561,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
       <div className="px-6 py-4 border-b border-(--border-color) bg-[var(--bg-card)] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <div className="p-2 bg-blue-500/10 rounded-xl text-blue-500 border border-blue-500/20">
-            <Printer className="w-5 h-5 animate-pulse" />
+            <Printer className="w-5 h-5" />
           </div>
           <div className="text-left">
             <h2 className="text-sm font-heading tracking-widest uppercase text-[var(--color-text)]">
@@ -1319,9 +1574,11 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
           </div>
         </div>
         <button
+          type="button"
           onClick={handleCloseModal}
-          className="p-1.5 bg-slate-100/5 hover:bg-slate-100/10 text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer border border-(--border-color)"
+          className="w-9 h-9 flex items-center justify-center bg-slate-100/5 hover:bg-slate-100/10 text-slate-400 hover:text-white rounded-full transition-all cursor-pointer border border-(--border-color) shrink-0"
           title="Close print portal"
+          aria-label="Close print portal"
         >
           <X className="w-5 h-5" />
         </button>
@@ -1733,13 +1990,43 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
           </div>
 
           {/* Action Row Panel for DESKTOP */}
-          <div className="hidden md:block pt-4 mt-auto border-t border-(--border-color) shrink-0">
+          <div className="hidden md:block pt-4 mt-auto border-t border-(--border-color) shrink-0 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 bg-[var(--bg-input)] border border-(--border-color) rounded-xl p-1.5">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 pl-1.5">
+                Image Output
+              </span>
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setJpegScope('cards')}
+                  className={`px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                    jpegScope === 'cards'
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'text-slate-400 hover:text-(--color-text)'
+                  }`}
+                >
+                  Per Card
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setJpegScope('sheets')}
+                  className={`px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                    jpegScope === 'sheets'
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'text-slate-400 hover:text-(--color-text)'
+                  }`}
+                >
+                  Full Sheet
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handlePrintClick}
                 disabled={isActionDisabled}
-                className={`py-3 px-3 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none ${
+                className={`py-2.5 px-3 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none ${
                   isInvalidDate
                     ? 'bg-slate-600 cursor-not-allowed opacity-40'
                     : cardFormat === 'manual_template'
@@ -1755,7 +2042,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
                 type="button"
                 onClick={handleDownloadClick}
                 disabled={isActionDisabled}
-                className={`py-3 px-3 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 ${
+                className={`py-2.5 px-3 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 ${
                   isInvalidDate
                     ? 'bg-slate-800 cursor-not-allowed opacity-40'
                     : 'bg-slate-800 hover:bg-slate-700 cursor-pointer'
@@ -1774,49 +2061,82 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
                 )}
               </button>
             </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleExportJpegClick('individual')}
+                disabled={isActionDisabled}
+                className="py-2 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
+                <span>
+                  {effectiveCardsList.length > 1 && jpegScope === 'cards'
+                    ? 'JPEGs (Single)'
+                    : 'Export .JPEG'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExportJpegClick('zip')}
+                disabled={isActionDisabled}
+                className="py-2 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+              >
+                <FileArchive className="w-3.5 h-3.5 text-amber-500" />
+                <span>Archive .ZIP</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* RIGHT PREVIEW PANEL (1:1 PIXEL MATCHING) */}
         <div
-          className={`lg:col-span-8 bg-[var(--bg-page)] p-6 flex flex-col justify-between overflow-hidden relative pb-28 md:pb-6 ${
+          className={`lg:col-span-8 bg-[var(--bg-page)] p-3 sm:p-6 flex flex-col justify-between overflow-hidden relative pb-36 md:pb-6 ${
             activeMobileTab === 'preview' ? 'flex' : 'hidden md:flex'
           }`}
         >
           {/* Zoom floating toolbar */}
-          <div className="absolute top-4 right-4 z-10 animate-fade-in">
-            <div className="bg-[var(--bg-input)] border border-(--border-color) p-2 rounded-xl flex items-center justify-between gap-3 text-xs w-fit shadow-lg">
+          <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 animate-fade-in">
+            <div className="bg-[var(--bg-input)] border border-(--border-color) px-2 py-1.5 rounded-xl flex items-center justify-between gap-2 text-xs w-fit shadow-lg">
               <button
+                type="button"
                 onClick={() => setZoom((prev) => Math.max(50, prev - 25))}
-                className="p-1 text-slate-400 hover:text-white rounded transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white rounded-full transition-colors cursor-pointer shrink-0"
                 title="Zoom layout preview out"
+                aria-label="Zoom out"
               >
-                <ZoomOut className="w-4 h-4" />
+                <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              <span className="font-mono font-bold text-[10px] tracking-wider text-[var(--color-text)] w-12 text-center select-none">
+              <span className="font-mono font-bold text-[10px] tracking-wider text-[var(--color-text)] min-w-[3.2rem] text-center select-none">
                 {zoom}%
+                {previewFitScale < 0.99 ? ` (${Math.round(effectiveScale * 100)}%)` : ''}
               </span>
               <button
+                type="button"
                 onClick={() => setZoom((prev) => Math.min(150, prev + 25))}
-                className="p-1 text-slate-400 hover:text-white rounded transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white rounded-full transition-colors cursor-pointer shrink-0"
                 title="Zoom layout preview in"
+                aria-label="Zoom in"
               >
-                <ZoomIn className="w-4 h-4" />
+                <ZoomIn className="w-3.5 h-3.5" />
               </button>
               <div className="w-px h-4 bg-white/10" />
               <button
+                type="button"
                 onClick={() => setZoom(100)}
-                className="p-1 text-slate-400 hover:text-white rounded transition-colors cursor-pointer"
-                title="Reset zoom actual scale"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white rounded-full transition-colors cursor-pointer shrink-0"
+                title="Reset zoom fit scale"
+                aria-label="Reset zoom"
               >
-                <Maximize2 className="w-4 h-4" />
+                <Maximize2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
           {/* Live Page Layout Sheet */}
-          <div className="flex-1 flex flex-col h-full bg-[var(--bg-card)] rounded-3xl p-5 border border-(--border-color) overflow-hidden shadow-xs card-sheet-container">
-            <div className="flex justify-between items-center pb-4 border-b border-(--border-color) mb-4 shrink-0">
+          <div className="flex-1 flex flex-col h-full bg-[var(--bg-card)] rounded-3xl p-3 sm:p-5 border border-(--border-color) overflow-hidden shadow-xs card-sheet-container">
+            <div className="flex justify-between items-center pb-3 sm:pb-4 border-b border-(--border-color) mb-3 sm:mb-4 shrink-0 pr-36 sm:pr-44">
               <div className="text-left">
                 <h4 className="text-xs font-heading uppercase tracking-widest text-[var(--color-text)]">
                   Live Card Sheet Layout
@@ -1839,17 +2159,20 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-4 flex flex-col items-center justify-start gap-6 no-scrollbar">
+            <div
+              ref={previewViewportRef}
+              className="flex-1 overflow-auto p-2 flex flex-col items-center justify-start gap-6 no-scrollbar"
+            >
               <div
                 style={{
-                  width: `${scaledWidthMm}mm`,
-                  height: `${scaledHeightMm}mm`,
+                  width: `${scaledWidthPx}px`,
+                  height: `${scaledHeightPx}px`,
                 }}
                 className="mx-auto relative shrink-0"
               >
                 <div
                   style={{
-                    transform: `scale(${zoomFactor})`,
+                    transform: `scale(${effectiveScale})`,
                     transformOrigin: 'top left',
                     width: `${paperWidthMm}mm`,
                     height: `${paperHeightMm * totalPagesRequired}mm`,
@@ -1916,7 +2239,6 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
 
                               // STRICT UUID ENCODING: Always uses valid UUID token
                               const qrPayload = getMemberQrUuid(m.member_id);
-                              const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrPayload)}`;
 
                               return (
                                 <div
@@ -1973,13 +2295,15 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
                                         position: 'relative',
                                       }}
                                     >
-                                      <img
-                                        src={qrImg}
-                                        alt="QR"
+                                      <QRCodeSVG
+                                        value={qrPayload}
+                                        size={180}
+                                        level="M"
+                                        bgColor="#ffffff"
+                                        fgColor="#000000"
                                         style={{
                                           width: '100%',
                                           height: '100%',
-                                          objectFit: 'contain',
                                           opacity: isExp ? 0.25 : 1,
                                         }}
                                       />
@@ -2263,13 +2587,43 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
       </div>
 
       {/* MOBILE PERSISTENT BOTTOM ACTION BAR */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-(--border-color) z-200 shadow-2xl">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-(--border-color) z-200 shadow-2xl space-y-2">
+        <div className="flex items-center justify-between gap-2 bg-[var(--bg-input)] border border-(--border-color) rounded-xl px-2 py-1">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+            JPEG Output
+          </span>
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              onClick={() => setJpegScope('cards')}
+              className={`px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer ${
+                jpegScope === 'cards'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-400'
+              }`}
+            >
+              Per Card
+            </button>
+            <button
+              type="button"
+              onClick={() => setJpegScope('sheets')}
+              className={`px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer ${
+                jpegScope === 'sheets'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-400'
+              }`}
+            >
+              Sheet
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={handlePrintClick}
             disabled={isActionDisabled}
-            className={`py-3 px-3 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none ${
+            className={`py-2.5 px-2.5 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none ${
               isInvalidDate
                 ? 'bg-slate-600 cursor-not-allowed opacity-40'
                 : cardFormat === 'manual_template'
@@ -2277,7 +2631,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
                   : 'bg-blue-600 hover:bg-blue-700 cursor-pointer'
             }`}
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-3.5 h-3.5" />
             <span>Print ({effectiveCardsList.length})</span>
           </button>
 
@@ -2285,7 +2639,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
             type="button"
             onClick={handleDownloadClick}
             disabled={isActionDisabled}
-            className={`py-3 px-3 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 ${
+            className={`py-2.5 px-2.5 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 ${
               isInvalidDate
                 ? 'bg-slate-800 cursor-not-allowed opacity-40'
                 : 'bg-slate-800 hover:bg-slate-700 cursor-pointer'
@@ -2293,15 +2647,35 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
           >
             {isGeneratingPdf ? (
               <>
-                <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
                 <span>Saving...</span>
               </>
             ) : (
               <>
-                <Download className="w-4 h-4 text-emerald-400" />
-                <span>Download PDF</span>
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                <span>PDF</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExportJpegClick('individual')}
+            disabled={isActionDisabled}
+            className="py-2 px-2.5 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
+            <span>Export .JPEG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExportJpegClick('zip')}
+            disabled={isActionDisabled}
+            className="py-2 px-2.5 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+          >
+            <FileArchive className="w-3.5 h-3.5 text-amber-500" />
+            <span>Archive .ZIP</span>
           </button>
         </div>
       </div>

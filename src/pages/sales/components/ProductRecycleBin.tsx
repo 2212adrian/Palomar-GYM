@@ -22,6 +22,7 @@ import { supabase } from '../../../lib/supabase/client';
 import { logAudit } from '../../../lib/supabase/audit';
 import { useAuthStore } from '../../../stores/authStore';
 import { isSuperAdmin } from '../../../constants/auth';
+import { CachedImg } from '../../../components/common/CachedImg';
 
 interface DeletedProduct {
   id: string;
@@ -30,6 +31,7 @@ interface DeletedProduct {
   image_url: string | null;
   selling_price: number;
   deleted_at: string;
+  updated_at?: string | null;
 }
 
 interface ProductRecoveryModalProps {
@@ -447,7 +449,7 @@ export const ProductRecoveryModal: React.FC<ProductRecoveryModalProps> = ({
             type="button"
             disabled={loading}
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
           >
             <X className="w-4.5 h-4.5" />
           </button>
@@ -586,8 +588,9 @@ export const ProductRecoveryModal: React.FC<ProductRecoveryModalProps> = ({
                           />
                           <div className="min-w-0 text-left flex items-center gap-3 flex-1">
                             {stack.image_url ? (
-                              <img
+                              <CachedImg
                                 src={stack.image_url}
+                                updatedAt={stack.items[0]?.updated_at || stack.items[0]?.deleted_at}
                                 alt={stack.product_name}
                                 className="w-10 h-10 rounded-lg object-cover border border-(--border-color) shrink-0 grayscale opacity-70"
                               />
@@ -634,7 +637,7 @@ export const ProductRecoveryModal: React.FC<ProductRecoveryModalProps> = ({
                           <button
                             type="button"
                             onClick={() => toggleStackExpansion(stack.key)}
-                            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer"
+                            className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
                           >
                             {isExpanded ? (
                               <ChevronUp className="w-4 h-4" />
@@ -726,8 +729,9 @@ export const ProductRecoveryModal: React.FC<ProductRecoveryModalProps> = ({
                             </div>
                             <div className="min-w-0 text-left flex items-center gap-3">
                               {item.image_url ? (
-                                <img
+                                <CachedImg
                                   src={item.image_url}
+                                  updatedAt={item.updated_at || item.deleted_at}
                                   alt={item.product_name}
                                   className="w-10 h-10 rounded-lg object-cover border border-(--border-color) shrink-0 grayscale opacity-70"
                                 />
@@ -776,7 +780,7 @@ export const ProductRecoveryModal: React.FC<ProductRecoveryModalProps> = ({
             })
           ) : (
             <div className="text-center py-12 text-slate-400 border border-dashed border-(--border-color) rounded-2xl flex flex-col items-center justify-center space-y-3">
-              <ShoppingBag className="w-8 h-8 animate-pulse text-slate-500" />
+              <ShoppingBag className="w-8 h-8 text-slate-500" />
               <div>
                 <h4 className="font-heading text-sm uppercase tracking-widest text-(--color-text)">
                   No deletions found
@@ -812,7 +816,7 @@ export const ProductRecoveryModal: React.FC<ProductRecoveryModalProps> = ({
                 type="button"
                 onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                 disabled={clampedPage === 1 || loading}
-                className="p-1 border border-(--border-color) rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
+                className="border border-(--border-color) rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -841,7 +845,7 @@ export const ProductRecoveryModal: React.FC<ProductRecoveryModalProps> = ({
                   setCurrentPage((prev) => Math.min(prev + 1, totalPages))
                 }
                 disabled={clampedPage === totalPages || loading}
-                className="p-1 border border-(--border-color) rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
+                className="border border-(--border-color) rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>

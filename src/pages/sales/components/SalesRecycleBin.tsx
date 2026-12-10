@@ -766,7 +766,7 @@ export const SalesRecycleBin: React.FC<SalesRecycleBinProps> = ({
             type="button"
             disabled={loading}
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
           >
             <X className="w-4.5 h-4.5" />
           </button>
@@ -950,7 +950,7 @@ export const SalesRecycleBin: React.FC<SalesRecycleBinProps> = ({
                                 e.stopPropagation();
                                 toggleStackExpansion(stack.key);
                               }}
-                              className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer"
+                              className="w-7 h-7 aspect-square p-0 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer shrink-0 transition-colors"
                             >
                               {isExpanded ? (
                                 <ChevronUp className="w-4 h-4" />
@@ -1238,7 +1238,7 @@ export const SalesRecycleBin: React.FC<SalesRecycleBinProps> = ({
                     setCurrentPage((prev) => Math.max(prev - 1, 1))
                   }
                   disabled={clampedPage === 1 || loading}
-                  className="p-1 border border-(--border-color) rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
+                  className="border border-(--border-color) rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -1267,7 +1267,7 @@ export const SalesRecycleBin: React.FC<SalesRecycleBinProps> = ({
                     setCurrentPage((prev) => Math.min(prev + 1, totalPages))
                   }
                   disabled={clampedPage === totalPages || loading}
-                  className="p-1 border border-(--border-color) rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
+                  className="border border-(--border-color) rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>

@@ -302,7 +302,7 @@ export const MemberPhotoCaptureModal: React.FC<
           <button
             type="button"
             onClick={handleModalClose}
-            className="p-1.5 rounded-xl bg-(--bg-card) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-(--bg-card) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

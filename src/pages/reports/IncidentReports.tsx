@@ -350,7 +350,7 @@ export const IncidentReports: React.FC = () => {
           aria-label="Emergency Hub"
           className="hidden sm:inline-flex px-3.5 py-2.5 bg-rose-500/10 dark:bg-rose-500/20 border border-rose-500/30 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 text-rose-700 dark:text-rose-300 rounded-xl transition-all active:scale-95 cursor-pointer items-center gap-2 shrink-0 font-heading text-xs uppercase tracking-wider font-bold shadow-xs"
         >
-          <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 animate-pulse" />
+          <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />
           <span>Emergency Hub</span>
         </button>
 
@@ -766,7 +766,7 @@ export const IncidentReports: React.FC = () => {
               `Priority: "${selectedReport.priority}" -> "${formPriority}"`
             );
           if (selectedReport.description !== descClean)
-            diffs.push('Description updated');
+            diffs.push('Description: "Previous Notes" -> "Updated Notes"');
           if (JSON.stringify(selectedReport.tags) !== JSON.stringify(formTags))
             diffs.push(
               `Tags: [${selectedReport.tags?.join(', ') || ''}] -> [${formTags.join(', ')}]`
@@ -1458,7 +1458,7 @@ const handleBulkAction = async (
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="w-8 h-8 aspect-square p-0 flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full transition-colors cursor-pointer shrink-0"
                 title="Unselect current report file"
                 aria-label="Unselect current report file"
               >
@@ -1861,7 +1861,7 @@ const handleBulkAction = async (
                 </button>
                 <button
                   onClick={() => setSelectedIds([])}
-                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  className="w-6 h-6 aspect-square p-0 flex items-center justify-center rounded-full hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -2057,7 +2057,7 @@ const handleBulkAction = async (
                   }
                   title="Previous Page"
                   aria-label="Previous Page"
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161920] disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161920] disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -2067,7 +2067,7 @@ const handleBulkAction = async (
                       key={idx}
                       onClick={() => setCurrentPage(idx + 1)}
                       title={`Go to page ${idx + 1}`}
-                      className={`w-7 h-7 rounded-lg text-[10px] font-heading tracking-widest transition-all cursor-pointer ${
+                      className={`w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full text-[10px] font-heading tracking-widest transition-all cursor-pointer shrink-0 ${
                         currentPage === idx + 1
                           ? 'bg-(--color-primary) text-white'
                           : 'bg-white dark:bg-[#161920] border border-slate-200 dark:border-white/10 hover:bg-slate-50'
@@ -2084,7 +2084,7 @@ const handleBulkAction = async (
                   }
                   title="Next Page"
                   aria-label="Next Page"
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161920] disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161920] disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -2228,7 +2228,7 @@ const handleBulkAction = async (
                   setSelectedReport(null);
                   setIsDetailModalOpen(false);
                 }}
-                className="absolute top-4 right-4 z-20 p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="absolute top-4 right-4 z-20 w-8 h-8 aspect-square p-0 flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full transition-colors cursor-pointer shrink-0"
                 title="Close report modal"
               >
                 <X className="w-4 h-4" />
@@ -2281,7 +2281,7 @@ const handleBulkAction = async (
                     setShowEmergencyModal(false);
                     setSelectedEmergencyMember(null);
                   }}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg transition-colors cursor-pointer"
+                  className="w-8 h-8 aspect-square p-0 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                   title="Close Emergency Hub"
                 >
                   <X className="w-5 h-5" />
@@ -2407,7 +2407,7 @@ const handleBulkAction = async (
                         <button
                           type="button"
                           onClick={() => setMemberSearchTerm('')}
-                          className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 aspect-square p-0 flex items-center justify-center rounded-full hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0 transition-colors"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -2554,10 +2554,10 @@ const handleBulkAction = async (
                                       selectedEmergencyMember.emergency_contact_phone
                                     }
                                   </span>
-                                  <div className="flex items-center gap-1 shrink-0">
+                                  <div className="flex items-center gap-1.5 shrink-0">
                                     <a
                                       href={`tel:${selectedEmergencyMember.emergency_contact_phone}`}
-                                      className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors inline-flex items-center"
+                                      className="w-8 h-8 aspect-square p-0 bg-rose-600 hover:bg-rose-700 text-white rounded-full transition-colors inline-flex items-center justify-center shrink-0"
                                       title="Call Emergency Contact"
                                     >
                                       <Phone className="w-3.5 h-3.5" />
@@ -2573,7 +2573,7 @@ const handleBulkAction = async (
                                           'Emergency phone copied to clipboard'
                                         );
                                       }}
-                                      className="p-1.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition-colors cursor-pointer"
+                                      className="w-8 h-8 aspect-square p-0 flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-full transition-colors cursor-pointer shrink-0"
                                       title="Copy Phone"
                                     >
                                       <Copy className="w-3.5 h-3.5" />
@@ -2788,7 +2788,7 @@ const handleBulkAction = async (
                                   'Primary owner phone copied to clipboard'
                                 );
                               }}
-                              className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-xl transition-colors cursor-pointer"
+                              className="w-8 h-8 aspect-square p-0 flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-full transition-colors cursor-pointer shrink-0"
                               title="Copy Phone"
                             >
                               <Copy className="w-3.5 h-3.5" />
@@ -2838,7 +2838,7 @@ const handleBulkAction = async (
                                   'Secondary owner phone copied to clipboard'
                                 );
                               }}
-                              className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-xl transition-colors cursor-pointer"
+                              className="w-8 h-8 aspect-square p-0 flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-full transition-colors cursor-pointer shrink-0"
                               title="Copy Phone"
                             >
                               <Copy className="w-3.5 h-3.5" />
@@ -2904,7 +2904,7 @@ const handleBulkAction = async (
                   onClick={() => setShowModal(false)}
                   title="Close editing modal dialog window"
                   aria-label="Close Modal"
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1 rounded-lg"
+                  className="w-8 h-8 aspect-square p-0 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer rounded-full hover:bg-slate-100 dark:hover:bg-white/10 shrink-0 transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2982,7 +2982,7 @@ const handleBulkAction = async (
                           onClick={() => handleRemoveTag(idx)}
                           title={`Remove tag: ${tag}`}
                           aria-label={`Remove tag: ${tag}`}
-                          className="text-slate-400 hover:text-red-500 ml-0.5 cursor-pointer p-0.5"
+                          className="w-4 h-4 aspect-square p-0 flex items-center justify-center rounded-full hover:bg-red-500/10 text-slate-400 hover:text-red-500 ml-0.5 cursor-pointer shrink-0 transition-colors"
                         >
                           <X className="w-3 h-3" />
                         </button>

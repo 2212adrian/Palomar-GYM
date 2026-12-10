@@ -5,6 +5,8 @@ import { supabase } from '../../lib/supabase/client';
 import { logAudit } from '../../lib/supabase/audit';
 import { toast } from 'react-toastify';
 import { compressImage } from '../../lib/imageCompressor';
+import { CachedImg } from '../../components/common/CachedImg';
+import { prefetchImagesWithMeta } from '../../lib/cacheUtils';
 import defaultCarousel1 from '../../assets/1-carousel.webp';
 import defaultCarousel2 from '../../assets/2-carousel.webp';
 import defaultCarousel3 from '../../assets/3-carousel.webp';
@@ -79,6 +81,7 @@ export const GymProfile: React.FC = () => {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [initialConfig, setInitialConfig] = useState<any>(null);
+  const [gymUpdatedAt, setGymUpdatedAt] = useState<string | null>(null);
 
   const logoInputRef = useRef<HTMLInputElement>(null);
   const carouselInputRef = useRef<HTMLInputElement>(null);
@@ -121,6 +124,9 @@ export const GymProfile: React.FC = () => {
           setEmailAddress(parsedConfig.emailAddress);
           setGymLogo(parsedConfig.gymLogo);
           setCarouselImages(parsedConfig.carouselImages);
+          if (parsed.updatedAt ?? parsed.updated_at) {
+            setGymUpdatedAt(parsed.updatedAt ?? parsed.updated_at);
+          }
           setInitialConfig(parsedConfig);
           initialConfigRef.current = parsedConfig;
           setIsLoading(false);
@@ -178,12 +184,25 @@ export const GymProfile: React.FC = () => {
         setEmailAddress(parsedConfig.emailAddress);
         setGymLogo(parsedConfig.gymLogo);
         setCarouselImages(parsedConfig.carouselImages);
+        const updatedAtTs = data.updated_at || new Date().toISOString();
+        setGymUpdatedAt(updatedAtTs);
+
+        prefetchImagesWithMeta([
+          { url: parsedConfig.gymLogo, updatedAt: updatedAtTs },
+          ...parsedConfig.carouselImages.map((imgUrl: string) => ({
+            url: imgUrl,
+            updatedAt: updatedAtTs,
+          })),
+        ]).catch(() => {});
 
         setInitialConfig(parsedConfig);
         initialConfigRef.current = parsedConfig;
 
         try {
-          localStorage.setItem(cacheKey, JSON.stringify(parsedConfig));
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ ...parsedConfig, updatedAt: updatedAtTs })
+          );
         } catch {}
       } else if (!initialConfigRef.current) {
         setInitialConfig(DEFAULT_GYM_CONFIG);
@@ -766,8 +785,9 @@ export const GymProfile: React.FC = () => {
                 {isLoading ? (
                   <div className="w-full h-full bg-slate-100 dark:bg-[#13161a] animate-pulse" />
                 ) : (
-                  <img
+                  <CachedImg
                     src={gymLogo || defaultLogo}
+                    updatedAt={gymLogo ? gymUpdatedAt : undefined}
                     alt="Logo preview"
                     className="w-full h-full object-contain p-1"
                   />
@@ -858,8 +878,9 @@ export const GymProfile: React.FC = () => {
                       key={index}
                       className="relative aspect-video rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden bg-white dark:bg-[#13161a] group animate-slide-up shadow-xs"
                     >
-                      <img
+                      <CachedImg
                         src={src}
+                        updatedAt={gymUpdatedAt}
                         alt={`Carousel ${index + 1}`}
                         className="w-full h-full object-cover"
                       />

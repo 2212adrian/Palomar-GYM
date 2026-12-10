@@ -318,7 +318,7 @@ export const ForgotPassword: React.FC = () => {
       {/* Theme Swapper Toggle */}
       <button
         onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        className="absolute top-4 right-4 z-50 flex items-center gap-3 bg-white/80 dark:bg-[#141414]/80 border border-slate-200 dark:border-white/10 rounded-full px-4 py-2.5 shadow-lg backdrop-blur-md cursor-pointer hover:opacity-95 transition-all duration-500"
+        className="absolute top-4 right-4 z-50 flex items-center gap-3 bg-white/80 dark:bg-[#141414]/80 border border-slate-200 dark:border-white/10 rounded-xl px-4 py-2.5 shadow-lg backdrop-blur-md cursor-pointer hover:opacity-95 transition-all duration-500"
       >
         <span className="text-slate-700 dark:text-slate-300 text-[10px] font-heading tracking-widest flex items-center gap-1.5">
           {theme === 'dark' ? (

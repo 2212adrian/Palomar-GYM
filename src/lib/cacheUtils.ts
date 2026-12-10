@@ -1,20 +1,109 @@
 // src/lib/cacheUtils.ts
+import { useState, useEffect } from 'react';
 
 export const PRODUCT_IMAGE_CACHE_NAME = 'palomar-product-images-v1';
 const objectUrlMap = new Map<string, string>();
+const imageMetaMap = new Map<
+  string,
+  { updatedAt: string | null; timestamp: number }
+>();
+const inFlightImageRequests = new Map<string, Promise<string | null>>();
+
+export interface CacheableImageItem {
+  url: string | null | undefined;
+  updatedAt?: string | number | null;
+  cacheKey?: string;
+}
+
+interface OfflineImageRecord {
+  url: string;
+  data: string;
+  updatedAt?: string | null;
+  timestamp: number;
+}
+
+const isRemoteHttpUrl = (val: string): boolean =>
+  val.startsWith('http://') || val.startsWith('https://');
+
+const isDirectLocalOrInlineUrl = (val: string): boolean =>
+  val.startsWith('data:') ||
+  val.startsWith('blob:') ||
+  (!isRemoteHttpUrl(val) && val.startsWith('/'));
+
+export const normalizeImageUpdatedAt = (
+  updatedAt?: string | number | null
+): string | null => {
+  if (updatedAt === null || updatedAt === undefined) return null;
+  const str = String(updatedAt).trim();
+  return str.length > 0 ? str : null;
+};
+
+const resolveCacheKey = (url: string, cacheKey?: string): string => {
+  const custom = typeof cacheKey === 'string' ? cacheKey.trim() : '';
+  return custom || url.trim();
+};
+
+const isIncomingUpdatedAtNewer = (
+  incoming: string | null,
+  cachedUpdatedAt: string | null | undefined,
+  cachedTimestamp?: number
+): boolean => {
+  if (!incoming) return false;
+  if (cachedUpdatedAt && cachedUpdatedAt === incoming) return false;
+
+  const incomingMs = Date.parse(incoming);
+  if (cachedUpdatedAt) {
+    const cachedMs = Date.parse(cachedUpdatedAt);
+    if (!Number.isNaN(incomingMs) && !Number.isNaN(cachedMs)) {
+      return incomingMs > cachedMs;
+    }
+    return true;
+  }
+
+  // Legacy cache entry stored without updatedAt: only invalidate if incoming update happened after cached timestamp
+  if (
+    !Number.isNaN(incomingMs) &&
+    typeof cachedTimestamp === 'number' &&
+    cachedTimestamp > 0
+  ) {
+    return incomingMs > cachedTimestamp;
+  }
+
+  return true;
+};
 
 /**
- * Synchronously retrieves an in-memory Object URL for an image if already resolved.
+ * Synchronously retrieves an in-memory Object URL or data URL for an image if already resolved.
  */
 export const getCachedImageUrlSync = (
-  url: string | null | undefined
+  url: string | null | undefined,
+  updatedAt?: string | number | null,
+  cacheKey?: string
 ): string | null => {
   if (!url) return null;
   const trimmed = url.trim();
-  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+  if (!trimmed) return null;
+  if (isDirectLocalOrInlineUrl(trimmed)) {
     return trimmed;
   }
-  return objectUrlMap.get(trimmed) || null;
+  const key = resolveCacheKey(trimmed, cacheKey);
+  const cached = objectUrlMap.get(key) || objectUrlMap.get(trimmed) || null;
+  if (!cached) return null;
+
+  const incoming = normalizeImageUpdatedAt(updatedAt);
+  if (incoming) {
+    const meta = imageMetaMap.get(key) || imageMetaMap.get(trimmed);
+    const isOnline =
+      typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+    if (
+      isOnline &&
+      isIncomingUpdatedAtNewer(incoming, meta?.updatedAt, meta?.timestamp)
+    ) {
+      return null;
+    }
+  }
+
+  return cached;
 };
 
 const PRODUCT_IMAGE_IDB_STORE = 'palomar_product_images_db';
@@ -23,6 +112,8 @@ let productImageDbPromise: Promise<IDBDatabase> | null = null;
 export const revokeAllCachedBlobUrls = (): void => {
   if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') {
     objectUrlMap.clear();
+    imageMetaMap.clear();
+    inFlightImageRequests.clear();
     return;
   }
   objectUrlMap.forEach((value) => {
@@ -33,6 +124,8 @@ export const revokeAllCachedBlobUrls = (): void => {
     }
   });
   objectUrlMap.clear();
+  imageMetaMap.clear();
+  inFlightImageRequests.clear();
 };
 
 const openProductImageDB = (): Promise<IDBDatabase> => {
@@ -43,7 +136,7 @@ const openProductImageDB = (): Promise<IDBDatabase> => {
       productImageDbPromise = null;
       return reject(new Error('IndexedDB not supported'));
     }
-    const request = indexedDB.open(PRODUCT_IMAGE_IDB_STORE, 1);
+    const request = indexedDB.open(PRODUCT_IMAGE_IDB_STORE, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('images')) {
@@ -74,7 +167,8 @@ const openProductImageDB = (): Promise<IDBDatabase> => {
 
 export const saveImageToOfflineCache = async (
   url: string,
-  dataOrBlob: string | Blob
+  dataOrBlob: string | Blob,
+  updatedAt?: string | number | null
 ): Promise<void> => {
   try {
     const db = await openProductImageDB();
@@ -86,24 +180,33 @@ export const saveImageToOfflineCache = async (
         reader.readAsDataURL(dataOrBlob);
       });
     }
+    const normalizedUpdatedAt = normalizeImageUpdatedAt(updatedAt);
+    const now = Date.now();
     const tx = db.transaction('images', 'readwrite');
     const store = tx.objectStore('images');
-    store.put({ url, data: dataToStore, timestamp: Date.now() });
+    store.put({
+      url,
+      data: dataToStore as string,
+      updatedAt: normalizedUpdatedAt,
+      timestamp: now,
+    } satisfies OfflineImageRecord);
+    imageMetaMap.set(url, { updatedAt: normalizedUpdatedAt, timestamp: now });
   } catch {
     // Non-fatal if offline storage unavailable
   }
 };
 
-export const getImageFromOfflineCache = async (
+const getImageRecordFromOfflineCache = async (
   url: string
-): Promise<string | null> => {
+): Promise<OfflineImageRecord | null> => {
   try {
     const db = await openProductImageDB();
     return new Promise((resolve) => {
       const tx = db.transaction('images', 'readonly');
       const store = tx.objectStore('images');
       const req = store.get(url);
-      req.onsuccess = () => resolve(req.result ? req.result.data : null);
+      req.onsuccess = () =>
+        resolve((req.result as OfflineImageRecord) || null);
       req.onerror = () => resolve(null);
     });
   } catch {
@@ -111,112 +214,352 @@ export const getImageFromOfflineCache = async (
   }
 };
 
+export const getImageFromOfflineCache = async (
+  url: string
+): Promise<string | null> => {
+  const rec = await getImageRecordFromOfflineCache(url);
+  return rec ? rec.data : null;
+};
+
+export const invalidateCachedImage = async (
+  urlOrKey: string | null | undefined
+): Promise<void> => {
+  if (!urlOrKey || typeof window === 'undefined') return;
+  const key = urlOrKey.trim();
+  if (!key) return;
+
+  objectUrlMap.delete(key);
+  imageMetaMap.delete(key);
+  nonCorsUrls.delete(key);
+
+  try {
+    const db = await openProductImageDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('images', 'readwrite');
+      const store = tx.objectStore('images');
+      const req = store.delete(key);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
+  } catch {}
+
+  try {
+    if ('caches' in window) {
+      const cache = await caches.open(PRODUCT_IMAGE_CACHE_NAME);
+      await cache.delete(key);
+    }
+  } catch {}
+};
+
 const nonCorsUrls = new Set<string>();
 
 /**
- * Retrieves a cached image URL. If cached in Cache Storage or IndexedDB, returns
- * an Object URL or data URL so it displays offline.
+ * Retrieves a cached image URL. Checks in-memory, IndexedDB, and CacheStorage,
+ * and automatically invalidates & re-fetches if `updatedAt` is newer than the cached copy.
  */
 export const getCachedImageUrl = async (
-  url: string | null | undefined
+  url: string | null | undefined,
+  updatedAt?: string | number | null,
+  cacheKey?: string
 ): Promise<string | null> => {
   if (!url || typeof window === 'undefined') return url || null;
   const trimmed = url.trim();
   if (!trimmed) return null;
 
-  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+  if (isDirectLocalOrInlineUrl(trimmed)) {
     return trimmed;
   }
 
-  if (objectUrlMap.has(trimmed)) {
-    return objectUrlMap.get(trimmed)!;
-  }
+  const key = resolveCacheKey(trimmed, cacheKey);
+  const incomingUpdatedAt = normalizeImageUpdatedAt(updatedAt);
+  const isOnline =
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false;
 
-  if (nonCorsUrls.has(trimmed)) {
-    return trimmed;
-  }
-
-  // 1. Check IndexedDB offline store first
-  const idbData = await getImageFromOfflineCache(trimmed);
-  if (idbData) {
-    objectUrlMap.set(trimmed, idbData);
-    return idbData;
-  }
-
-  // 2. Check CacheStorage
-  if ('caches' in window) {
-    try {
-      const cache = await caches.open(PRODUCT_IMAGE_CACHE_NAME);
-      const cachedResponse = await cache.match(trimmed);
-
-      if (cachedResponse) {
-        const blob = await cachedResponse.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        objectUrlMap.set(trimmed, objectUrl);
-        saveImageToOfflineCache(trimmed, blob).catch(() => {});
-        return objectUrl;
+  // 0. Check in-memory cache first
+  const memUrl = objectUrlMap.get(key);
+  if (memUrl) {
+    const memMeta = imageMetaMap.get(key);
+    const staleInMem =
+      isOnline &&
+      isIncomingUpdatedAtNewer(
+        incomingUpdatedAt,
+        memMeta?.updatedAt,
+        memMeta?.timestamp
+      );
+    if (!staleInMem) {
+      if (incomingUpdatedAt && !memMeta?.updatedAt) {
+        imageMetaMap.set(key, {
+          updatedAt: incomingUpdatedAt,
+          timestamp: memMeta?.timestamp || Date.now(),
+        });
       }
-
-      if (typeof navigator !== 'undefined' && navigator.onLine) {
-        try {
-          const fetchResponse = await fetch(trimmed, { mode: 'cors' });
-          if (fetchResponse.ok) {
-            await cache.put(trimmed, fetchResponse.clone());
-            const blob = await fetchResponse.blob();
-            const objectUrl = URL.createObjectURL(blob);
-            objectUrlMap.set(trimmed, objectUrl);
-            saveImageToOfflineCache(trimmed, blob).catch(() => {});
-            return objectUrl;
-          }
-        } catch {
-          // Third-party image host does not allow CORS fetch.
-          // Remember URL to bypass further fetch/canvas attempts and let standard <img> load it directly.
-          nonCorsUrls.add(trimmed);
-          return trimmed;
-        }
-      }
-    } catch (err) {
-      console.warn('Error reading from image cache:', err);
+      return memUrl;
     }
   }
 
-  return trimmed;
+  const requestKey = `${key}::${incomingUpdatedAt || ''}`;
+  const existingFlight = inFlightImageRequests.get(requestKey);
+  if (existingFlight) {
+    return existingFlight;
+  }
+
+  const task = (async (): Promise<string | null> => {
+    let fallbackCachedUrl: string | null = memUrl || null;
+
+    // 1. Check IndexedDB offline store
+    const idbRecord = await getImageRecordFromOfflineCache(key);
+    if (idbRecord?.data) {
+      fallbackCachedUrl = idbRecord.data;
+      const staleInIdb =
+        isOnline &&
+        isIncomingUpdatedAtNewer(
+          incomingUpdatedAt,
+          idbRecord.updatedAt,
+          idbRecord.timestamp
+        );
+      if (!staleInIdb) {
+        objectUrlMap.set(key, idbRecord.data);
+        const resolvedMetaUpdatedAt =
+          idbRecord.updatedAt || incomingUpdatedAt || null;
+        imageMetaMap.set(key, {
+          updatedAt: resolvedMetaUpdatedAt,
+          timestamp: idbRecord.timestamp || Date.now(),
+        });
+        if (!idbRecord.updatedAt && incomingUpdatedAt) {
+          saveImageToOfflineCache(
+            key,
+            idbRecord.data,
+            incomingUpdatedAt
+          ).catch(() => {});
+        }
+        return idbRecord.data;
+      }
+    }
+
+    if (nonCorsUrls.has(trimmed)) {
+      return fallbackCachedUrl || trimmed;
+    }
+
+    // 2. Check CacheStorage or fetch remotely
+    if ('caches' in window) {
+      try {
+        const cache = await caches.open(PRODUCT_IMAGE_CACHE_NAME);
+        const cachedMeta = imageMetaMap.get(key) || idbRecord;
+        const needRefreshForTimestamp =
+          isOnline &&
+          isIncomingUpdatedAtNewer(
+            incomingUpdatedAt,
+            cachedMeta?.updatedAt,
+            cachedMeta?.timestamp
+          );
+
+        if (!needRefreshForTimestamp) {
+          const cachedResponse =
+            (await cache.match(key)) ||
+            (key !== trimmed ? await cache.match(trimmed) : undefined);
+
+          if (cachedResponse) {
+            const blob = await cachedResponse.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            objectUrlMap.set(key, objectUrl);
+            imageMetaMap.set(key, {
+              updatedAt: incomingUpdatedAt,
+              timestamp: Date.now(),
+            });
+            saveImageToOfflineCache(key, blob, incomingUpdatedAt).catch(
+              () => {}
+            );
+            return objectUrl;
+          }
+        }
+
+        if (isOnline && isRemoteHttpUrl(trimmed)) {
+          try {
+            const fetchResponse = await fetch(trimmed, {
+              mode: 'cors',
+              cache: needRefreshForTimestamp ? 'reload' : 'default',
+            });
+            if (fetchResponse.ok) {
+              try {
+                await cache.put(key, fetchResponse.clone());
+              } catch {}
+              const blob = await fetchResponse.blob();
+              const objectUrl = URL.createObjectURL(blob);
+              objectUrlMap.set(key, objectUrl);
+              imageMetaMap.set(key, {
+                updatedAt: incomingUpdatedAt,
+                timestamp: Date.now(),
+              });
+              saveImageToOfflineCache(key, blob, incomingUpdatedAt).catch(
+                () => {}
+              );
+              return objectUrl;
+            }
+          } catch {
+            if (fallbackCachedUrl) return fallbackCachedUrl;
+            nonCorsUrls.add(trimmed);
+            return trimmed;
+          }
+        }
+      } catch (err) {
+        console.warn('Error reading from image cache:', err);
+      }
+    } else if (isOnline && isRemoteHttpUrl(trimmed)) {
+      // Fallback for environments without CacheStorage (still persist to IndexedDB)
+      try {
+        const fetchResponse = await fetch(trimmed, {
+          mode: 'cors',
+          cache: 'reload',
+        });
+        if (fetchResponse.ok) {
+          const blob = await fetchResponse.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          objectUrlMap.set(key, objectUrl);
+          imageMetaMap.set(key, {
+            updatedAt: incomingUpdatedAt,
+            timestamp: Date.now(),
+          });
+          saveImageToOfflineCache(key, blob, incomingUpdatedAt).catch(() => {});
+          return objectUrl;
+        }
+      } catch {
+        if (fallbackCachedUrl) return fallbackCachedUrl;
+        nonCorsUrls.add(trimmed);
+        return trimmed;
+      }
+    }
+
+    return fallbackCachedUrl || trimmed;
+  })();
+
+  inFlightImageRequests.set(requestKey, task);
+  try {
+    return await task;
+  } finally {
+    inFlightImageRequests.delete(requestKey);
+  }
 };
 
 /**
- * Prefetches and caches product image URLs into Cache Storage and IndexedDB in the background.
+ * Prefetches and caches image URLs with optional `updatedAt` timestamps into Cache Storage and IndexedDB.
  */
-export const prefetchProductImages = async (
-  urls: (string | null | undefined)[]
+export const prefetchImagesWithMeta = async (
+  items: CacheableImageItem[]
 ): Promise<void> => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || items.length === 0) return;
 
-  const validUrls = Array.from(
-    new Set(
-      urls
-        .filter((u): u is string => Boolean(u && typeof u === 'string'))
-        .map((u) => u.trim())
-        .filter(
-          (u) =>
-            (u.startsWith('http://') || u.startsWith('https://')) &&
-            !objectUrlMap.has(u)
-        )
-    )
-  );
+  const deduped = new Map<string, CacheableImageItem>();
+  for (const item of items) {
+    if (!item?.url || typeof item.url !== 'string') continue;
+    const trimmed = item.url.trim();
+    if (!isRemoteHttpUrl(trimmed)) continue;
+    const key = resolveCacheKey(trimmed, item.cacheKey);
+    const incoming = normalizeImageUpdatedAt(item.updatedAt);
+    const cachedMeta = imageMetaMap.get(key);
+    const isStale = isIncomingUpdatedAtNewer(
+      incoming,
+      cachedMeta?.updatedAt,
+      cachedMeta?.timestamp
+    );
+    if (!objectUrlMap.has(key) || isStale) {
+      deduped.set(key, {
+        url: trimmed,
+        updatedAt: incoming,
+        cacheKey: item.cacheKey,
+      });
+    }
+  }
 
-  if (validUrls.length === 0) return;
+  const queue = Array.from(deduped.values());
+  if (queue.length === 0) return;
 
   try {
-    await Promise.allSettled(
-      validUrls.map(async (url) => {
-        try {
-          await getCachedImageUrl(url);
-        } catch {}
-      })
-    );
+    const BATCH_SIZE = 6;
+    for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+      const batch = queue.slice(i, i + BATCH_SIZE);
+      await Promise.allSettled(
+        batch.map(async (item) => {
+          try {
+            await getCachedImageUrl(item.url, item.updatedAt, item.cacheKey);
+          } catch {}
+        })
+      );
+    }
   } catch (err) {
-    console.warn('Failed to prefetch product images:', err);
+    console.warn('Failed to prefetch images:', err);
   }
+};
+
+/**
+ * Prefetches and caches product/member image URLs into Cache Storage and IndexedDB in the background.
+ */
+export const prefetchProductImages = async (
+  urlsOrItems: (string | null | undefined | CacheableImageItem)[]
+): Promise<void> => {
+  const normalized: CacheableImageItem[] = [];
+  for (const entry of urlsOrItems) {
+    if (!entry) continue;
+    if (typeof entry === 'string') {
+      normalized.push({ url: entry });
+    } else if (typeof entry === 'object' && 'url' in entry) {
+      normalized.push(entry);
+    }
+  }
+  await prefetchImagesWithMeta(normalized);
+};
+
+/**
+ * React hook for resolving and caching an image URL with `updated_at` timestamp invalidation.
+ */
+export const useCachedImage = (
+  url: string | null | undefined,
+  updatedAt?: string | number | null,
+  cacheKey?: string
+): string | null => {
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() => {
+    if (!url || !url.trim()) return null;
+    const trimmed = url.trim();
+    if (isDirectLocalOrInlineUrl(trimmed)) return trimmed;
+    return getCachedImageUrlSync(trimmed, updatedAt, cacheKey) || trimmed;
+  });
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    if (!url || !url.trim()) {
+      setResolvedSrc(null);
+      return;
+    }
+
+    const trimmed = url.trim();
+    if (isDirectLocalOrInlineUrl(trimmed)) {
+      setResolvedSrc(trimmed);
+      return;
+    }
+
+    const syncHit = getCachedImageUrlSync(trimmed, updatedAt, cacheKey);
+    if (syncHit) {
+      setResolvedSrc(syncHit);
+      return;
+    }
+
+    // Show immediate fallback only if nothing cached yet
+    setResolvedSrc((prev) => prev || trimmed);
+
+    getCachedImageUrl(trimmed, updatedAt, cacheKey)
+      .then((cached) => {
+        if (!isCancelled && cached) {
+          setResolvedSrc(cached);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [url, updatedAt, cacheKey]);
+
+  return resolvedSrc;
 };
 
 import { clearVaultDatabase } from './offlineVault';

@@ -3,6 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer, QrCode } from 'lucide-react';
 import { escapeHtml, printHtmlInHiddenFrame } from '../../../lib/securityUtils';
+import { generateOfflineQrDataUrl } from '../../../components/ui/OfficialReceipt';
 
 interface Member {
   id: string;
@@ -49,7 +50,7 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
     targets.forEach((m) => {
       const collectionItem = printCollection.find((item) => item.id === m.id);
       const qty = collectionItem ? collectionItem.qty : 1;
-      const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(m.member_id)}`;
+      const qrImageSrc = generateOfflineQrDataUrl(m.member_id, 240);
       const safeName = escapeHtml(String(m.full_name || '').toUpperCase());
       const safeMemberId = escapeHtml(m.member_id);
 
@@ -144,7 +145,7 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded bg-slate-100 dark:bg-neutral-900 border text-slate-400 hover:text-slate-200 cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-neutral-900 border text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -180,7 +181,8 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
                   <button
                     type="button"
                     onClick={() => updateQty(m.id, -1)}
-                    className="w-7 h-7 rounded-lg border bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-655 cursor-pointer font-black border-none"
+                    className="w-7 h-7 rounded-full border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer font-black shrink-0"
+                    aria-label={`Decrease copies for ${m.full_name}`}
                   >
                     -
                   </button>
@@ -190,7 +192,8 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
                   <button
                     type="button"
                     onClick={() => updateQty(m.id, 1)}
-                    className="w-7 h-7 rounded-lg border bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-655 cursor-pointer font-black border-none"
+                    className="w-7 h-7 rounded-full border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer font-black shrink-0"
+                    aria-label={`Increase copies for ${m.full_name}`}
                   >
                     +
                   </button>

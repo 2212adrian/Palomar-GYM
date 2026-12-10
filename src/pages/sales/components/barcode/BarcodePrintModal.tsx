@@ -1,5 +1,5 @@
 // src/pages/sales/components/barcode/BarcodePrintModal.tsx
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type {
   BarcodeSettingsState,
@@ -11,6 +11,8 @@ import {
   LETTER_PAPER,
   generatePdfFile,
   triggerBrowserPrint,
+  generateSingleBarcodeLabelCanvas,
+  generateBarcodeSheetCanvases,
 } from '../../utils/barcodePdfHelper';
 import { BarcodeComponent } from '../BarcodeComponent';
 import {
@@ -30,12 +32,20 @@ import {
   Loader2,
   ChevronDown,
   ChevronUp,
+  Image as ImageIcon,
+  FileArchive,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { saveAs } from 'file-saver';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import {
+  canvasToJpegBytes,
+  exportJpegBundle,
+  sanitizeArchiveEntryName,
+} from '../../../../lib/zipArchive';
+import { logAudit } from '../../../../lib/supabase/audit';
 
 interface BarcodePrintModalProps {
   products: PrintableItem[];
@@ -80,6 +90,9 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
   const [activeMobileTab, setActiveMobileTab] = useState<
     'configure' | 'preview'
   >('configure');
+  const [jpegScope, setJpegScope] = useState<'items' | 'sheets'>('items');
+  const previewViewportRef = useRef<HTMLDivElement>(null);
+  const [previewFitScale, setPreviewFitScale] = useState<number>(1);
 
   useEffect(() => {
     document.body.classList.add('print-portal-open');
@@ -137,11 +150,33 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
   const svgHeight = Math.max(18, Math.floor(targetHeight));
   const svgMargin = isSmallLabel ? 6 : 10;
 
+  const MM_TO_CSS_PX = 96 / 25.4;
+  const paperWidthPx = LETTER_PAPER.width * MM_TO_CSS_PX;
+  const paperHeightPx = LETTER_PAPER.height * MM_TO_CSS_PX;
+
+  useEffect(() => {
+    const el = previewViewportRef.current;
+    if (!el) return;
+
+    const updateFitScale = () => {
+      const availableW = el.clientWidth - 16;
+      if (availableW > 40) {
+        setPreviewFitScale(Math.min(1, availableW / paperWidthPx));
+      }
+    };
+
+    updateFitScale();
+    const ro = new ResizeObserver(updateFitScale);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeMobileTab, paperWidthPx]);
+
   const zoomFactor = settings.zoom / 100;
-  const scaledWidthMm = LETTER_PAPER.width * zoomFactor;
-  const scaledHeightMm =
-    LETTER_PAPER.height * totalPagesRequired * zoomFactor +
-    24 * totalPagesRequired * zoomFactor;
+  const effectiveScale = previewFitScale * zoomFactor;
+  const scaledWidthPx = paperWidthPx * effectiveScale;
+  const scaledHeightPx =
+    (paperHeightPx * totalPagesRequired + 24 * totalPagesRequired) *
+    effectiveScale;
 
   const handleDownload = async () => {
     if (printableItemsList.length === 0) {
@@ -155,6 +190,11 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
 
       const pdfBytes = await generatePdfFile(printableItemsList, settings);
       const fileName = `Store_Barcode_Labels_${new Date().toISOString().split('T')[0]}.pdf`;
+      const totalLabels = expandedItemsList.length;
+      logAudit(
+        'PRODUCT_LABELS_PRINTED',
+        `Generated barcode PDF for ${printableItemsList.length} product(s) (${totalLabels} labels).`
+      ).catch(() => {});
 
       if (Capacitor.isNativePlatform()) {
         const base64Data = arrayBufferToBase64(pdfBytes);
@@ -215,6 +255,12 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
       return;
     }
 
+    const totalLabels = expandedItemsList.length;
+    logAudit(
+      'PRODUCT_LABELS_PRINTED',
+      `Printed barcode sheet for ${printableItemsList.length} product(s) (${totalLabels} labels).`
+    ).catch(() => {});
+
     if (Capacitor.isNativePlatform()) {
       try {
         setGenerating(true);
@@ -259,13 +305,86 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
     triggerBrowserPrint('barcode-printable-area');
   };
 
+  const handleExportJpeg = async (mode: 'individual' | 'zip') => {
+    if (printableItemsList.length === 0) {
+      toast.error('Please select at least one item to export.');
+      return;
+    }
+
+    try {
+      setGenerating(true);
+      const dateStr = new Date().toISOString().split('T')[0];
+      toast.info(
+        mode === 'zip'
+          ? 'Packaging barcode .jpeg files into .zip archive...'
+          : 'Rendering barcode .jpeg image(s)...'
+      );
+
+      const files: Array<{ name: string; bytes: Uint8Array }> = [];
+
+      if (jpegScope === 'items') {
+        for (const item of printableItemsList) {
+          const canvas = await generateSingleBarcodeLabelCanvas(item, settings);
+          const bytes = await canvasToJpegBytes(canvas, 0.94);
+          const safeName = sanitizeArchiveEntryName(item.product_name, 'product');
+          const safeCode = sanitizeArchiveEntryName(item.barcode_id, item.id);
+          files.push({
+            name: `Barcode_${safeName}_${safeCode}.jpeg`,
+            bytes,
+          });
+        }
+      } else {
+        const canvases = await generateBarcodeSheetCanvases(
+          printableItemsList,
+          settings
+        );
+        for (let i = 0; i < canvases.length; i++) {
+          const bytes = await canvasToJpegBytes(canvases[i], 0.94);
+          files.push({
+            name: `Barcode_Sheet_${i + 1}_${dateStr}.jpeg`,
+            bytes,
+          });
+        }
+      }
+
+      await exportJpegBundle({
+        files,
+        mode,
+        zipFileName: `PalomarGym_Barcodes_${dateStr}.zip`,
+        shareTitle:
+          mode === 'zip'
+            ? 'Barcode Labels ZIP Archive'
+            : 'Product Barcode JPEG(s)',
+      });
+
+      const totalLabels = expandedItemsList.length;
+      logAudit(
+        'PRODUCT_LABELS_PRINTED',
+        `Exported barcode labels for ${printableItemsList.length} product(s) (${totalLabels} labels) as ${mode === 'zip' ? '.ZIP archive of .JPEG files' : '.JPEG image(s)'} (${jpegScope === 'items' ? 'Per Label' : 'Full Sheet'}).`
+      ).catch(() => {});
+
+      toast.success(
+        mode === 'zip'
+          ? `Exported ${files.length} .jpeg file(s) inside ZIP archive!`
+          : `Exported ${files.length} .jpeg file(s) successfully!`
+      );
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Barcode JPEG export error:', err);
+        toast.error('Failed to export barcode image(s).');
+      }
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return createPortal(
     <div className="fixed inset-0 z-[16000] bg-[var(--bg-page)] flex flex-col font-body text-[var(--color-text)] select-none animate-fade-in">
       {/* Header Bar */}
       <div className="px-6 py-4 border-b border-(--border-color) bg-[var(--bg-card)] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <div className="p-2 bg-blue-500/10 rounded-xl text-blue-500 border border-blue-500/20">
-            <Printer className="w-5 h-5 animate-pulse" />
+            <Printer className="w-5 h-5" />
           </div>
           <div className="text-left">
             <h2 className="text-sm font-heading tracking-widest uppercase text-[var(--color-text)]">
@@ -279,7 +398,7 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
         </div>
         <button
           onClick={handleCloseModal}
-          className="p-1.5 bg-slate-100/5 hover:bg-slate-100/10 text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer border border-(--border-color)"
+          className="w-9 h-9 flex items-center justify-center bg-slate-100/5 hover:bg-slate-100/10 text-slate-400 hover:text-white rounded-full transition-all cursor-pointer border border-(--border-color) shrink-0"
           title="Close print portal"
           aria-label="Close print portal"
         >
@@ -491,12 +610,12 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
                           showProductName: !prev.showProductName,
                         }))
                       }
-                      className="text-blue-500 hover:opacity-85 cursor-pointer"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-blue-500 hover:opacity-85 cursor-pointer"
                     >
                       {settings.showProductName ? (
-                        <ToggleRight className="w-8 h-8" />
+                        <ToggleRight className="w-7 h-7" />
                       ) : (
-                        <ToggleLeft className="w-8 h-8 text-slate-600" />
+                        <ToggleLeft className="w-7 h-7 text-slate-600" />
                       )}
                     </button>
                   </div>
@@ -513,12 +632,12 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
                           showPrice: !prev.showPrice,
                         }))
                       }
-                      className="text-blue-500 hover:opacity-85 cursor-pointer"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-blue-500 hover:opacity-85 cursor-pointer"
                     >
                       {settings.showPrice ? (
-                        <ToggleRight className="w-8 h-8" />
+                        <ToggleRight className="w-7 h-7" />
                       ) : (
-                        <ToggleLeft className="w-8 h-8 text-slate-600" />
+                        <ToggleLeft className="w-7 h-7 text-slate-600" />
                       )}
                     </button>
                   </div>
@@ -535,12 +654,12 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
                           showBarcodeText: !prev.showBarcodeText,
                         }))
                       }
-                      className="text-blue-500 hover:opacity-85 cursor-pointer"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-blue-500 hover:opacity-85 cursor-pointer"
                     >
                       {settings.showBarcodeText ? (
-                        <ToggleRight className="w-8 h-8" />
+                        <ToggleRight className="w-7 h-7" />
                       ) : (
-                        <ToggleLeft className="w-8 h-8 text-slate-600" />
+                        <ToggleLeft className="w-7 h-7 text-slate-600" />
                       )}
                     </button>
                   </div>
@@ -571,13 +690,43 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
             </div>
           </div>
 
-          <div className="hidden md:block pt-4 mt-auto border-t border-(--border-color) shrink-0">
+          <div className="hidden md:block pt-4 mt-auto border-t border-(--border-color) shrink-0 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 bg-[var(--bg-input)] border border-(--border-color) rounded-xl p-1.5">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 pl-1.5">
+                Image Output
+              </span>
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setJpegScope('items')}
+                  className={`px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                    jpegScope === 'items'
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'text-slate-400 hover:text-(--color-text)'
+                  }`}
+                >
+                  Per Label
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setJpegScope('sheets')}
+                  className={`px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                    jpegScope === 'sheets'
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'text-slate-400 hover:text-(--color-text)'
+                  }`}
+                >
+                  Full Sheet
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handlePrint}
                 disabled={printableItemsList.length === 0 || generating}
-                className="py-3 px-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none cursor-pointer"
+                className="py-2.5 px-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print ({expandedItemsList.length})</span>
@@ -587,7 +736,7 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
                 type="button"
                 onClick={handleDownload}
                 disabled={printableItemsList.length === 0 || generating}
-                className="py-3 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 cursor-pointer"
+                className="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 cursor-pointer"
               >
                 {generating ? (
                   <>
@@ -602,57 +751,90 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
                 )}
               </button>
             </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleExportJpeg('individual')}
+                disabled={printableItemsList.length === 0 || generating}
+                className="py-2 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
+                <span>
+                  {printableItemsList.length > 1 && jpegScope === 'items'
+                    ? 'JPEGs (Single)'
+                    : 'Export .JPEG'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExportJpeg('zip')}
+                disabled={printableItemsList.length === 0 || generating}
+                className="py-2 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+              >
+                <FileArchive className="w-3.5 h-3.5 text-amber-500" />
+                <span>Archive .ZIP</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* RIGHT PREVIEW PANEL */}
         <div
-          className={`lg:col-span-8 bg-[var(--bg-page)] p-6 flex flex-col justify-between overflow-hidden relative pb-28 md:pb-6 ${
+          className={`lg:col-span-8 bg-[var(--bg-page)] p-3 sm:p-6 flex flex-col justify-between overflow-hidden relative pb-36 md:pb-6 ${
             activeMobileTab === 'preview' ? 'flex' : 'hidden md:flex'
           }`}
         >
-          <div className="absolute top-4 right-4 z-10 animate-fade-in">
-            <div className="bg-[var(--bg-input)] border border-(--border-color) p-2 rounded-xl flex items-center justify-between gap-3 text-xs w-fit shadow-lg">
+          <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 animate-fade-in">
+            <div className="bg-[var(--bg-input)] border border-(--border-color) px-2 py-1.5 rounded-xl flex items-center justify-between gap-2 text-xs w-fit shadow-lg">
               <button
+                type="button"
                 onClick={() =>
                   setSettings((prev) => ({
                     ...prev,
                     zoom: Math.max(50, prev.zoom - 25),
                   }))
                 }
-                className="p-1 text-slate-400 hover:text-white rounded transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white rounded-full transition-colors cursor-pointer shrink-0"
                 title="Zoom layout preview out"
+                aria-label="Zoom out"
               >
-                <ZoomOut className="w-4 h-4" />
+                <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              <span className="font-mono font-bold text-[10px] tracking-wider text-[var(--color-text)] w-12 text-center select-none">
+              <span className="font-mono font-bold text-[10px] tracking-wider text-[var(--color-text)] min-w-[3.2rem] text-center select-none">
                 {settings.zoom}%
+                {previewFitScale < 0.99 ? ` (${Math.round(effectiveScale * 100)}%)` : ''}
               </span>
               <button
+                type="button"
                 onClick={() =>
                   setSettings((prev) => ({
                     ...prev,
                     zoom: Math.min(150, prev.zoom + 25),
                   }))
                 }
-                className="p-1 text-slate-400 hover:text-white rounded transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white rounded-full transition-colors cursor-pointer shrink-0"
                 title="Zoom layout preview in"
+                aria-label="Zoom in"
               >
-                <ZoomIn className="w-4 h-4" />
+                <ZoomIn className="w-3.5 h-3.5" />
               </button>
               <div className="w-px h-4 bg-white/10" />
               <button
+                type="button"
                 onClick={() => setSettings((prev) => ({ ...prev, zoom: 100 }))}
-                className="p-1 text-slate-400 hover:text-white rounded transition-colors cursor-pointer"
-                title="Reset zoom actual scale"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white rounded-full transition-colors cursor-pointer shrink-0"
+                title="Reset zoom fit scale"
+                aria-label="Reset zoom"
               >
-                <Maximize2 className="w-4 h-4" />
+                <Maximize2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="flex-1 flex flex-col h-full bg-[var(--bg-card)] rounded-3xl p-5 border border-(--border-color) overflow-hidden shadow-xs">
-            <div className="flex justify-between items-center pb-4 border-b border-(--border-color) mb-4 shrink-0">
+          <div className="flex-1 flex flex-col h-full bg-[var(--bg-card)] rounded-3xl p-3 sm:p-5 border border-(--border-color) overflow-hidden shadow-xs">
+            <div className="flex justify-between items-center pb-3 sm:pb-4 border-b border-(--border-color) mb-3 sm:mb-4 shrink-0 pr-36 sm:pr-44">
               <div className="text-left">
                 <h4 className="text-xs font-heading uppercase tracking-widest text-[var(--color-text)]">
                   Live Layout Sheets
@@ -673,17 +855,20 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-4 flex flex-col items-center justify-start gap-6 no-scrollbar">
+            <div
+              ref={previewViewportRef}
+              className="flex-1 overflow-auto p-2 flex flex-col items-center justify-start gap-6 no-scrollbar"
+            >
               <div
                 style={{
-                  width: `${scaledWidthMm}mm`,
-                  height: `${scaledHeightMm}mm`,
+                  width: `${scaledWidthPx}px`,
+                  height: `${scaledHeightPx}px`,
                 }}
                 className="mx-auto relative shrink-0"
               >
                 <div
                   style={{
-                    transform: `scale(${zoomFactor})`,
+                    transform: `scale(${effectiveScale})`,
                     transformOrigin: 'top left',
                     width: `${LETTER_PAPER.width}mm`,
                     height: `${LETTER_PAPER.height * totalPagesRequired}mm`,
@@ -787,15 +972,45 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
       </div>
 
       {/* MOBILE PERSISTENT BOTTOM ACTION BAR */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-(--border-color) z-[200] shadow-2xl">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-(--border-color) z-[200] shadow-2xl space-y-2">
+        <div className="flex items-center justify-between gap-2 bg-[var(--bg-input)] border border-(--border-color) rounded-xl px-2 py-1">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+            JPEG Output
+          </span>
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              onClick={() => setJpegScope('items')}
+              className={`px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer ${
+                jpegScope === 'items'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-400'
+              }`}
+            >
+              Per Label
+            </button>
+            <button
+              type="button"
+              onClick={() => setJpegScope('sheets')}
+              className={`px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer ${
+                jpegScope === 'sheets'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-400'
+              }`}
+            >
+              Sheet
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={handlePrint}
             disabled={printableItemsList.length === 0 || generating}
-            className="py-3 px-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none cursor-pointer"
+            className="py-2.5 px-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border-none cursor-pointer"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-3.5 h-3.5" />
             <span>Print ({expandedItemsList.length})</span>
           </button>
 
@@ -803,19 +1018,39 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
             type="button"
             onClick={handleDownload}
             disabled={printableItemsList.length === 0 || generating}
-            className="py-3 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 cursor-pointer"
+            className="py-2.5 px-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md font-extrabold border border-slate-700 cursor-pointer"
           >
             {generating ? (
               <>
-                <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
                 <span>Saving...</span>
               </>
             ) : (
               <>
-                <Download className="w-4 h-4 text-emerald-400" />
-                <span>Download PDF</span>
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                <span>PDF</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExportJpeg('individual')}
+            disabled={printableItemsList.length === 0 || generating}
+            className="py-2 px-2.5 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
+            <span>Export .JPEG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExportJpeg('zip')}
+            disabled={printableItemsList.length === 0 || generating}
+            className="py-2 px-2.5 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+          >
+            <FileArchive className="w-3.5 h-3.5 text-amber-500" />
+            <span>Archive .ZIP</span>
           </button>
         </div>
       </div>

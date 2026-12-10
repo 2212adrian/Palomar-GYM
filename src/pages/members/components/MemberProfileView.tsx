@@ -1764,7 +1764,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-500/10 transition-colors cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-500/10 transition-colors cursor-pointer shrink-0"
               title="Close Profile (Esc)"
             >
               <X className="w-4 h-4" />
@@ -1782,6 +1782,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             <div className="relative group">
               <MemberAvatar
                 src={localMember.image_url || localMember.avatar_url}
+                updatedAt={localMember.updated_at || localMember.created_at}
                 name={localMember.full_name}
                 size={60}
                 roundedClassName="rounded-2xl shadow-md border-2 border-white/20"
@@ -1803,7 +1804,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 type="button"
                 disabled={isOffline || (!isAdmin && hasActiveSubscription)}
                 onClick={() => setIsPhotoModalOpen(true)}
-                className={`absolute -bottom-1 -right-1 p-1 rounded-lg shadow-md border border-white/20 transition-transform ${
+                className={`absolute -bottom-1 -right-1 w-6 h-6 flex items-center justify-center rounded-full shadow-md border border-white/20 transition-transform ${
                   isOffline || (!isAdmin && hasActiveSubscription)
                     ? 'bg-slate-400 dark:bg-zinc-700 text-white/50 cursor-not-allowed opacity-50'
                     : 'bg-blue-600 hover:bg-blue-500 text-white cursor-pointer active:scale-95'
@@ -3726,6 +3727,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             memberName={localMember.full_name}
             memberId={localMember.member_id}
             currentImageUrl={localMember.image_url || localMember.avatar_url}
+            updatedAt={localMember.updated_at || localMember.created_at}
             onSaveSuccess={handleAvatarSaved}
           />
         )}
@@ -4064,7 +4066,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAdminPassword(!showAdminPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full hover:bg-slate-200/50 dark:hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer shrink-0 transition-colors"
                   >
                     <Eye className="w-4 h-4" />
                   </button>

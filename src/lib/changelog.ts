@@ -16,6 +16,37 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.0.16',
+    date: '2026-12-10',
+    summary:
+      'Consistent circular icon-only buttons and smooth rectangular controls across every screen, timestamp-aware image caching with automatic updated_at invalidation, complete CRUD audit logging with color-coded Before/After diffs, Member List stale-empty load fix, smooth mobile 3-dots pull-to-dismiss gesture, Capacitor Android rapid sidebar navigation throttling, "Summary & Reports" clarity rename, full-sheet mobile print preview auto-scaling, and individual or ZIP-bundled .JPEG exports for Member Cards and Product Barcodes.',
+    sections: [
+      {
+        type: 'UI Shape Consistency, Print Previews & Summary & Reports Clarity',
+        items: [
+          'Circular Icon Buttons & Anti-Slop Shapes: Standardized icon-only controls into 1:1 circular buttons and converted text/icon+text buttons into crisp rounded rectangles while removing decorative static pulse animations.',
+          'Mobile-Fitted Print Layout Previews: Added responsive viewport scaling across Member Card and Product Barcode print modals so entire Letter sheets remain visible on small mobile screens alongside +/- zoom controls.',
+          'Summary & Reports Rename: Renamed "Revenue Summary" and "Overall Revenue Summary" to "Summary & Reports" with explicit descriptions guiding staff and admins directly to printable and BIR exportable reports.',
+        ],
+      },
+      {
+        type: 'Member Cards & Barcodes Export, Image Caching & Reliability',
+        items: [
+          'Single .JPEG & Grouped .ZIP Archive Export: Added Per-Item and Full-Sheet .JPEG rendering plus single-archive .ZIP export options inside both Member Card and Product Barcode Print Portals across Web and Capacitor Android.',
+          'Timestamp-Aware Image Caching: Cached gym profile images, member avatars, product photos, and card templates locally and automatically invalidated cached entries whenever an item receives a newer updated_at timestamp.',
+          'Member List Empty-State & Mobile 3-Dots Sheet Fix: Eliminated race conditions that left the Member List blank until manually refreshed, and fixed slow vertical pull gestures on the mobile 3-dots action sheet so gentle drags dismiss cleanly.',
+        ],
+      },
+      {
+        type: 'Complete Audit Trails, Diff Readability & Capacitor Smoothness',
+        items: [
+          'Complete CRUD Audit Logging & Red/Green Diff Display: Added missing audit entries for logbook restoration, member photo updates/removals, and card/label prints, upgraded edit logs across accounts, restocks, attendance, and sales to record explicit field diffs, and rendered Before (red) ➜ After (green) comparisons in both Audit Logs and SuperAdmin Audit Manager.',
+          'Capacitor Android Rapid Navigation Optimization: Coalesced rapid sidebar navigation taps with React transitions and lightened mobile drawer compositing to prevent frame stacking and UI lag.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.15',
     date: '2026-12-04',
     summary:

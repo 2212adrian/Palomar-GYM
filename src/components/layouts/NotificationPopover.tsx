@@ -312,7 +312,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200/70 dark:hover:bg-zinc-800 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors cursor-pointer -mr-1"
+                  className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200/70 dark:hover:bg-zinc-800 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors cursor-pointer -mr-1 shrink-0"
                   aria-label="Close notifications"
                 >
                   <X className="w-4 h-4" />
@@ -545,7 +545,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
                                       onClick={() =>
                                         handleRejectCash(tx.id, tx.type)
                                       }
-                                      className="p-1 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                                      className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-rose-500/15 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
                                       title="Reject Cash Transaction"
                                     >
                                       <X className="w-3.5 h-3.5" />
@@ -623,7 +623,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
                                 e.stopPropagation();
                                 dismissAlert('incident', item.id);
                               }}
-                              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                              className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
                               title="Dismiss alert"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -692,7 +692,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
                                   e.stopPropagation();
                                   dismissAlert('stock', prod.id);
                                 }}
-                                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
                                 title="Dismiss alert"
                               >
                                 <X className="w-3.5 h-3.5" />
@@ -759,7 +759,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
                                   e.stopPropagation();
                                   dismissAlert('member', sub.id);
                                 }}
-                                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
                                 title="Dismiss alert"
                               >
                                 <X className="w-3.5 h-3.5" />
@@ -868,7 +868,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
                                       `${isSales ? 'sale' : 'logbook'}_${item.id}`
                                     );
                                   }}
-                                  className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                  className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
                                   title="Dismiss alert"
                                 >
                                   <X className="w-3.5 h-3.5" />

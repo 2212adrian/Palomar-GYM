@@ -333,7 +333,7 @@ const currentDateFormatted = format(new Date(), 'EEEE, MMMM dd, yyyy');
               id="btn-refresh-dashboard"
               onClick={handleRefreshDashboard}
               disabled={isLoading || isOffline}
-              className={`p-2.5 rounded-xl border transition-all shadow-2xs ${
+              className={`w-9 h-9 flex items-center justify-center rounded-full border transition-all shadow-2xs shrink-0 ${
                 isOffline
                   ? 'bg-slate-100 dark:bg-zinc-800/50 text-slate-400 border-slate-200 dark:border-zinc-700/50 opacity-50 cursor-not-allowed'
                   : 'bg-white dark:bg-[#1e232d] border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-700/60 active:scale-95 disabled:opacity-60 cursor-pointer'

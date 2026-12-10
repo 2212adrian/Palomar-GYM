@@ -35,6 +35,7 @@ import {
 import { supabase } from '../../../lib/supabase/client';
 import { useBatterySaver } from '../../../hooks/useBatterySaver';
 import { getCachedImageUrl } from '../../../lib/cacheUtils';
+import { CachedImg } from '../../../components/common/CachedImg';
 import { useModalDraftStore } from '../../../stores/useModalDraftStore';
 
 interface ProductFormModalProps {
@@ -559,7 +560,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
     setStagedItems((prev) => [...prev, newItem]);
     if (formImageUrl.trim()) {
-      getCachedImageUrl(formImageUrl.trim()).catch(() => {});
+      getCachedImageUrl(formImageUrl.trim(), newItem.updated_at).catch(() => {});
     }
     toast.success(`"${newItem.product_name}" queued!`);
 
@@ -625,7 +626,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       // Pre-cache all queued images for offline use
       itemsToSave.forEach((item) => {
         if (item.image_url) {
-          getCachedImageUrl(item.image_url).catch(() => {});
+          getCachedImageUrl(item.image_url, item.updated_at).catch(() => {});
         }
       });
 
@@ -657,7 +658,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       }
     } else {
       if (formImageUrl.trim()) {
-        getCachedImageUrl(formImageUrl.trim()).catch(() => {});
+        getCachedImageUrl(formImageUrl.trim(), new Date().toISOString()).catch(() => {});
       }
       isSubmittingRef.current = true;
       setIsSubmitting(true);
@@ -783,7 +784,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsMultiAddMode(!isMultiAddMode)}
-                    className={`text-[8px] sm:text-[9px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border transition-all cursor-pointer shrink-0 ${
+                    className={`text-[8px] sm:text-[9px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-lg border transition-all cursor-pointer shrink-0 ${
                       isMultiAddMode
                         ? 'bg-(--color-primary) text-white border-transparent shadow-sm'
                         : 'bg-(--bg-input) text-(--color-text)/70 border-(--border-color) hover:text-(--color-text)'
@@ -847,7 +848,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               type="button"
               disabled={saving || isSubmitting || isSuccess}
               onClick={handleBackdropClose}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-(--bg-input) hover:bg-(--bg-card) text-(--color-text)/70 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-(--bg-input) hover:bg-(--bg-card) text-(--color-text)/70 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
               title="Minimize / Keep Draft"
             >
               <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -961,7 +962,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                           prev.filter((_, i) => i !== idx)
                         )
                       }
-                      className="text-rose-500 hover:text-rose-600 p-1 cursor-pointer shrink-0"
+                      className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-rose-500/10 text-rose-500 hover:text-rose-600 cursor-pointer shrink-0 transition-colors"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -1168,7 +1169,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               {formImageUrl ? (
                 <div className="p-2.5 sm:p-3 bg-(--bg-card) border border-(--border-color) rounded-xl flex items-center justify-between gap-2 shadow-xs min-w-0">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <img
+                    <CachedImg
                       src={formImageUrl}
                       alt="Product"
                       className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg object-cover border border-(--border-color) shrink-0 bg-(--bg-input)"
@@ -1341,7 +1342,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowLiveScanner(false)}
-                      className="text-xs text-(--color-text)/60 hover:text-(--color-text) p-0.5 rounded cursor-pointer"
+                      className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-(--bg-card) text-xs text-(--color-text)/60 hover:text-(--color-text) cursor-pointer transition-colors"
                     >
                       <X className="w-4 h-4" />
                     </button>

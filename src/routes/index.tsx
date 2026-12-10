@@ -220,10 +220,10 @@ const ROUTE_HEADERS: Record<
   { subtitle: string; title: string; description: string }
 > = {
   '/dashboard': {
-    subtitle: 'Overview / Revenue Summary',
+    subtitle: 'Overview / Summary & Reports',
     title: 'System Dashboard',
     description:
-      'Live overview of daily gym operations, cash totals, and sales charts.',
+      'Live overview of daily gym operations, cash totals, financial analytics, and printable reports.',
   },
   '/dashboard/goals': {
     subtitle: 'Overview / Targets',

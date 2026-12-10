@@ -2934,14 +2934,14 @@ export const LogbookPage: React.FC = () => {
                             </div>
                             <div className="h-px flex-1 bg-linear-to-r from-(--border-color) to-transparent" />
                             {groupIdx === 0 && (
-                              <div className="flex items-center p-0.5 rounded-xl bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/90 dark:border-white/10 shadow-xs shrink-0 select-none">
+                              <div className="flex items-center gap-0.5 p-1 rounded-full bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/90 dark:border-white/10 shadow-xs shrink-0 select-none">
                                 <button
                                   type="button"
                                   onClick={() =>
                                     handleViewModeChange('timeline')
                                   }
                                   title="Timeline View"
-                                  className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                                  className={`w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer shrink-0 ${
                                     viewMode === 'timeline'
                                       ? 'bg-white dark:bg-zinc-700 text-[#123c73] dark:text-white shadow-xs'
                                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -2955,7 +2955,7 @@ export const LogbookPage: React.FC = () => {
                                     handleViewModeChange('compact')
                                   }
                                   title="Compact List View"
-                                  className="p-1.5 rounded-lg transition-all cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                                  className="w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 shrink-0"
                                 >
                                   <List className="w-3.5 h-3.5" />
                                 </button>
@@ -2963,7 +2963,7 @@ export const LogbookPage: React.FC = () => {
                                   type="button"
                                   onClick={() => handleViewModeChange('grid')}
                                   title="Grid View"
-                                  className="p-1.5 rounded-lg transition-all cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                                  className="w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 shrink-0"
                                 >
                                   <LayoutGrid className="w-3.5 h-3.5" />
                                 </button>
@@ -2992,12 +2992,12 @@ export const LogbookPage: React.FC = () => {
                             ACTIVE CHECK-INS ({ongoingLogs.length})
                           </div>
                           <div className="h-px flex-1 bg-linear-to-r from-(--border-color) to-transparent" />
-                          <div className="flex items-center p-0.5 rounded-xl bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/90 dark:border-white/10 shadow-xs shrink-0 select-none">
+                          <div className="flex items-center gap-0.5 p-1 rounded-full bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/90 dark:border-white/10 shadow-xs shrink-0 select-none">
                             <button
                               type="button"
                               onClick={() => handleViewModeChange('timeline')}
                               title="Timeline View"
-                              className="p-1.5 rounded-lg transition-all cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                              className="w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 shrink-0"
                             >
                               <Clock className="w-3.5 h-3.5" />
                             </button>
@@ -3005,7 +3005,7 @@ export const LogbookPage: React.FC = () => {
                               type="button"
                               onClick={() => handleViewModeChange('compact')}
                               title="Compact List View"
-                              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                              className={`w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer shrink-0 ${
                                 viewMode === 'compact'
                                   ? 'bg-white dark:bg-zinc-700 text-[#123c73] dark:text-white shadow-xs'
                                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -3017,7 +3017,7 @@ export const LogbookPage: React.FC = () => {
                               type="button"
                               onClick={() => handleViewModeChange('grid')}
                               title="Grid View"
-                              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                              className={`w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer shrink-0 ${
                                 viewMode === 'grid'
                                   ? 'bg-white dark:bg-zinc-700 text-[#123c73] dark:text-white shadow-xs'
                                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -3062,12 +3062,12 @@ export const LogbookPage: React.FC = () => {
                         </div>
                         <div className="h-px flex-1 bg-gradient-to-r from-blue-300/80 dark:from-blue-800/60 to-transparent" />
                         {ongoingHourlyGroups.length === 0 && (
-                          <div className="flex items-center p-0.5 rounded-xl bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/90 dark:border-white/10 shadow-xs shrink-0 select-none">
+                          <div className="flex items-center gap-0.5 p-1 rounded-full bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/90 dark:border-white/10 shadow-xs shrink-0 select-none">
                             <button
                               type="button"
                               onClick={() => handleViewModeChange('timeline')}
                               title="Timeline View"
-                              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                              className={`w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer shrink-0 ${
                                 viewMode === 'timeline'
                                   ? 'bg-white dark:bg-zinc-700 text-[#123c73] dark:text-white shadow-xs'
                                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -3079,7 +3079,7 @@ export const LogbookPage: React.FC = () => {
                               type="button"
                               onClick={() => handleViewModeChange('compact')}
                               title="Compact List View"
-                              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                              className={`w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer shrink-0 ${
                                 viewMode === 'compact'
                                   ? 'bg-white dark:bg-zinc-700 text-[#123c73] dark:text-white shadow-xs'
                                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -3091,7 +3091,7 @@ export const LogbookPage: React.FC = () => {
                               type="button"
                               onClick={() => handleViewModeChange('grid')}
                               title="Grid View"
-                              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                              className={`w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full transition-all cursor-pointer shrink-0 ${
                                 viewMode === 'grid'
                                   ? 'bg-white dark:bg-zinc-700 text-[#123c73] dark:text-white shadow-xs'
                                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'

@@ -568,7 +568,7 @@ export const ActionQueueDrawer: React.FC = () => {
                 triggerHapticButton();
                 closeDrawer();
               }}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Close drawer (Esc)"
             >
               <X className="w-5 h-5" />
@@ -653,7 +653,7 @@ export const ActionQueueDrawer: React.FC = () => {
                         triggerHapticButton();
                         removeItem(item.id);
                       }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                      className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                       title="Discard queued item"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

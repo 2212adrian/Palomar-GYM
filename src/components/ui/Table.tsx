@@ -361,7 +361,7 @@ export function Table<T>({
               disabled={clampedPage === 1}
               title="Previous page"
               aria-label="Previous page"
-              className="p-1.5 border border-slate-200 dark:border-white/10 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer inline-flex items-center justify-center"
+              className="w-8 h-8 border border-slate-200 dark:border-white/10 rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer inline-flex items-center justify-center shrink-0"
             >
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -407,7 +407,7 @@ export function Table<T>({
               disabled={clampedPage === totalPages}
               title="Next page"
               aria-label="Next page"
-              className="p-1.5 border border-slate-200 dark:border-white/10 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer inline-flex items-center justify-center"
+              className="w-8 h-8 border border-slate-200 dark:border-white/10 rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer inline-flex items-center justify-center shrink-0"
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>

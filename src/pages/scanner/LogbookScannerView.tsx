@@ -24,6 +24,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { parseScannedMemberCode } from './scannerService';
 import { useSessionLock } from '../../hooks/useSessionLock';
 import { sanitizeFilterValue } from '../../lib/securityUtils';
+import { CachedImg } from '../../components/common/CachedImg';
 
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
@@ -53,6 +54,7 @@ interface MemberLogbookData {
   fullName: string;
   phone: string;
   avatarUrl?: string | null;
+  updatedAt?: string | null;
   status: 'Active' | 'Expires Soon' | 'Expired' | 'Suspended';
   membershipPlan: string;
   alreadyCheckedInToday: boolean;
@@ -234,6 +236,7 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
             fullName: member.full_name,
             phone: member.phone || '',
             avatarUrl: member.avatar_url || (member as any).image_url || null,
+            updatedAt: member.updated_at || member.created_at || null,
             status: calculatedStatus,
             membershipPlan: planName,
             alreadyCheckedInToday: Boolean(todayAtt && todayAtt.length > 0),
@@ -336,7 +339,7 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
       <button
         type="button"
         onClick={onClearScan}
-        className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+        className="absolute top-3.5 right-3.5 w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
       >
         <X className="w-5 h-5" />
       </button>
@@ -353,8 +356,9 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
           <div className="p-4 bg-slate-50 dark:bg-zinc-900 border-2 border-(--border-color) rounded-2xl flex items-center gap-3.5">
             <div className="w-16 h-16 rounded-2xl bg-blue-600 text-white overflow-hidden flex items-center justify-center font-black text-xl shrink-0 border-2 border-blue-500/40 shadow-md">
               {memberData.avatarUrl ? (
-                <img
+                <CachedImg
                   src={memberData.avatarUrl}
+                  updatedAt={memberData.updatedAt}
                   alt={memberData.fullName}
                   className="w-full h-full object-cover"
                 />

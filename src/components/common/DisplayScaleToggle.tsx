@@ -202,7 +202,7 @@ export const DisplayScaleSelector: React.FC<{ className?: string }> = ({
             onClick={resetDisplayScale}
             title="Reset text size to Standard (100%)"
             aria-label="Reset text size to 100%"
-            className="p-0.5 rounded-md text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+            className="w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
           >
             <RotateCcw className="w-3 h-3" />
           </button>

@@ -87,9 +87,9 @@ export const SIDEBAR_NAV_STRUCTURE: NavMenuItem[] = [
     roles: ['admin'],
     children: [
       {
-        name: 'Revenue Summary',
+        name: 'Summary & Reports',
         path: '/dashboard',
-        description: 'Live sales & check-in overview',
+        description: 'Revenue analytics, printable & BIR reports',
       },
       {
         name: 'Revenue Goals',

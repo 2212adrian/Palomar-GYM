@@ -57,6 +57,7 @@ import {
   getDecryptedPendingTransactions,
 } from '../../../lib/offlineVault';
 import { triggerHapticFormSuccess } from '../../../lib/hapticsService';
+import { CachedImg } from '../../../components/common/CachedImg';
 
 // Dynamic Members Engine Integration
 import {
@@ -90,6 +91,7 @@ interface MemberProfile {
   todayVisits: number;
   cardNumbers: string[];
   avatarUrl?: string | null;
+  updatedAt?: string | null;
 }
 
 interface SelectedClient {
@@ -102,6 +104,7 @@ interface SelectedClient {
   status?: 'Active' | 'Expires Soon' | 'Expired' | 'Suspended';
   isWalkIn: boolean;
   avatarUrl?: string | null;
+  updatedAt?: string | null;
 }
 
 const resolveAvatarUrl = (rawUrl?: string | null): string | null => {
@@ -359,6 +362,7 @@ const mapRawMembersWithCache = (
       todayVisits: 0,
       cardNumbers: memberCards,
       avatarUrl: resolveAvatarUrl(m.image_url || m.avatar_url),
+      updatedAt: m.updated_at || m.created_at || null,
     };
   });
 };
@@ -642,6 +646,7 @@ export const LogbookRecordAttendance: React.FC<
           todayVisits,
           cardNumbers: memberCards,
           avatarUrl: resolvedPhoto,
+          updatedAt: m.updated_at || m.created_at || null,
         };
       });
 
@@ -758,6 +763,7 @@ export const LogbookRecordAttendance: React.FC<
       status: member.status,
       isWalkIn: false,
       avatarUrl: member.avatarUrl || null,
+      updatedAt: member.updatedAt || null,
     };
     setSelectedClient(client);
     setMemberSearch('');
@@ -1795,7 +1801,7 @@ export const LogbookRecordAttendance: React.FC<
             stopAllCameraTracks();
             onClose();
           }}
-          className="p-1.5 rounded-xl text-(--color-text)/50 hover:text-(--color-text) hover:bg-(--bg-input) transition-colors cursor-pointer"
+          className="w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full text-(--color-text)/50 hover:text-(--color-text) hover:bg-(--bg-input) transition-colors cursor-pointer shrink-0"
           aria-label="Close Dialog"
         >
           <X className="w-5 h-5" />
@@ -1946,7 +1952,7 @@ export const LogbookRecordAttendance: React.FC<
                     <button
                       type="button"
                       onClick={() => setMemberSearch('')}
-                      className="absolute right-11 top-1/2 -translate-y-1/2 p-1 hover:bg-(--bg-card) rounded-full text-(--color-text)/40 hover:text-(--color-text) transition-colors cursor-pointer"
+                      className="absolute right-11 top-1/2 -translate-y-1/2 w-6 h-6 aspect-square p-0 flex items-center justify-center hover:bg-(--bg-card) rounded-full text-(--color-text)/40 hover:text-(--color-text) transition-colors cursor-pointer shrink-0"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1955,9 +1961,9 @@ export const LogbookRecordAttendance: React.FC<
                   <button
                     type="button"
                     onClick={handleStartScan}
-                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer flex items-center justify-center ${
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 aspect-square p-0 shrink-0 rounded-full transition-all cursor-pointer flex items-center justify-center ${
                       showLiveScanner
-                        ? 'bg-(--color-primary) text-white shadow-lg ring-2 ring-[var(--color-primary)]/50 animate-pulse'
+                        ? 'bg-(--color-primary) text-white shadow-lg ring-2 ring-[var(--color-primary)]/50'
                         : 'text-(--color-text)/60 hover:text-(--color-primary) hover:bg-(--bg-card)'
                     }`}
                   >
@@ -2025,7 +2031,7 @@ export const LogbookRecordAttendance: React.FC<
                           setShowLiveScanner(false);
                           stopAllCameraTracks();
                         }}
-                        className="text-xs text-(--color-text)/60 hover:text-(--color-text) p-1 rounded cursor-pointer"
+                        className="w-7 h-7 flex items-center justify-center text-xs text-(--color-text)/60 hover:text-(--color-text) hover:bg-(--bg-card) rounded-full cursor-pointer transition-colors"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -2138,8 +2144,9 @@ export const LogbookRecordAttendance: React.FC<
                                     title="Click to verify member photo"
                                   >
                                     {m.avatarUrl ? (
-                                      <img
+                                      <CachedImg
                                         src={m.avatarUrl}
+                                        updatedAt={m.updatedAt}
                                         alt={m.name}
                                         className="w-full h-full object-cover"
                                       />
@@ -2382,8 +2389,9 @@ export const LogbookRecordAttendance: React.FC<
                     className="w-11 h-11 rounded-xl bg-(--color-primary) text-white overflow-hidden flex items-center justify-center font-black text-base shrink-0 cursor-pointer hover:ring-2 hover:ring-(--color-primary)/50 transition-all shadow-md"
                   >
                     {selectedClient.avatarUrl ? (
-                      <img
+                      <CachedImg
                         src={selectedClient.avatarUrl}
+                        updatedAt={selectedClient.updatedAt}
                         alt={selectedClient.name}
                         className="w-full h-full object-cover"
                       />
@@ -2879,7 +2887,7 @@ export const LogbookRecordAttendance: React.FC<
           <button
             type="button"
             onClick={() => setPhotoModal(null)}
-            className="absolute top-3 right-3 p-1 rounded-lg text-(--color-text)/60 hover:text-(--color-text) bg-(--bg-input) cursor-pointer"
+            className="absolute top-3 right-3 w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full text-(--color-text)/60 hover:text-(--color-text) bg-(--bg-input) hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -2887,7 +2895,7 @@ export const LogbookRecordAttendance: React.FC<
           <div className="space-y-3 pt-2">
             <div className="w-48 h-48 mx-auto rounded-2xl overflow-hidden bg-(--bg-input) border-2 border-(--color-primary)/40 shadow-xl flex items-center justify-center relative">
               {photoModal.url ? (
-                <img
+                <CachedImg
                   src={photoModal.url}
                   alt={photoModal.name}
                   className="w-full h-full object-cover"

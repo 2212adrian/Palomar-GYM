@@ -150,9 +150,44 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
 
         if (error) throw error;
         toast.success('Attendance record modified');
+        const changes: string[] = [];
+        if (String(editingAtt.customer_name || '') !== payload.customer_name) {
+          changes.push(
+            `Customer: "${editingAtt.customer_name || 'None'}" -> "${payload.customer_name}"`
+          );
+        }
+        if (String(editingAtt.customer_type || '') !== payload.customer_type) {
+          changes.push(
+            `Type: "${editingAtt.customer_type || 'Walk-In'}" -> "${payload.customer_type}"`
+          );
+        }
+        if (String(editingAtt.plan_name || '') !== payload.plan_name) {
+          changes.push(
+            `Plan: "${editingAtt.plan_name || 'None'}" -> "${payload.plan_name}"`
+          );
+        }
+        if (Number(editingAtt.entry_fee || 0) !== payload.entry_fee) {
+          changes.push(
+            `Fee: ₱${Number(editingAtt.entry_fee || 0).toFixed(2)} -> ₱${payload.entry_fee.toFixed(2)}`
+          );
+        }
+        if (String(editingAtt.payment_method || '') !== payload.payment_method) {
+          changes.push(
+            `Method: "${editingAtt.payment_method || 'Cash'}" -> "${payload.payment_method}"`
+          );
+        }
+        if (String(editingAtt.payment_status || '') !== payload.payment_status) {
+          changes.push(
+            `Status: "${editingAtt.payment_status || 'Paid'}" -> "${payload.payment_status}"`
+          );
+        }
+        const diffSummary =
+          changes.length > 0
+            ? changes.join(', ')
+            : `No field value changes (${payload.plan_name}, ₱${payload.entry_fee.toFixed(2)})`;
         await logAudit(
           'SUPERADMIN_ATTENDANCE_EDIT',
-          `SuperAdmin edited attendance "${form.customer_name}" (₱${form.entry_fee}, ${form.plan_name})`,
+          `SuperAdmin edited attendance "${payload.customer_name}": ${diffSummary}`,
           editingAtt.id
         );
       } else {
@@ -315,7 +350,7 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
           <button
             type="button"
             onClick={() => handleOpenModal(item)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-neutral-800 text-blue-600 dark:text-blue-400 cursor-pointer"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-neutral-800 text-blue-600 dark:text-blue-400 cursor-pointer shrink-0"
             title="Edit Attendance"
           >
             <Edit2 className="w-3.5 h-3.5" />
@@ -323,7 +358,7 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
           <button
             type="button"
             onClick={() => setDeleteCandidate(item)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 cursor-pointer"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 cursor-pointer shrink-0"
             title="Hard Delete Permanently"
           >
             <Trash2 className="w-3.5 h-3.5" />

@@ -21,6 +21,7 @@ import { toast } from 'react-toastify';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Member } from '../../../types/members';
 import { memberService } from '../memberService';
+import { CachedImg } from '../../../components/common/CachedImg';
 
 interface DeletedMember extends Member {
   deleted_at?: string | null;
@@ -330,7 +331,7 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
           >
             <X className="w-4.5 h-4.5" />
           </button>
@@ -468,8 +469,9 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
                             />
                             <div className="min-w-0 text-left flex items-center gap-2.5 sm:gap-3 flex-1">
                               {stack.avatar_url ? (
-                                <img
+                                <CachedImg
                                   src={stack.avatar_url}
+                                  updatedAt={stack.items[0]?.updated_at || stack.items[0]?.deleted_at}
                                   alt={stack.full_name}
                                   className="hidden min-[400px]:block w-10 h-10 rounded-lg object-cover border border-(--border-color) shrink-0 grayscale opacity-70"
                                 />
@@ -515,7 +517,7 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
                             <button
                               type="button"
                               onClick={() => toggleStackExpansion(stack.key)}
-                              className="p-1 sm:p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer"
+                              className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
                             >
                               {isExpanded ? (
                                 <ChevronUp className="w-4 h-4" />
@@ -609,8 +611,9 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
                               </div>
                               <div className="min-w-0 text-left flex items-center gap-2.5 sm:gap-3 flex-1">
                                 {item.avatar_url ? (
-                                  <img
+                                  <CachedImg
                                     src={item.avatar_url}
+                                    updatedAt={item.updated_at || item.deleted_at}
                                     alt={item.full_name}
                                     className="hidden min-[400px]:block w-10 h-10 rounded-lg object-cover border border-(--border-color) shrink-0 grayscale opacity-70"
                                   />
@@ -657,7 +660,7 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
               })
             ) : (
               <div className="text-center py-12 text-slate-400 border border-dashed border-(--border-color) rounded-2xl flex flex-col items-center justify-center space-y-3">
-                <Users className="w-8 h-8 animate-pulse text-slate-505" />
+                <Users className="w-8 h-8 text-slate-505" />
                 <div>
                   <h4 className="font-heading text-sm uppercase tracking-widest text-(--color-text)">
                     No deletions found
@@ -695,7 +698,7 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
                     setCurrentPage((prev) => Math.max(prev - 1, 1))
                   }
                   disabled={clampedPage === 1 || loading}
-                  className="p-1 border border-(--border-color) rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7 bg-transparent"
+                  className="border border-(--border-color) rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7 bg-transparent"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -724,7 +727,7 @@ export const MemberRecycleBin: React.FC<MemberRecycleBinProps> = ({
                     setCurrentPage((prev) => Math.min(prev + 1, totalPages))
                   }
                   disabled={clampedPage === totalPages || loading}
-                  className="p-1 border border-(--border-color) rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7 bg-transparent"
+                  className="border border-(--border-color) rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center h-7 w-7 bg-transparent"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>

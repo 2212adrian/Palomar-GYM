@@ -160,15 +160,15 @@ export const VersionUpdateManager: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsModalOpen(false)}
-          className="absolute top-4 right-4 text-slate-400 hover:text-slate-200 p-1 rounded-lg"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
           title="Dismiss notification"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" />
         </button>
 
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
-            <Sparkles className="w-6 h-6 animate-pulse" />
+            <Sparkles className="w-6 h-6" />
           </div>
           <div>
             <h3 className="font-heading text-sm font-bold tracking-wider uppercase">

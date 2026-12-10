@@ -221,7 +221,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:opacity-90 transition-all cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:opacity-90 transition-all cursor-pointer shrink-0"
                 aria-label="Toggle Theme"
               >
                 {theme === 'dark' ? (

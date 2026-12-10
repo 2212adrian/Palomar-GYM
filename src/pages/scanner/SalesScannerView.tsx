@@ -140,7 +140,7 @@ export const SalesScannerView: React.FC<SalesScannerViewProps> = ({
       <button
         type="button"
         onClick={onClearScan}
-        className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+        className="absolute top-3.5 right-3.5 w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
       >
         <X className="w-5 h-5" />
       </button>

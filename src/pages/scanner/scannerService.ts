@@ -11,6 +11,7 @@ export interface HybridMemberResult {
   phone: string;
   email?: string;
   avatarUrl?: string | null;
+  updatedAt?: string | null;
   status:
     | 'Active'
     | 'Expires Soon'
@@ -41,6 +42,7 @@ export interface HybridProductResult {
   status: 'Active' | 'Inactive';
   isHidden?: boolean;
   imageUrl?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface HybridScanResult {
@@ -263,6 +265,7 @@ export const scannerService = {
               status: product.status || (isHidden ? 'Inactive' : 'Active'),
               isHidden,
               imageUrl: product.image_url || null,
+              updatedAt: product.updated_at || product.created_at || null,
             },
           };
         }
@@ -375,6 +378,7 @@ export const scannerService = {
               phone: member.phone || '',
               email: member.email || '',
               avatarUrl: photoUrl,
+              updatedAt: member.updated_at || member.created_at || null,
               status: calculatedStatus,
               membershipPlan: planName,
               startDate: startDate.toLocaleDateString('en-US', {
@@ -425,6 +429,7 @@ export const scannerService = {
               phone: member?.phone || '',
               email: member?.email || '',
               avatarUrl: photoUrl,
+              updatedAt: member?.updated_at || member?.created_at || null,
               status: isToday ? 'Active' : 'Expired',
               membershipPlan:
                 receiptData.item_description || 'Walk-In Daily Pass',
@@ -717,6 +722,7 @@ export const scannerService = {
             phone: member.phone || '',
             email: member.email || '',
             avatarUrl: photoUrl,
+            updatedAt: member.updated_at || member.created_at || null,
             status: calculatedStatus,
             membershipPlan: planName,
             startDate: startDateStr,
@@ -785,6 +791,7 @@ export const scannerService = {
             status: product.status || (isHidden ? 'Inactive' : 'Active'),
             isHidden,
             imageUrl: product.image_url || null,
+            updatedAt: product.updated_at || product.created_at || null,
           },
         };
       }

@@ -1,5 +1,13 @@
 // src/components/layouts/Sidebar.tsx
-import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  startTransition,
+  memo,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -44,6 +52,7 @@ import pkg from '../../../package.json';
 import axiomTexture from '../../assets/textures/hexagons.svg';
 
 import { SidebarProfileFlipper } from './SidebarProfileFlipper';
+import { useCachedImage } from '../../lib/cacheUtils';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -76,10 +85,19 @@ interface MenuItem {
 // Memoized Avatar Sub-Component
 const SidebarAvatar: React.FC<{
   path: string | null | undefined;
+  updatedAt?: string | number | null;
   fallbackChar: string;
   isMini?: boolean;
-}> = memo(({ path, fallbackChar, isMini }) => {
+}> = memo(({ path, updatedAt, fallbackChar, isMini }) => {
   const [srcUrl, setSrcUrl] = useState<string | null>(null);
+  const cleanStorageKey =
+    path &&
+    !path.startsWith('http://') &&
+    !path.startsWith('https://') &&
+    !path.startsWith('blob:') &&
+    !path.startsWith('data:')
+      ? `storage:avatars:${path.startsWith('/') ? path.slice(1) : path}`
+      : undefined;
 
   useEffect(() => {
     let isMounted = true;
@@ -91,7 +109,8 @@ const SidebarAvatar: React.FC<{
       if (
         path.startsWith('http://') ||
         path.startsWith('https://') ||
-        path.startsWith('blob:')
+        path.startsWith('blob:') ||
+        path.startsWith('data:')
       ) {
         if (isMounted) setSrcUrl(path);
         return;
@@ -123,10 +142,12 @@ const SidebarAvatar: React.FC<{
     };
   }, [path]);
 
-  if (srcUrl) {
+  const cachedSrcUrl = useCachedImage(srcUrl, updatedAt, cleanStorageKey);
+
+  if (cachedSrcUrl) {
     return (
       <img
-        src={srcUrl}
+        src={cachedSrcUrl}
         alt="Profile"
         loading="lazy"
         decoding="async"
@@ -416,15 +437,87 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }, [location.pathname, allowedMenu]);
 
+  const lastNavTimeRef = useRef<number>(0);
+  const pendingNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingNavPathRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingNavTimerRef.current) {
+        clearTimeout(pendingNavTimerRef.current);
+      }
+    };
+  }, []);
+
+  const safeNavigate = useCallback(
+    (targetPath: string, closeMobile = false) => {
+      if (closeMobile) {
+        setMobileOpen(false);
+      }
+      setCollapsedFlyout(null);
+
+      const normalizedCurrent = location.pathname.toLowerCase().replace(/\/$/, '');
+      const normalizedTarget = targetPath.toLowerCase().replace(/\/$/, '');
+      if (normalizedCurrent === normalizedTarget) {
+        return;
+      }
+
+      const now = Date.now();
+      const elapsed = now - lastNavTimeRef.current;
+
+      if (elapsed >= 110) {
+        if (pendingNavTimerRef.current) {
+          clearTimeout(pendingNavTimerRef.current);
+          pendingNavTimerRef.current = null;
+        }
+        lastNavTimeRef.current = now;
+        startTransition(() => {
+          navigate(targetPath);
+        });
+      } else {
+        // Coalesce rapid multi-button taps into the latest intended destination
+        pendingNavPathRef.current = targetPath;
+        if (pendingNavTimerRef.current) {
+          clearTimeout(pendingNavTimerRef.current);
+        }
+        pendingNavTimerRef.current = setTimeout(() => {
+          const finalPath = pendingNavPathRef.current;
+          pendingNavPathRef.current = null;
+          pendingNavTimerRef.current = null;
+          if (finalPath) {
+            lastNavTimeRef.current = Date.now();
+            startTransition(() => {
+              navigate(finalPath);
+            });
+          }
+        }, 110 - elapsed);
+      }
+    },
+    [location.pathname, navigate, setMobileOpen]
+  );
+
+  const handleLinkNavigation = useCallback(
+    (
+      e: React.MouseEvent<HTMLAnchorElement>,
+      targetPath: string,
+      closeMobile = false
+    ) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+        return;
+      }
+      e.preventDefault();
+      safeNavigate(targetPath, closeMobile);
+    },
+    [safeNavigate]
+  );
+
   const handleParentMenuClick = (
     item: MenuItem,
     isMobile = false,
     e?: React.MouseEvent<HTMLButtonElement>
   ) => {
     if (item.path && (!item.children || item.children.length === 0)) {
-      navigate(item.path);
-      if (isMobile) setMobileOpen(false);
-      setCollapsedFlyout(null);
+      safeNavigate(item.path, isMobile);
       return;
     }
 
@@ -461,7 +554,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     } else {
       setExpanded(item.name);
       if (!activeChild && visibleChildren[0]?.path) {
-        navigate(visibleChildren[0].path);
+        safeNavigate(visibleChildren[0].path, false);
       }
     }
   };
@@ -616,15 +709,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <span className="font-heading text-xs font-black tracking-wider uppercase text-slate-900 dark:text-white leading-tight truncate">
                       WOLF PALOMAR GYM
                     </span>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-[9px] font-mono font-bold text-slate-400 dark:text-slate-500 tracking-wider shrink-0">
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <span className="text-[10px] leading-none font-mono font-bold text-slate-500 dark:text-slate-400 tracking-wider shrink-0">
                         v{appVersion}
                       </span>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate('/settings/system-updates');
+                          safeNavigate('/settings/system-updates', false);
                         }}
                         title={
                           hasUpdate
@@ -636,20 +729,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             ? 'New update available. Click to open System Information.'
                             : 'System is up to date. Click to open System Information.'
                         }
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8.5px] font-heading font-black tracking-wider uppercase transition-all cursor-pointer shadow-xs active:scale-95 border shrink-0 ${
+                        className={`inline-flex items-center justify-center gap-1 h-5 px-2 rounded-md text-[10px] leading-none font-heading font-black tracking-wider uppercase whitespace-nowrap transition-all cursor-pointer shadow-xs active:scale-95 border shrink-0 ${
                           hasUpdate
-                            ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/30 animate-pulse'
+                            ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/30'
                             : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25'
                         }`}
                       >
                         {hasUpdate ? (
                           <>
-                            <CloudDownload className="w-2.5 h-2.5 text-amber-500 shrink-0 animate-bounce" />
+                            <CloudDownload className="w-3 h-3 text-amber-500 shrink-0" />
                             <span>Update</span>
                           </>
                         ) : (
                           <>
-                            <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
+                            <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
                             <span>Latest</span>
                           </>
                         )}
@@ -662,7 +755,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => setCollapsed(true)}
                   aria-label="Collapse Sidebar"
                   title="Collapse Sidebar"
-                  className="w-7 h-7 rounded-full flex items-center justify-center bg-white/90 dark:bg-neutral-800 text-slate-600 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 shadow-xs hover:bg-slate-100 dark:hover:bg-neutral-700 hover:scale-105 active:scale-95 transition-all cursor-pointer shrink-0"
+                  className="w-7 h-7 aspect-square p-0 rounded-full flex items-center justify-center bg-white/90 dark:bg-neutral-800 text-slate-600 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 shadow-xs hover:bg-slate-100 dark:hover:bg-neutral-700 hover:scale-105 active:scale-95 transition-all cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5 stroke-[2.5]" />
                 </button>
@@ -677,6 +770,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     path={
                       profile?.avatar_url || user?.user_metadata?.avatar_url
                     }
+                    updatedAt={profile?.updated_at}
                     fallbackChar={fallbackCharacter}
                   />
                 }
@@ -695,7 +789,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <button
             onClick={() => setCollapsed(false)}
-            className="p-2.5 rounded-2xl bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1e232d] border border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 transition-all shadow-xs cursor-pointer"
+            className="w-10 h-10 rounded-full flex items-center justify-center bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1e232d] border border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 transition-all shadow-xs cursor-pointer shrink-0"
             title="Expand Sidebar"
             aria-label="Expand Sidebar"
           >
@@ -705,6 +799,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="w-10 h-10 rounded-full border border-slate-200 dark:border-white/10 p-0.5 shrink-0 shadow-xs relative bg-slate-100 dark:bg-neutral-900 overflow-hidden">
             <SidebarAvatar
               path={profile?.avatar_url || user?.user_metadata?.avatar_url}
+              updatedAt={profile?.updated_at}
               fallbackChar={fallbackCharacter}
               isMini={true}
             />
@@ -714,7 +809,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              navigate('/settings/system-updates');
+              safeNavigate('/settings/system-updates', false);
             }}
             title={
               hasUpdate
@@ -726,9 +821,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? 'New update available. Click to open System Information.'
                 : 'System is up to date. Click to open System Information.'
             }
-            className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 border ${
+            className={`w-7 h-7 aspect-square p-0 shrink-0 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 border ${
               hasUpdate
-                ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-500 border-amber-500/40 hover:bg-amber-500/30 animate-pulse'
+                ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-500 border-amber-500/40 hover:bg-amber-500/30'
                 : 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-500 border-emerald-500/25 hover:bg-emerald-500/20'
             }`}
           >
@@ -769,9 +864,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {isSingleItem && item.path ? (
                   <Link
                     to={item.path}
+                    onClick={(e) => handleLinkNavigation(e, item.path!)}
                     className={`flex items-center text-xs tracking-wider uppercase transition-all duration-200 relative cursor-pointer group ${
                       collapsed
-                        ? `w-11 h-11 mx-auto rounded-xl justify-center p-0 shrink-0 border ${
+                        ? `w-11 h-11 mx-auto rounded-full justify-center p-0 shrink-0 border ${
                             isSingleActive
                               ? 'bg-(--color-primary) text-white border-transparent shadow-md font-black'
                               : 'bg-white text-slate-800 dark:bg-[#161920] dark:text-slate-300 border-slate-200/80 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-[#1e232d] shadow-xs'
@@ -809,7 +905,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       item.notificationCount !== undefined &&
                       item.notificationCount > 0 && (
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-red-600 text-white text-[9.5px] font-heading font-black tracking-tight flex items-center justify-center shadow-xs shrink-0 border border-white/20 animate-pulse">
+                          <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-red-600 text-white text-[9.5px] font-heading font-black tracking-tight flex items-center justify-center shadow-xs shrink-0 border border-white/20">
                             {formatBadgeCount(item.notificationCount)}
                           </span>
                         </div>
@@ -840,7 +936,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }
                       className={`flex items-center text-xs tracking-wider uppercase transition-all duration-200 relative cursor-pointer group outline-none focus:outline-none ${
                         collapsed
-                          ? `w-11 h-11 mx-auto rounded-xl justify-center p-0 shrink-0 border ${
+                          ? `w-11 h-11 mx-auto rounded-full justify-center p-0 shrink-0 border ${
                               isChildActive
                                 ? 'bg-(--color-primary) text-white border-transparent shadow-md font-black'
                                 : collapsedFlyout?.name === item.name
@@ -883,7 +979,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <div className="flex items-center gap-2 shrink-0">
                           {item.notificationCount !== undefined &&
                             item.notificationCount > 0 && (
-                              <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-red-600 text-white text-[9.5px] font-heading font-black flex items-center justify-center shadow-xs animate-pulse">
+                              <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-red-600 text-white text-[9.5px] font-heading font-black flex items-center justify-center shadow-xs">
                                 {formatBadgeCount(item.notificationCount)}
                               </span>
                             )}
@@ -924,6 +1020,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 <Link
                                   key={cIdx}
                                   to={child.path}
+                                  onClick={(e) =>
+                                    handleLinkNavigation(e, child.path)
+                                  }
                                   className={`block p-2.5 rounded-xl transition-all duration-200 border ${
                                     isActive
                                       ? 'bg-white dark:bg-white/10 border-slate-300/80 dark:border-white/20 shadow-xs'
@@ -1010,7 +1109,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="space-y-2.5 relative">
               <Link
                 to="/settings"
-                className={`w-11 h-11 mx-auto flex items-center justify-center rounded-xl border transition-all cursor-pointer shadow-xs ${
+                onClick={(e) => handleLinkNavigation(e, '/settings')}
+                className={`w-11 h-11 mx-auto flex items-center justify-center rounded-full border transition-all cursor-pointer shadow-xs ${
                   isSettingsActive
                     ? 'bg-(--color-primary) text-white border-transparent shadow-md font-black'
                     : 'bg-white dark:bg-[#161920] border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1e232d]'
@@ -1031,7 +1131,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => openGuide()}
                 title={guideTitle}
                 aria-label={guideTitle}
-                className="w-11 h-11 mx-auto flex items-center justify-center rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 transition-all cursor-pointer shadow-xs active:scale-95"
+                className="w-11 h-11 mx-auto flex items-center justify-center rounded-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 transition-all cursor-pointer shadow-xs active:scale-95"
               >
                 <HelpCircle className="w-4 h-4 shrink-0" />
               </button>
@@ -1041,7 +1141,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={triggerDesktopConfirm}
                   aria-label="Logout"
                   title="Logout"
-                  className="w-11 h-11 mx-auto flex items-center justify-center rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500/20 dark:hover:bg-red-500/30 transition-all cursor-pointer"
+                  className="w-11 h-11 mx-auto flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500/20 dark:hover:bg-red-500/30 transition-all cursor-pointer"
                 >
                   <LogOut className="w-4 h-4 shrink-0" />
                 </button>
@@ -1113,6 +1213,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex items-center gap-2">
                   <Link
                     to="/settings"
+                    onClick={(e) => handleLinkNavigation(e, '/settings')}
                     className={`flex-1 h-[50px] rounded-[16px] border transition-all flex items-center justify-center gap-1.5 font-heading text-[11px] tracking-widest font-black shadow-xs cursor-pointer ${
                       isSettingsActive
                         ? 'bg-(--color-primary) text-white border-transparent shadow-md'
@@ -1132,7 +1233,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onClick={() => openGuide()}
                     aria-label={guideTitle}
                     title={guideTitle}
-                    className="w-[50px] h-[50px] shrink-0 rounded-[16px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center shadow-xs cursor-pointer active:scale-95 transition-all"
+                    className="w-12 h-12 shrink-0 rounded-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center shadow-xs cursor-pointer active:scale-95 transition-all"
                   >
                     <HelpCircle className="w-4 h-4 shrink-0" />
                   </button>
@@ -1187,7 +1288,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => setCollapsedFlyout(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                   aria-label="Close submenu"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1201,7 +1302,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <Link
                       key={cIdx}
                       to={child.path}
-                      onClick={() => setCollapsedFlyout(null)}
+                      onClick={(e) => handleLinkNavigation(e, child.path)}
                       role="menuitem"
                       className={`block p-2.5 rounded-xl transition-all border ${
                         isActive
@@ -1236,7 +1337,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 className={`min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-heading font-black flex items-center justify-center shadow-xs ${
                                   child.notificationColor === 'amber'
                                     ? 'bg-amber-500 text-white'
-                                    : 'bg-red-600 text-white animate-pulse'
+                                    : 'bg-red-600 text-white'
                                 }`}
                               >
                                 {formatBadgeCount(child.notificationCount)}
@@ -1272,13 +1373,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div
           onClick={() => setMobileOpen(false)}
-          className={`absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300 ${
+          className={`absolute inset-0 bg-black/65 transition-opacity duration-200 ${
             mobileOpen ? 'opacity-100' : 'opacity-0'
           }`}
         />
 
         <aside
-          className={`fixed top-0 right-0 bottom-0 w-[84vw] max-w-[300px] sm:max-w-[320px] bg-slate-100 dark:bg-[#0c0e12] border-l border-slate-200/80 dark:border-white/5 flex flex-col transition-transform duration-300 ease-out shadow-2xl overflow-hidden ${
+          className={`fixed top-0 right-0 bottom-0 w-[84vw] max-w-[300px] sm:max-w-[320px] bg-slate-100 dark:bg-[#0c0e12] border-l border-slate-200/80 dark:border-white/5 flex flex-col transition-transform duration-200 ease-out will-change-transform [contain:layout_style] shadow-2xl overflow-hidden ${
             mobileOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
@@ -1292,7 +1393,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <div className="flex flex-col h-full relative z-10 min-h-0">
             {/* MOBILE HEADER */}
-            <div className="relative bg-white/80 dark:bg-neutral-900/80 border-b border-slate-200/80 dark:border-white/10 p-4 shadow-xs backdrop-blur-md">
+            <div className="relative bg-white/95 dark:bg-neutral-900/95 border-b border-slate-200/80 dark:border-white/10 p-4 shadow-xs">
               <div className="absolute top-0 left-0 -scale-x-100 w-28 h-16 pointer-events-none overflow-hidden select-none z-0">
                 <svg
                   viewBox="0 0 160 80"
@@ -1320,16 +1421,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <span className="font-heading text-xs font-black tracking-wider uppercase text-slate-900 dark:text-white leading-tight">
                         WOLF PALOMAR GYM
                       </span>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[9px] font-mono font-bold text-slate-400 dark:text-slate-500 tracking-wider">
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <span className="text-[10px] leading-none font-mono font-bold text-slate-500 dark:text-slate-400 tracking-wider shrink-0">
                           v{appVersion}
                         </span>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setMobileOpen(false);
-                            navigate('/settings/system-updates');
+                            safeNavigate('/settings/system-updates', true);
                           }}
                           title={
                             hasUpdate
@@ -1341,20 +1441,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               ? 'New update available. Tap to open System Information.'
                               : 'System is up to date. Tap to open System Information.'
                           }
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8.5px] font-heading font-black tracking-wider uppercase transition-all cursor-pointer shadow-xs active:scale-95 border ${
+                          className={`inline-flex items-center justify-center gap-1 h-5 px-2 rounded-md text-[10px] leading-none font-heading font-black tracking-wider uppercase whitespace-nowrap transition-all cursor-pointer shadow-xs active:scale-95 border shrink-0 ${
                             hasUpdate
-                              ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/30 animate-pulse'
+                              ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/30'
                               : 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20'
                           }`}
                         >
                           {hasUpdate ? (
                             <>
-                              <CloudDownload className="w-2.5 h-2.5 text-amber-500 shrink-0" />
+                              <CloudDownload className="w-3 h-3 text-amber-500 shrink-0" />
                               <span>Update</span>
                             </>
                           ) : (
                             <>
-                              <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
+                              <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
                               <span>Latest</span>
                             </>
                           )}
@@ -1370,11 +1470,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onClick={handleOpenMobileNotifications}
                         aria-label="Notifications"
                         title="Notifications"
-                        className="relative w-8 h-8 rounded-full flex items-center justify-center bg-white/90 dark:bg-neutral-800 text-slate-700 dark:text-slate-100 border border-slate-200/80 dark:border-white/10 shadow-xs hover:bg-slate-100 dark:hover:bg-neutral-700 transition-all cursor-pointer shrink-0"
+                        className="relative w-8 h-8 aspect-square p-0 rounded-full flex items-center justify-center bg-white/90 dark:bg-neutral-800 text-slate-700 dark:text-slate-100 border border-slate-200/80 dark:border-white/10 shadow-xs hover:bg-slate-100 dark:hover:bg-neutral-700 transition-all cursor-pointer shrink-0"
                       >
                         <Bell className="w-4 h-4" />
                         {unreadBadgeCount > 0 && (
-                          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[8px] font-heading font-black flex items-center justify-center shadow-md border-2 border-white dark:border-[#161920] animate-pulse">
+                          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[8px] font-heading font-black flex items-center justify-center shadow-md border-2 border-white dark:border-[#161920]">
                             {formatBadgeCount(unreadBadgeCount)}
                           </span>
                         )}
@@ -1385,7 +1485,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onClick={() => setMobileOpen(false)}
                       aria-label="Close Drawer"
                       title="Close Drawer"
-                      className="w-8 h-8 rounded-full flex items-center justify-center bg-white/90 dark:bg-neutral-800 text-slate-700 dark:text-slate-100 border border-slate-200/80 dark:border-white/10 shadow-xs hover:bg-slate-100 dark:hover:bg-neutral-700 transition-all cursor-pointer shrink-0"
+                      className="w-8 h-8 aspect-square p-0 rounded-full flex items-center justify-center bg-white/90 dark:bg-neutral-800 text-slate-700 dark:text-slate-100 border border-slate-200/80 dark:border-white/10 shadow-xs hover:bg-slate-100 dark:hover:bg-neutral-700 transition-all cursor-pointer shrink-0"
                     >
                       <X className="w-4 h-4 stroke-[2.5]" />
                     </button>
@@ -1403,6 +1503,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       path={
                         profile?.avatar_url || user?.user_metadata?.avatar_url
                       }
+                      updatedAt={profile?.updated_at}
                       fallbackChar={fallbackCharacter}
                     />
                   }
@@ -1438,7 +1539,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {isSingleItem && item.path ? (
                       <Link
                         to={item.path}
-                        onClick={() => setMobileOpen(false)}
+                        onClick={(e) =>
+                          handleLinkNavigation(e, item.path!, true)
+                        }
                         className={`w-full min-h-[44px] py-2.5 px-3.5 rounded-xl flex items-center justify-between text-xs tracking-wider uppercase transition-all duration-200 border cursor-pointer ${
                           isSingleActive
                             ? 'bg-[#123c73]/10 text-[#123c73] dark:bg-white/10 dark:text-white border-[#123c73]/30 dark:border-white/20 font-black shadow-xs'
@@ -1461,7 +1564,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         {item.notificationCount !== undefined &&
                           item.notificationCount > 0 && (
                             <div className="flex items-center gap-2">
-                              <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-red-600 text-white text-[9.5px] font-black tracking-tight flex items-center justify-center shadow-xs border border-white/20 animate-pulse">
+                              <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-red-600 text-white text-[9.5px] font-black tracking-tight flex items-center justify-center shadow-xs border border-white/20">
                                 {formatBadgeCount(item.notificationCount)}
                               </span>
                             </div>
@@ -1502,7 +1605,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           <div className="flex items-center gap-2">
                             {item.notificationCount !== undefined &&
                               item.notificationCount > 0 && (
-                                <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center shadow-xs animate-pulse">
+                                <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center shadow-xs">
                                   {formatBadgeCount(item.notificationCount)}
                                 </span>
                               )}
@@ -1532,7 +1635,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                   <Link
                                     key={cIdx}
                                     to={child.path}
-                                    onClick={() => setMobileOpen(false)}
+                                    onClick={(e) =>
+                                      handleLinkNavigation(e, child.path, true)
+                                    }
                                     className={`block p-2.5 rounded-xl transition-all duration-200 border ${
                                       isActive
                                         ? 'bg-white dark:bg-white/10 border-slate-300/80 dark:border-white/20 shadow-xs'
@@ -1568,7 +1673,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                                 child.notificationColor ===
                                                 'amber'
                                                   ? 'bg-amber-500 text-white border border-amber-400/40'
-                                                  : 'bg-red-600 text-white border border-red-500/40 animate-pulse'
+                                                  : 'bg-red-600 text-white border border-red-500/40'
                                               }`}
                                             >
                                               {formatBadgeCount(
@@ -1641,7 +1746,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex items-center gap-2">
                   <Link
                     to="/settings"
-                    onClick={() => setMobileOpen(false)}
+                    onClick={(e) =>
+                      handleLinkNavigation(e, '/settings', true)
+                    }
                     className={`flex-1 h-11 rounded-xl border transition-all flex items-center justify-center gap-1.5 font-heading text-[11px] tracking-widest font-black shadow-xs cursor-pointer ${
                       isSettingsActive
                         ? 'bg-(--color-primary) text-white border-transparent shadow-md'
@@ -1664,7 +1771,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }}
                     aria-label={guideTitle}
                     title={guideTitle}
-                    className="w-11 h-11 shrink-0 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center shadow-xs cursor-pointer active:scale-95 transition-all"
+                    className="w-11 h-11 shrink-0 rounded-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center shadow-xs cursor-pointer active:scale-95 transition-all"
                   >
                     <HelpCircle className="w-4 h-4" />
                   </button>

@@ -769,7 +769,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
         <div className="flex items-center justify-end gap-1.5 select-none">
           <button
             onClick={() => setSelectedReg(item)}
-            className="p-1.5 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg cursor-pointer transition-colors border border-slate-200 dark:border-white/5"
+            className="w-8 h-8 aspect-square p-0 flex items-center justify-center bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-full cursor-pointer transition-colors border border-slate-200 dark:border-white/5 shrink-0"
             title="Preview full ticket metadata"
           >
             <Eye className="w-4 h-4" />
@@ -779,7 +779,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
             <>
               <button
                 onClick={() => handleArchiveRegistration(item)}
-                className="p-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-lg border border-amber-500/20 cursor-pointer transition-colors"
+                className="w-8 h-8 aspect-square p-0 flex items-center justify-center bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-full border border-amber-500/20 cursor-pointer transition-colors shrink-0"
                 title="Archive ticket (Exempts from daily 12:00 AM purge)"
               >
                 <Archive className="w-4 h-4" />
@@ -787,7 +787,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
 
               <button
                 onClick={() => handleInitiateReject(item)}
-                className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-500 rounded-lg border border-red-500/20 cursor-pointer transition-colors"
+                className="w-8 h-8 aspect-square p-0 flex items-center justify-center bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-500 rounded-full border border-red-500/20 cursor-pointer transition-colors shrink-0"
                 title="Reject submission"
               >
                 <XSquare className="w-4 h-4" />
@@ -1125,7 +1125,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
                     setMobileSearchQuery('');
                     setMobilePage(1);
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0 transition-colors"
                   aria-label="Clear search"
                 >
                   <X className="w-4 h-4" />
@@ -1247,7 +1247,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
                             <button
                               type="button"
                               onClick={() => handleArchiveRegistration(item)}
-                              className="h-10 w-10 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-500/20 cursor-pointer transition-colors flex items-center justify-center shrink-0"
+                              className="h-10 w-10 aspect-square p-0 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-full border border-amber-500/20 cursor-pointer transition-colors flex items-center justify-center shrink-0"
                               title="Archive ticket"
                             >
                               <Archive className="w-4 h-4" />
@@ -1256,7 +1256,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
                             <button
                               type="button"
                               onClick={() => handleInitiateReject(item)}
-                              className="h-10 w-10 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-500 rounded-xl border border-red-500/20 cursor-pointer transition-colors flex items-center justify-center shrink-0"
+                              className="h-10 w-10 aspect-square p-0 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-500 rounded-full border border-red-500/20 cursor-pointer transition-colors flex items-center justify-center shrink-0"
                               title="Reject submission"
                             >
                               <XSquare className="w-4 h-4" />
@@ -1387,7 +1387,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsArchiveModalOpen(false)}
-                  className="p-2 rounded-xl bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer"
+                  className="w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer shrink-0"
                   title="Close modal"
                 >
                   <X className="w-4.5 h-4.5" />
@@ -1483,7 +1483,7 @@ export const OnlineQueue: React.FC<OnlineQueueProps> = ({
                 </div>
                 <button
                   onClick={() => setSelectedReg(null)}
-                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                  className="w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>

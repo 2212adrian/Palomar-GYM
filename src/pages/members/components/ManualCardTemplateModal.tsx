@@ -76,7 +76,7 @@ export const ManualCardTemplateModal: React.FC<
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

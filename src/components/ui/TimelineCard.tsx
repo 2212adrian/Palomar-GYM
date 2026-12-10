@@ -613,7 +613,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                           if (!canPrint) return;
                           onSelectReceipt(attendanceMeta.log);
                         }}
-                        className="w-8.5 h-8.5 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
+                        className="w-8 h-8 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
                         title="View Receipt"
                       >
                         <Printer className="w-3.5 h-3.5 pointer-events-none" />
@@ -631,7 +631,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                                 onTriggerDelete(attendanceMeta.log);
                               }
                             }}
-                            className="w-8.5 h-8.5 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
+                            className="w-8 h-8 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
                             title="Remove record"
                           >
                             <Trash2 className="w-3.5 h-3.5 pointer-events-none" />
@@ -806,7 +806,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                         if (!canPrint) return;
                         onSelectReceipt(attendanceMeta.log);
                       }}
-                      className="w-7 h-7 sm:w-7.5 sm:h-7.5 rounded-lg border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
+                      className="w-7 h-7 sm:w-8 sm:h-8 aspect-square p-0 rounded-full border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
                       title="View Receipt"
                     >
                       <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2]" />
@@ -824,7 +824,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                               onTriggerDelete(attendanceMeta.log);
                             }
                           }}
-                          className="w-7 h-7 sm:w-7.5 sm:h-7.5 rounded-lg border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
+                          className="w-7 h-7 sm:w-8 sm:h-8 aspect-square p-0 rounded-full border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
                           title="Remove record"
                         >
                           <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2]" />
@@ -1018,7 +1018,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                           if (!canPrint) return;
                           onSelectReceipt(attendanceMeta.log);
                         }}
-                        className={`p-1.5 rounded-lg transition-all border shrink-0 shadow-xs ${
+                        className={`w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full transition-all border shrink-0 shadow-xs ${
                           !canPrint
                             ? 'opacity-40 cursor-not-allowed text-slate-400 border-slate-200 dark:border-zinc-800 dark:text-zinc-600'
                             : 'text-slate-600 hover:text-blue-600 hover:bg-blue-50 border-slate-200 hover:border-blue-300 dark:text-slate-300 dark:hover:text-blue-400 dark:hover:bg-blue-950/80 dark:border-slate-700 cursor-pointer'
@@ -1045,7 +1045,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                                 onTriggerDelete(attendanceMeta.log);
                               }
                             }}
-                            className={`p-1.5 rounded-lg transition-all border shrink-0 shadow-xs ${
+                            className={`w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full transition-all border shrink-0 shadow-xs ${
                               !attendanceMeta.effectiveCanDelete
                                 ? 'opacity-40 cursor-not-allowed text-slate-400 border-slate-200 dark:border-zinc-800 dark:text-zinc-600'
                                 : 'text-slate-600 hover:text-rose-600 hover:bg-rose-50 border-slate-200 hover:border-rose-300 dark:text-slate-300 dark:hover:text-rose-400 dark:hover:bg-rose-950/80 dark:border-slate-700 cursor-pointer'
@@ -1128,7 +1128,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                           if (!canPrint) return;
                           onSelectReceipt(saleMeta.tx);
                         }}
-                        className="w-8.5 h-8.5 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
+                        className="w-8 h-8 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
                         title="View Receipt"
                       >
                         <Printer className="w-3.5 h-3.5 pointer-events-none" />
@@ -1144,7 +1144,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                               onTriggerDelete(saleMeta.tx);
                             }
                           }}
-                          className="w-8.5 h-8.5 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
+                          className="w-8 h-8 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full border border-slate-200/90 dark:border-zinc-800 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 dark:text-zinc-400 cursor-pointer disabled:opacity-30 touch-manipulation relative active:scale-95 transition-transform"
                           title={deleteDisabledReason || 'Remove this sale'}
                         >
                           <Trash2 className="w-3.5 h-3.5 pointer-events-none" />
@@ -1270,7 +1270,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                         if (!canPrint) return;
                         onSelectReceipt(saleMeta.tx);
                       }}
-                      className="w-7 h-7 sm:w-7.5 sm:h-7.5 rounded-lg border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
+                      className="w-7 h-7 sm:w-8 sm:h-8 aspect-square p-0 rounded-full border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
                       title="View Receipt"
                     >
                       <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2]" />
@@ -1286,7 +1286,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                             onTriggerDelete(saleMeta.tx);
                           }
                         }}
-                        className="w-7 h-7 sm:w-7.5 sm:h-7.5 rounded-lg border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
+                        className="w-7 h-7 sm:w-8 sm:h-8 aspect-square p-0 rounded-full border border-slate-200/90 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/80 shrink-0 cursor-pointer disabled:opacity-40 active:scale-95 transition-all touch-manipulation"
                         title={deleteDisabledReason || 'Remove this sale'}
                       >
                         <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2]" />
@@ -1428,7 +1428,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                           if (!canPrint) return;
                           onSelectReceipt(saleMeta.tx);
                         }}
-                        className={`p-1.5 rounded-lg transition-all border shrink-0 shadow-xs ${
+                        className={`w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full transition-all border shrink-0 shadow-xs ${
                           !canPrint
                             ? 'opacity-40 cursor-not-allowed text-slate-400 border-slate-200 dark:border-zinc-800 dark:text-zinc-600'
                             : 'text-slate-600 hover:text-blue-600 hover:bg-blue-50 border-slate-200 hover:border-blue-300 dark:text-slate-300 dark:hover:text-blue-400 dark:hover:bg-blue-950/80 dark:border-slate-700 cursor-pointer'
@@ -1453,7 +1453,7 @@ const TimelineCardComponent: React.FC<TimelineCardProps> = ({
                               onTriggerDelete(saleMeta.tx);
                             }
                           }}
-                          className={`p-1.5 rounded-lg transition-all border shrink-0 shadow-xs ${
+                          className={`w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full transition-all border shrink-0 shadow-xs ${
                             deleteDisabledReason
                               ? 'opacity-40 cursor-not-allowed text-slate-400 border-slate-200 dark:border-zinc-800 dark:text-zinc-600'
                               : 'text-slate-600 hover:text-rose-600 hover:bg-rose-50 border-slate-200 hover:border-rose-300 dark:text-slate-300 dark:hover:text-rose-400 dark:hover:bg-rose-950/80 dark:border-slate-700 cursor-pointer'

@@ -24,6 +24,7 @@ import {
   getDecryptedPendingTransactions,
 } from '../../../lib/offlineVault';
 import { sanitizeFilterValue } from '../../../lib/securityUtils';
+import { logAudit } from '../../../lib/supabase/audit';
 
 interface LogbookRecycleBinProps {
   isOpen: boolean;
@@ -704,6 +705,16 @@ export const LogbookRecycleBin: React.FC<LogbookRecycleBinProps> = ({
           prev.filter((id) => !restoreTxIds.includes(id))
         );
         onRestoreSuccess();
+        const restoredNames = validToRestore
+          .map(
+            (l) =>
+              `${l.customerName} (${l.categoryOrPlan}, ₱${Number(l.amountPaid || 0).toLocaleString()})`
+          )
+          .join('; ');
+        logAudit(
+          'LOGBOOK_RESTORED',
+          `Restored ${validToRestore.length} check-in record(s) offline: Status: "Recycle Bin" -> "Active" — ${restoredNames}`
+        ).catch(() => {});
         toast.info(
           `Restored ${validToRestore.length} record(s) offline. Secured in vault and queued for sync.`
         );
@@ -864,6 +875,16 @@ export const LogbookRecycleBin: React.FC<LogbookRecycleBinProps> = ({
       );
       setSelectedIds((prev) => prev.filter((id) => !restoreTxIds.includes(id)));
       onRestoreSuccess();
+      const restoredSummary = validToRestore
+        .map(
+          (l) =>
+            `${l.customerName} (${l.categoryOrPlan}, ₱${Number(l.amountPaid || 0).toLocaleString()})`
+        )
+        .join('; ');
+      await logAudit(
+        'LOGBOOK_RESTORED',
+        `Restored ${validToRestore.length} check-in record(s): Status: "Recycle Bin" -> "Active" — ${restoredSummary}`
+      ).catch(() => {});
       toast.success(
         `Successfully restored ${validToRestore.length} record(s).`
       );
@@ -974,7 +995,7 @@ export const LogbookRecycleBin: React.FC<LogbookRecycleBinProps> = ({
             type="button"
             disabled={loading}
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
           >
             <X className="w-4.5 h-4.5" />
           </button>
@@ -1154,7 +1175,7 @@ export const LogbookRecycleBin: React.FC<LogbookRecycleBinProps> = ({
                                   e.stopPropagation();
                                   toggleGroupExpansion(stack.key);
                                 }}
-                                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer"
+                                className="w-7 h-7 aspect-square p-0 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer shrink-0 transition-colors"
                                 aria-label="Toggle details"
                               >
                                 {isExpanded ? (

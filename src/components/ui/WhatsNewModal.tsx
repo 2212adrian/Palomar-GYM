@@ -67,7 +67,7 @@ export const VersionChangelogModal: React.FC<{
             type="button"
             onClick={onClose}
             aria-label="Close release details"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -83,7 +83,7 @@ export const VersionChangelogModal: React.FC<{
                 key={entryVer}
                 type="button"
                 onClick={() => setSelectedVersion(entryVer)}
-                className={`px-3 py-1 rounded-full text-[11px] font-mono font-bold transition-all cursor-pointer shrink-0 border ${
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition-all cursor-pointer shrink-0 border ${
                   isActive
                     ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs'
                     : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-400 hover:text-(--color-text) border-slate-200 dark:border-zinc-700'
@@ -274,7 +274,7 @@ export const WhatsNewModal: React.FC = () => {
             type="button"
             onClick={handleDismiss}
             aria-label="Close what's new"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

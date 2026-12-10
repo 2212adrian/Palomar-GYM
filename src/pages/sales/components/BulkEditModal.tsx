@@ -19,12 +19,14 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { logAudit } from '../../../lib/supabase/audit';
+import { CachedImg } from '../../../components/common/CachedImg';
 
 export interface BulkEditProduct {
   id: string;
   barcode_id: string;
   product_name: string;
   image_url: string | null;
+  updated_at?: string | null;
   selling_price: number;
   has_stock_limit: boolean;
   stock_quantity: number;
@@ -93,8 +95,9 @@ const BulkEditRow: React.FC<BulkEditRowProps> = ({
           {rowUploadingId === p.id ? (
             <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
           ) : p.image_url ? (
-            <img
+            <CachedImg
               src={p.image_url}
+              updatedAt={(p as any).updated_at}
               alt="Cover"
               className="w-full h-full object-cover"
             />
@@ -275,7 +278,7 @@ const BulkEditRow: React.FC<BulkEditRowProps> = ({
           type="button"
           onClick={() => handleResetRow(p.id)}
           disabled={!modified}
-          className="p-1.5 rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-[#151922] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors cursor-pointer"
+          className="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-300 dark:border-white/10 bg-white dark:bg-[#151922] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
           title="Reset item changes"
         >
           <RefreshCcw className="w-4 h-4" />
@@ -322,8 +325,9 @@ const BulkEditCard: React.FC<BulkEditCardProps> = ({
           {rowUploadingId === p.id ? (
             <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
           ) : p.image_url ? (
-            <img
+            <CachedImg
               src={p.image_url}
+              updatedAt={(p as any).updated_at}
               alt="Thumbnail"
               className="w-full h-full object-cover"
             />
@@ -927,7 +931,7 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer active:scale-95 border border-slate-200 dark:border-white/10"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer active:scale-95 border border-slate-200 dark:border-white/10 shrink-0"
             title="Close Editor"
           >
             <X className="w-5 h-5" />
@@ -986,7 +990,7 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setBatchMenuOpen(false)}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                        className="w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                       >
                         <X className="w-4 h-4" />
                       </button>

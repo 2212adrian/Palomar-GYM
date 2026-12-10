@@ -877,7 +877,7 @@ export const DatabaseMigrationManager: React.FC<
               type="button"
               onClick={() => !isMigrating && !undoingLogId && onClose()}
               disabled={isMigrating || Boolean(undoingLogId)}
-              className="w-8 h-8 rounded-xl bg-(--bg-input) hover:bg-(--bg-page) text-slate-500 dark:text-slate-400 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+              className="w-8 h-8 rounded-full bg-(--bg-input) hover:bg-(--bg-page) text-slate-500 dark:text-slate-400 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 shrink-0"
               title="Close Migration Console"
             >
               <X className="w-4 h-4" />
@@ -975,7 +975,7 @@ export const DatabaseMigrationManager: React.FC<
                   <button
                     type="button"
                     onClick={() => setShowAuthPassword((p) => !p)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-(--color-text) cursor-pointer p-0.5"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-400 hover:text-(--color-text) cursor-pointer transition-colors"
                   >
                     {showAuthPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -1631,7 +1631,7 @@ export const DatabaseMigrationManager: React.FC<
                 type="button"
                 onClick={refreshDbReadiness}
                 disabled={loadingSnapshot || isMigrating}
-                className="p-2 rounded-xl bg-(--bg-card) border border-(--border-color) text-slate-500 hover:text-(--color-text) cursor-pointer disabled:opacity-40"
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-(--bg-card) border border-(--border-color) text-slate-500 hover:text-(--color-text) cursor-pointer disabled:opacity-40 shrink-0"
                 title="Refresh database counts"
               >
                 <RefreshCw

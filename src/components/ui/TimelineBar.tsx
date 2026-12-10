@@ -255,7 +255,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
             {role === 'admin' ? (
               <button
                 onClick={() => onWeekStartChange(subWeeks(currentWeekStart, 1))}
-                className="p-2 sm:p-2.5 bg-slate-50 dark:bg-[#1e232d] border border-slate-200/90 dark:border-white/10 rounded-xl hover:bg-slate-100 dark:hover:bg-[#252b37] transition-all cursor-pointer active:scale-95 shrink-0 shadow-xs"
+                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-slate-50 dark:bg-[#1e232d] border border-slate-200/90 dark:border-white/10 rounded-full hover:bg-slate-100 dark:hover:bg-[#252b37] transition-all cursor-pointer active:scale-95 shrink-0 shadow-xs"
                 aria-label="Previous week"
               >
                 <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700 dark:text-slate-200" />
@@ -267,7 +267,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
             {/* Expandable Search Toggle Button (Mobile Only: hidden on md+) */}
             <button
               onClick={() => setIsSearchOpen((prev) => !prev)}
-              className={`md:hidden p-2 sm:p-2.5 border rounded-xl transition-all cursor-pointer active:scale-95 shrink-0 relative shadow-xs ${
+              className={`md:hidden w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center border rounded-full transition-all cursor-pointer active:scale-95 shrink-0 relative shadow-xs ${
                 isSearchOpen || searchQuery
                   ? 'bg-(--color-primary) text-white border-(--color-primary)'
                   : 'bg-slate-50 dark:bg-[#1e232d] border border-slate-200/90 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#252b37]'
@@ -328,7 +328,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
               <button
                 onClick={handleNextWeek}
                 disabled={isCurrentWeek}
-                className="p-2 sm:p-2.5 bg-slate-50 dark:bg-[#1e232d] border border-slate-200/90 dark:border-white/10 rounded-xl hover:bg-slate-100 dark:hover:bg-[#252b37] disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer active:scale-95 shrink-0 shadow-xs"
+                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-slate-50 dark:bg-[#1e232d] border border-slate-200/90 dark:border-white/10 rounded-full hover:bg-slate-100 dark:hover:bg-[#252b37] disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer active:scale-95 shrink-0 shadow-xs"
                 aria-label="Next week"
               >
                 <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-slate-700 dark:text-slate-200" />
@@ -425,7 +425,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
                   <button
                     type="button"
                     onClick={() => onSearchQueryChange('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 aspect-square p-0 rounded-full flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer shrink-0 transition-colors"
                     title="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />

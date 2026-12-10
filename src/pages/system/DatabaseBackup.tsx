@@ -1186,7 +1186,7 @@ export const DatabaseBackup: React.FC = () => {
           {b.type !== 'auto' && (
             <button
               onClick={() => handleDeleteBackup(b)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
               title="Delete this backup"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -1857,7 +1857,7 @@ export const DatabaseBackup: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleDeleteBackup(b)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                        className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
                         title="Delete this backup"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1917,7 +1917,7 @@ export const DatabaseBackup: React.FC = () => {
                   setExportPassword('');
                   setIsExportModalOpen(true);
                 }}
-                className="w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                className="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
                 title="Export Encrypted Data"
               >
                 <Download className="w-4 h-4" />
@@ -1935,7 +1935,7 @@ export const DatabaseBackup: React.FC = () => {
                   }
                   encryptedFileInputRef.current?.click();
                 }}
-                className="w-9 h-9 rounded-xl bg-(--bg-page) border border-(--border-color) text-blue-600 dark:text-blue-400 flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-9 h-9 rounded-full bg-(--bg-page) border border-(--border-color) text-blue-600 dark:text-blue-400 flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                 title="Import Encrypted Data"
               >
                 <Upload className="w-4 h-4" />
@@ -1945,7 +1945,7 @@ export const DatabaseBackup: React.FC = () => {
                 type="button"
                 onClick={fetchBackups}
                 disabled={isLoading}
-                className="w-9 h-9 rounded-xl bg-(--bg-page) border border-(--border-color) text-slate-500 dark:text-slate-400 hover:text-(--color-text) flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                className="w-9 h-9 rounded-full bg-(--bg-page) border border-(--border-color) text-slate-500 dark:text-slate-400 hover:text-(--color-text) flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-50 shrink-0"
                 title="Refresh Backups"
               >
                 <RefreshCw

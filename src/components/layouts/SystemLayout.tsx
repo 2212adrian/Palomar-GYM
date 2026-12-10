@@ -383,7 +383,7 @@ export const SystemLayout: React.FC = () => {
 
               <main
                 ref={mainScrollRef}
-                className={`flex-1 flex flex-col pt-1.5 sm:pt-2 md:pt-2 pb-2 lg:pb-2.5 px-2.5 sm:px-4 md:px-6 xl:px-8 2xl:px-10 overflow-y-auto overflow-x-hidden min-w-0 [touch-action:pan-y] ${
+                className={`flex-1 flex flex-col pt-1.5 sm:pt-2 md:pt-2 pb-2 lg:pb-2.5 px-2.5 sm:px-4 md:px-6 xl:px-8 2xl:px-10 overflow-y-auto overflow-x-hidden min-w-0 [touch-action:pan-y] [contain:layout_style] ${
                   isTabLoading
                     ? 'opacity-0 pointer-events-none'
                     : 'opacity-100 transition-opacity duration-300'

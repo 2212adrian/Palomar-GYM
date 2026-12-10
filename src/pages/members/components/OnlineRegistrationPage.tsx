@@ -1622,7 +1622,7 @@ export const OnlineRegistrationPage: React.FC = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-2 sm:p-2.5 rounded-xl bg-(--bg-card) border border-(--border-color) hover:border-slate-400 text-slate-400 hover:text-slate-200 transition-all cursor-pointer shadow-xs shrink-0"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-(--bg-card) border border-(--border-color) hover:border-slate-400 text-slate-400 hover:text-slate-200 transition-all cursor-pointer shadow-xs shrink-0"
             title="Toggle Dark/Light Mode"
           >
             {isDarkMode ? (

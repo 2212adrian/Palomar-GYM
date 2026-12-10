@@ -7,6 +7,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { supabase } from '../../lib/supabase/client';
 import { logAudit } from '../../lib/supabase/audit';
 import { buildAppUrl } from '../../lib/appUrl';
+import { useCachedImage } from '../../lib/cacheUtils';
 import { toast } from 'react-toastify';
 import { isSuperAdmin } from '../../constants/auth';
 import googleIcon from '../../assets/Google_Icon.webp';
@@ -38,25 +39,36 @@ import { ImageZoomModal } from '../scanner/ImageZoomModal';
 // Exported to be reused across other user settings components
 export const AvatarImage: React.FC<{
   src: string | null | undefined;
+  updatedAt?: string | number | null;
   className?: string;
   fallbackIcon?: React.ReactNode;
   onImageClick?: (resolvedUrl: string) => void;
   title?: string;
-}> = ({ src, className, fallbackIcon, onImageClick, title }) => {
+}> = ({ src, updatedAt, className, fallbackIcon, onImageClick, title }) => {
   const [url, setUrl] = useState<string | null>(null);
+  const cleanStoragePath =
+    src &&
+    !src.startsWith('http://') &&
+    !src.startsWith('https://') &&
+    !src.startsWith('blob:') &&
+    !src.startsWith('data:')
+      ? `storage:avatars:${src.startsWith('/') ? src.slice(1) : src}`
+      : undefined;
 
   useEffect(() => {
+    let isMounted = true;
     const resolveSrc = async () => {
       if (!src) {
-        setUrl(null);
+        if (isMounted) setUrl(null);
         return;
       }
       if (
         src.startsWith('http://') ||
         src.startsWith('https://') ||
-        src.startsWith('blob:')
+        src.startsWith('blob:') ||
+        src.startsWith('data:')
       ) {
-        setUrl(src);
+        if (isMounted) setUrl(src);
         return;
       }
       const cleanPath = src.startsWith('/') ? src.slice(1) : src;
@@ -69,21 +81,26 @@ export const AvatarImage: React.FC<{
           const { data: pubData } = supabase.storage
             .from('avatars')
             .getPublicUrl(cleanPath);
-          setUrl(pubData?.publicUrl || null);
+          if (isMounted) setUrl(pubData?.publicUrl || null);
         } else {
-          setUrl(data.signedUrl);
+          if (isMounted) setUrl(data.signedUrl);
         }
       } catch {
         const { data: pubData } = supabase.storage
           .from('avatars')
           .getPublicUrl(cleanPath);
-        setUrl(pubData?.publicUrl || null);
+        if (isMounted) setUrl(pubData?.publicUrl || null);
       }
     };
     resolveSrc();
+    return () => {
+      isMounted = false;
+    };
   }, [src]);
 
-  if (!url) {
+  const cachedUrl = useCachedImage(url, updatedAt, cleanStoragePath);
+
+  if (!cachedUrl) {
     return (
       <>{fallbackIcon || <UserIcon className="w-4 h-4 text-slate-400" />}</>
     );
@@ -91,7 +108,7 @@ export const AvatarImage: React.FC<{
 
   return (
     <img
-      src={url}
+      src={cachedUrl}
       alt="Profile avatar"
       loading="lazy"
       decoding="async"
@@ -101,7 +118,7 @@ export const AvatarImage: React.FC<{
         onImageClick
           ? (e) => {
               e.stopPropagation();
-              onImageClick(url);
+              onImageClick(cachedUrl);
             }
           : undefined
       }
@@ -111,7 +128,7 @@ export const AvatarImage: React.FC<{
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 e.stopPropagation();
-                onImageClick(url);
+                onImageClick(cachedUrl);
               }
             }
           : undefined
@@ -1003,7 +1020,7 @@ export const PersonalAccount: React.FC = () => {
 
       await logAudit(
         'PROFILE_UPDATED',
-        `User updated display username from "${oldUsername}" to "${cleanUsername}".`,
+        `Updated display username: Username: "${oldUsername || 'None'}" -> "${cleanUsername}"`,
         user?.id ?? undefined
       );
 
@@ -1241,7 +1258,7 @@ export const PersonalAccount: React.FC = () => {
 
       await logAudit(
         'USER_AVATAR_UPDATED',
-        'User successfully updated their account profile photo.',
+        `Updated account profile photo: Avatar: "${oldAvatarPath ? 'Existing Photo' : 'None'}" -> "New Profile Photo"`,
         user?.id ?? undefined
       );
 
@@ -1292,7 +1309,7 @@ export const PersonalAccount: React.FC = () => {
 
       await logAudit(
         'USER_AVATAR_REMOVED',
-        'User removed their account profile photo.',
+        `Removed account profile photo: Avatar: "Existing Photo" -> "Removed"`,
         user?.id ?? undefined
       );
 
@@ -1327,6 +1344,10 @@ export const PersonalAccount: React.FC = () => {
                 <div className="w-20 h-20 rounded-full overflow-hidden bg-(--bg-page) border border-(--border-color) flex items-center justify-center">
                   <AvatarImage
                     src={profile?.avatar_url || user?.user_metadata?.avatar_url}
+                    updatedAt={
+                      (profile as { updated_at?: string } | null)?.updated_at ??
+                      user?.updated_at
+                    }
                     title="Click to inspect profile photo"
                     onImageClick={(resolvedUrl) =>
                       setZoomImage({
@@ -1344,7 +1365,7 @@ export const PersonalAccount: React.FC = () => {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploadingAvatar}
-                  className="absolute bottom-0 right-0 p-1.5 bg-(--color-primary) hover:opacity-90 text-white rounded-full border border-(--border-color) shadow-md transition-colors cursor-pointer disabled:opacity-50"
+                  className="absolute bottom-0 right-0 w-7 h-7 flex items-center justify-center bg-(--color-primary) hover:opacity-90 text-white rounded-full border border-(--border-color) shadow-md transition-colors cursor-pointer disabled:opacity-50"
                   title="Change profile photo"
                   aria-label="Change profile photo"
                 >
@@ -1418,7 +1439,7 @@ export const PersonalAccount: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleCopyEmail}
-                    className="p-1 hover:bg-(--bg-card) text-slate-400 hover:text-(--color-text) rounded transition-colors cursor-pointer shrink-0"
+                    className="w-7 h-7 flex items-center justify-center hover:bg-(--bg-card) text-slate-400 hover:text-(--color-text) rounded-full transition-colors cursor-pointer shrink-0"
                     title="Copy email address"
                     aria-label="Copy email address"
                   >
@@ -1779,7 +1800,7 @@ export const PersonalAccount: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowCurrentPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer p-1 focus:outline-none"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer focus:outline-none"
                         tabIndex={-1}
                         aria-label={
                           showCurrentPassword
@@ -1823,7 +1844,7 @@ export const PersonalAccount: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowNewPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer p-1 focus:outline-none"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer focus:outline-none"
                         tabIndex={-1}
                         aria-label={
                           showNewPassword ? 'Hide password' : 'Show password'
@@ -1862,7 +1883,7 @@ export const PersonalAccount: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer p-1 focus:outline-none"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer focus:outline-none"
                         tabIndex={-1}
                         aria-label={
                           showConfirmPassword ? 'Hide password' : 'Show password'
@@ -1911,7 +1932,7 @@ export const PersonalAccount: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShow2FAInfoModal(true)}
-                  className="text-slate-400 hover:text-(--color-primary) transition-colors cursor-pointer"
+                  className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-(--bg-page) text-slate-400 hover:text-(--color-primary) transition-colors cursor-pointer shrink-0"
                   title="How verification protects your account"
                 >
                   <Info className="w-3.5 h-3.5" />
@@ -2145,7 +2166,7 @@ export const PersonalAccount: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowDisable2FAPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer p-1 focus:outline-none"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer focus:outline-none"
                   tabIndex={-1}
                   aria-label={
                     showDisable2FAPassword ? 'Hide password' : 'Show password'

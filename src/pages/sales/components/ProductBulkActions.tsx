@@ -226,7 +226,7 @@ export const ProductBulkActions: React.FC<ProductBulkActionsProps> = ({
                 e.stopPropagation();
                 setShowBarcode(false);
               }}
-              className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white transition-colors cursor-pointer shadow-md active:scale-95 z-20"
+              className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-full bg-slate-900/70 hover:bg-slate-900 text-white transition-colors cursor-pointer shadow-md active:scale-95 z-20"
               title="Dismiss preview"
             >
               <X className="w-3.5 h-3.5" />
@@ -338,7 +338,7 @@ export const ProductBulkActions: React.FC<ProductBulkActionsProps> = ({
           <button
             type="button"
             onClick={onClear}
-            className="p-2 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer flex items-center justify-center transition-colors active:scale-95 shrink-0"
+            className="w-8 h-8 rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer flex items-center justify-center transition-colors active:scale-95 shrink-0"
             title="Clear selection"
           >
             <X className="w-4 h-4" />
@@ -388,7 +388,7 @@ export const ProductBulkActions: React.FC<ProductBulkActionsProps> = ({
           <button
             type="button"
             onClick={() => setIsMobileSheetOpen(true)}
-            className={`w-10 h-9 rounded-xl flex items-center justify-center border active:scale-95 cursor-pointer transition-colors shrink-0 ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center border active:scale-95 cursor-pointer transition-colors shrink-0 ${
               isMobileSheetOpen
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-(--bg-page) text-slate-500 dark:text-slate-300 border-(--border-color) hover:text-(--color-text)'
@@ -408,7 +408,7 @@ export const ProductBulkActions: React.FC<ProductBulkActionsProps> = ({
               setIsMobileSheetOpen(false);
               onClear();
             }}
-            className="w-8 h-9 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer flex items-center justify-center transition-colors active:scale-95 shrink-0"
+            className="w-8 h-8 rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer flex items-center justify-center transition-colors active:scale-95 shrink-0"
             title="Clear selection"
           >
             <X className="w-4 h-4" />
@@ -496,7 +496,7 @@ export const ProductBulkActions: React.FC<ProductBulkActionsProps> = ({
                   <button
                     type="button"
                     onClick={closeSheetSmoothly}
-                    className="p-2 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-500/10 transition-colors cursor-pointer shrink-0"
+                    className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-500/10 transition-colors cursor-pointer shrink-0"
                     title="Close Menu"
                   >
                     <X className="w-4 h-4" />

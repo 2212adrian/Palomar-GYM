@@ -301,7 +301,11 @@ export const getEffectiveSubscriptionStatus = (
 // MEMBER SERVICE
 // ==========================================
 export const memberService = {
-  getAll: async (): Promise<Member[]> => {
+  getAllResult: async (): Promise<{
+    data: Member[];
+    fromRemote: boolean;
+    errorMessage?: string;
+  }> => {
     const cacheKey = 'members_sanitized_cache';
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
 
@@ -318,21 +322,27 @@ export const memberService = {
       return [];
     };
 
-    // Check IndexedDB cache first
-    try {
-      const idbList = await getCachedMembersFromIndexedDB();
-      if (Array.isArray(idbList) && idbList.length > 0) {
-        if (isOffline) return idbList;
-      }
-    } catch {}
+    const readAnyCachedMembers = async (): Promise<Member[]> => {
+      try {
+        const idbList = await getCachedMembersFromIndexedDB();
+        if (Array.isArray(idbList) && idbList.length > 0) {
+          return idbList;
+        }
+      } catch {}
+      return readCachedMembers();
+    };
 
     if (isOffline) {
-      return readCachedMembers();
+      return {
+        data: await readAnyCachedMembers(),
+        fromRemote: false,
+        errorMessage: 'Offline mode',
+      };
     }
 
     try {
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Members query timeout')), 1500)
+        setTimeout(() => reject(new Error('Members query timeout')), 8000)
       );
       const queryPromise = supabase
         .from('members')
@@ -342,7 +352,10 @@ export const memberService = {
         .is('deleted_at', null)
         .order('created_at', { ascending: false });
 
-      const { data, error } = (await Promise.race([queryPromise, timeoutPromise])) as any;
+      const { data, error } = (await Promise.race([
+        queryPromise,
+        timeoutPromise,
+      ])) as any;
 
       if (error) throw error;
 
@@ -351,40 +364,39 @@ export const memberService = {
         avatar_url: m.image_url || m.avatar_url || null,
       }));
 
-      // Update storage and IndexedDB
+      // Only persist to IndexedDB & local cache when remote query succeeded without error
       try {
         await setCachedMembersToIndexedDB(mapped);
         const cachedRaw =
           localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
         const parsed = cachedRaw ? JSON.parse(cachedRaw) : {};
-        if (typeof parsed === 'object' && !Array.isArray(parsed)) {
-          parsed.members = mapped;
-          const serialized = JSON.stringify(parsed);
-          localStorage.setItem(cacheKey, serialized);
-          sessionStorage.setItem(cacheKey, serialized);
-        } else {
-          const serialized = JSON.stringify({ members: mapped });
-          localStorage.setItem(cacheKey, serialized);
-          sessionStorage.setItem(cacheKey, serialized);
-        }
+        const nextObj =
+          parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? { ...parsed, members: mapped }
+            : { members: mapped };
+        const serialized = JSON.stringify(nextObj);
+        localStorage.setItem(cacheKey, serialized);
+        sessionStorage.setItem(cacheKey, serialized);
       } catch {}
 
-      return mapped;
+      return { data: mapped, fromRemote: true };
     } catch (error: any) {
-      try {
-        const idbList = await getCachedMembersFromIndexedDB();
-        if (Array.isArray(idbList) && idbList.length > 0) {
-          return idbList;
-        }
-      } catch {}
-
-      const cachedList = readCachedMembers();
-      if (cachedList.length > 0) {
-        return cachedList;
-      }
-      console.warn('Could not fetch members from Supabase, no cache available:', error?.message);
-      return [];
+      const cached = await readAnyCachedMembers();
+      console.warn(
+        'Could not fetch members from Supabase, using fallback cache:',
+        error?.message
+      );
+      return {
+        data: cached,
+        fromRemote: false,
+        errorMessage: error?.message || 'Members query failed',
+      };
     }
+  },
+
+  getAll: async (): Promise<Member[]> => {
+    const res = await memberService.getAllResult();
+    return res.data;
   },
 
   getById: async (id: string): Promise<Member | null> => {
@@ -653,18 +665,63 @@ export const memberService = {
 
     const changes: string[] = [];
     if (previousData) {
-      if (updates.full_name && updates.full_name !== previousData.full_name) {
+      const prevAvatar = previousData.image_url || previousData.avatar_url || '';
+      const trackField = (
+        label: string,
+        oldVal: any,
+        newVal: any,
+        emptyLabel = 'None'
+      ) => {
+        if (newVal === undefined) return;
+        const oStr = String(oldVal ?? '').trim();
+        const nStr = String(newVal ?? '').trim();
+        if (oStr !== nStr) {
+          changes.push(
+            `${label}: "${oStr || emptyLabel}" -> "${nStr || emptyLabel}"`
+          );
+        }
+      };
+
+      trackField('Name', previousData.full_name, memberObj.full_name);
+      trackField('Phone', previousData.phone, updates.phone);
+      trackField('Email', previousData.email, updates.email);
+      trackField('Gender', previousData.gender, updates.gender);
+      trackField('Birthday', previousData.birthday, updates.birthday);
+      trackField('Address', previousData.address, updates.address);
+      trackField(
+        'Emergency Contact',
+        previousData.emergency_contact_name,
+        updates.emergency_contact_name
+      );
+      trackField(
+        'Emergency Relationship',
+        previousData.relationship,
+        updates.relationship
+      );
+      trackField(
+        'Emergency Phone',
+        previousData.emergency_contact_phone,
+        updates.emergency_contact_phone
+      );
+      trackField('Notes', previousData.notes, updates.notes);
+      trackField('Status', previousData.status, updates.status);
+      trackField('Guardian Name', previousData.parent_name, updates.parent_name);
+      trackField(
+        'Guardian Phone',
+        previousData.parent_phone,
+        updates.parent_phone
+      );
+
+      const nextImg =
+        updates.image_url !== undefined
+          ? updates.image_url
+          : updates.avatar_url !== undefined
+            ? updates.avatar_url
+            : undefined;
+      if (nextImg !== undefined && String(prevAvatar) !== String(nextImg || '')) {
         changes.push(
-          `Name: "${previousData.full_name}" -> "${updates.full_name}"`
+          `Profile Photo: "${prevAvatar ? 'Existing Photo' : 'None'}" -> "${nextImg ? 'Updated Photo' : 'Removed'}"`
         );
-      }
-      if (updates.phone && updates.phone !== previousData.phone) {
-        changes.push(
-          `Phone: "${previousData.phone || 'None'}" -> "${updates.phone}"`
-        );
-      }
-      if (updates.status && updates.status !== previousData.status) {
-        changes.push(`Status: "${previousData.status}" -> "${updates.status}"`);
       }
     }
 
@@ -810,13 +867,14 @@ export const subscriptionService = {
     };
 
     let baseList: Subscription[] = [];
+    let fetchedFromRemote = false;
 
     if (isOffline) {
       baseList = readCachedSubs();
     } else {
       try {
         const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Subscriptions query timeout')), 1500)
+          setTimeout(() => reject(new Error('Subscriptions query timeout')), 8000)
         );
         const queryPromise = supabase
           .from('subscriptions')
@@ -830,6 +888,7 @@ export const subscriptionService = {
 
         if (error) throw error;
 
+        fetchedFromRemote = true;
         baseList = (data || []).map((s: any) => {
           const effStatus = getEffectiveSubscriptionStatus(
             s.status,
@@ -849,24 +908,21 @@ export const subscriptionService = {
       }
     }
 
-    // Offline subscription staging is disabled; baseList uses cloud/cache only.
-
-    // Update storage
-    try {
-      const cachedRaw =
-        localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
-      const parsed = cachedRaw ? JSON.parse(cachedRaw) : {};
-      if (typeof parsed === 'object' && !Array.isArray(parsed)) {
-        parsed.subscriptions = baseList;
-        const serialized = JSON.stringify(parsed);
+    // Update storage only when remote fetch succeeded (never overwrite valid cache on timeout)
+    if (fetchedFromRemote) {
+      try {
+        const cachedRaw =
+          localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
+        const parsed = cachedRaw ? JSON.parse(cachedRaw) : {};
+        const nextObj =
+          parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? { ...parsed, subscriptions: baseList }
+            : { subscriptions: baseList };
+        const serialized = JSON.stringify(nextObj);
         localStorage.setItem(cacheKey, serialized);
         sessionStorage.setItem(cacheKey, serialized);
-      } else {
-        const serialized = JSON.stringify({ subscriptions: baseList });
-        localStorage.setItem(cacheKey, serialized);
-        sessionStorage.setItem(cacheKey, serialized);
-      }
-    } catch {}
+      } catch {}
+    }
 
     return baseList;
   },
@@ -1659,6 +1715,15 @@ export const cardService = {
 
     window.dispatchEvent(new Event('palomar_logbook_updated'));
 
+    writeAudit(
+      'CARDS_BATCH_PURCHASED',
+      'Cards',
+      user,
+      memberIds.join(','),
+      undefined,
+      `Processed batch physical card purchase for ${memberIds.length} member(s) via ${paymentMethod} (₱${(memberIds.length * feePerCard).toLocaleString()}, Ref: ${batchReceiptNo}).`
+    ).catch(() => {});
+
     return { success: true, count: memberIds.length };
   },
 
@@ -1709,7 +1774,7 @@ export const cardService = {
     } else {
       try {
         const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Cards query timeout')), 1500)
+          setTimeout(() => reject(new Error('Cards query timeout')), 8000)
         );
         const queryPromise = supabase
           .from('cards')
@@ -1752,6 +1817,8 @@ export const cardService = {
             created_at: c.created_at,
             updated_at: c.updated_at,
           }));
+        } else {
+          baseList = readCachedCards();
         }
       } catch {
         baseList = readCachedCards();
@@ -1908,6 +1975,15 @@ export const cardService = {
 
     window.dispatchEvent(new Event('palomar_logbook_updated'));
 
+    writeAudit(
+      'CARD_ISSUED',
+      'Cards',
+      user,
+      memberId,
+      undefined,
+      `Issued ${type} card (${cardRow.card_number}) for member ${memberId}: Payment: "${paymentStatus}", Claim: "${claimStatus}"${cardFeePaid > 0 ? `, Fee: ₱${cardFeePaid}` : ''}.`
+    ).catch(() => {});
+
     return {
       id: cardRow.id,
       member_id: cardRow.member_id,
@@ -1999,6 +2075,15 @@ export const cardService = {
 
     window.dispatchEvent(new Event('palomar_logbook_updated'));
 
+    writeAudit(
+      'CARD_REPLACED',
+      'Cards',
+      user,
+      memberId,
+      reason,
+      `Replaced card for member ${memberId}: Old Token: "${existing?.card_number || 'None'}" -> "${updated.card_number}", Version: "v${existing?.version || 1}" -> "v${updated.version}". Reason: ${reason}`
+    ).catch(() => {});
+
     return {
       id: updated.id,
       member_id: updated.member_id,
@@ -2056,6 +2141,15 @@ export const cardService = {
     window.dispatchEvent(new Event('palomar_logbook_updated'));
     window.dispatchEvent(new Event('member-refresh'));
 
+    writeAudit(
+      'CARD_CLAIMED',
+      'Cards',
+      user,
+      memberId,
+      notes,
+      `Updated physical card claim for ${memberId}: Claim Status: "UNCLAIMED" -> "CLAIMED"${notes ? ` (${notes})` : ''}.`
+    ).catch(() => {});
+
     return {
       id: updated.id,
       member_id: updated.member_id,
@@ -2109,6 +2203,15 @@ export const cardService = {
 
     window.dispatchEvent(new Event('palomar_logbook_updated'));
     window.dispatchEvent(new Event('member-refresh'));
+
+    writeAudit(
+      'CARD_CLAIM_REVERTED',
+      'Cards',
+      user,
+      memberId,
+      notes,
+      `Reverted physical card claim for ${memberId}: Claim Status: "CLAIMED" -> "UNCLAIMED"${notes ? ` (${notes})` : ''}.`
+    ).catch(() => {});
 
     return {
       id: updated.id,
@@ -2203,6 +2306,15 @@ export const cardService = {
     window.dispatchEvent(new Event('palomar_logbook_updated'));
     window.dispatchEvent(new Event('member-refresh'));
 
+    writeAudit(
+      'CARD_PAID',
+      'Cards',
+      user,
+      memberId,
+      undefined,
+      `Processed physical card payment for ${memberId} (₱${amount.toLocaleString()} via ${paymentMethod}, Ref: ${finalReceiptNo}): Payment: "NONE" -> "PAID".`
+    ).catch(() => {});
+
     return {
       id: cardRow.id,
       member_id: cardRow.member_id,
@@ -2251,6 +2363,15 @@ export const cardService = {
 
     window.dispatchEvent(new Event('palomar_logbook_updated'));
     window.dispatchEvent(new Event('member-refresh'));
+
+    writeAudit(
+      'CARD_UNBOUND',
+      'Cards',
+      user,
+      memberId,
+      undefined,
+      `Unbound physical card for member ${memberId}: Card Status: "Active" -> "Inactive".`
+    ).catch(() => {});
   },
 };
 
@@ -2578,6 +2699,15 @@ export const registrationService = {
       console.error('Error rejecting registration:', error);
       throw new Error(error.message);
     }
+
+    await writeAudit(
+      'PRE_REG_REJECTED',
+      'Registrations',
+      user,
+      regId,
+      reason,
+      `Updated online registration (${regId}): Status: "Pending" -> "Rejected". Reason: ${reason || 'N/A'}`
+    );
   },
 
   approve: async (regId: string, user: string): Promise<void> => {
@@ -2593,6 +2723,15 @@ export const registrationService = {
       console.error('Error approving registration:', error);
       throw new Error(error.message);
     }
+
+    await writeAudit(
+      'PRE_REG_APPROVED',
+      'Registrations',
+      user,
+      regId,
+      undefined,
+      `Updated online registration (${regId}): Status: "Pending" -> "Approved".`
+    );
   },
 };
 
@@ -2616,7 +2755,7 @@ export const settingsService = {
     let pData: any = null;
     try {
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Gym profile timeout')), 1500)
+        setTimeout(() => reject(new Error('Gym profile timeout')), 8000)
       );
       const queryPromise = supabase
         .from('gym_profile')

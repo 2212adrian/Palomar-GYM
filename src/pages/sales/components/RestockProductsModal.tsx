@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { logAudit } from '../../../lib/supabase/audit';
+import { CachedImg } from '../../../components/common/CachedImg';
 
 export interface RestockProductItem {
   id: string;
@@ -27,6 +28,7 @@ export interface RestockProductItem {
   low_stock_alert: number | null;
   status: 'Active' | 'Inactive';
   manufacturer_barcode?: string | null;
+  updated_at?: string | null;
 }
 
 interface StagedRestock {
@@ -40,6 +42,7 @@ interface StagedRestock {
   incoming_qty: number | '';
   supplier_note: string;
   manufacturer_barcode?: string | null;
+  updated_at?: string | null;
 }
 
 interface RestockProductsModalProps {
@@ -91,6 +94,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
       incoming_qty: '',
       supplier_note: '',
       manufacturer_barcode: p.manufacturer_barcode,
+      updated_at: p.updated_at,
     }));
   });
 
@@ -109,6 +113,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
           incoming_qty: '',
           supplier_note: '',
           manufacturer_barcode: p.manufacturer_barcode,
+          updated_at: p.updated_at,
         }))
       );
       setSearchQuery('');
@@ -225,9 +230,9 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
         });
 
         auditSummaries.push(
-          `"${item.product_name}": +${qtyAdded} (${item.current_stock} → ${newStock})${
-            finalNote ? ` [Note: ${finalNote}]` : ''
-          }`
+          `"${item.product_name}" [Stock: ${item.current_stock} -> ${newStock} (+${qtyAdded})${
+            finalNote ? `, Note: "${finalNote}"` : ''
+          }]`
         );
 
         return supabase
@@ -303,7 +308,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenStockMovements}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center justify-center cursor-pointer transition-colors shadow-xs active:scale-95"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center justify-center cursor-pointer transition-colors shadow-xs active:scale-95 shrink-0"
                 title="View stock movement history"
               >
                 <Boxes className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -313,7 +318,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer active:scale-95 border border-slate-200 dark:border-white/10 flex items-center justify-center"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer active:scale-95 border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0"
               title="Close Editor"
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -392,7 +397,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -423,8 +428,9 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
                   <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                     <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 overflow-hidden flex items-center justify-center shrink-0">
                       {item.image_url ? (
-                        <img
+                        <CachedImg
                           src={item.image_url}
+                          updatedAt={item.updated_at}
                           alt={item.product_name}
                           className="w-full h-full object-cover"
                         />
@@ -453,7 +459,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
                       type="button"
                       onClick={() => handleAdjustQty(item.id, -1)}
                       disabled={!item.incoming_qty || Number(item.incoming_qty) <= 0}
-                      className="w-7 h-7 sm:w-8.5 sm:h-8.5 rounded-lg bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 flex items-center justify-center disabled:opacity-30 cursor-pointer active:scale-95 transition-all"
+                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 flex items-center justify-center disabled:opacity-30 cursor-pointer active:scale-95 transition-all"
                       title="Decrease incoming quantity"
                     >
                       <Minus className="w-3.5 h-3.5" />
@@ -480,7 +486,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
                       type="button"
                       onClick={() => handleAdjustQty(item.id, 1)}
                       disabled={Number(item.incoming_qty || 0) >= 999}
-                      className="w-7 h-7 sm:w-8.5 sm:h-8.5 rounded-lg bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 flex items-center justify-center disabled:opacity-30 cursor-pointer active:scale-95 transition-all"
+                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 flex items-center justify-center disabled:opacity-30 cursor-pointer active:scale-95 transition-all"
                       title="Increase incoming quantity (max 999)"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -515,7 +521,7 @@ export const RestockProductsModal: React.FC<RestockProductsModalProps> = ({
             type="button"
             onClick={handleResetAll}
             disabled={totalIncomingUnits === 0 && !globalSupplierNote}
-            className="h-12 w-12 rounded-2xl border border-slate-300 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300 flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-all active:scale-95 shrink-0"
+            className="h-12 w-12 rounded-full border border-slate-300 dark:border-white/10 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300 flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-all active:scale-95 shrink-0"
             title="Reset All Inputs"
             aria-label="Reset All Inputs"
           >

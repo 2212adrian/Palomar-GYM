@@ -23,6 +23,12 @@ import {
 } from '../../../lib/supabase/memberStorage';
 import { toast } from 'react-toastify';
 import { sanitizeFilterValue } from '../../../lib/securityUtils';
+import {
+  useCachedImage,
+  invalidateCachedImage,
+  getCachedImageUrl,
+} from '../../../lib/cacheUtils';
+import { logAudit } from '../../../lib/supabase/audit';
 
 /* -------------------------------------------------------------------------- */
 /*                                   TYPES                                    */
@@ -30,6 +36,7 @@ import { sanitizeFilterValue } from '../../../lib/securityUtils';
 
 export interface MemberAvatarProps {
   src?: string | null;
+  updatedAt?: string | number | null;
   name?: string;
   className?: string;
   size?: number; // default 40
@@ -45,6 +52,7 @@ export interface MemberPhotoModalProps {
   memberName: string;
   memberId: string;
   currentImageUrl?: string | null;
+  updatedAt?: string | number | null;
   onSaveSuccess: (newUrl: string) => Promise<void> | void;
   onDeleteSuccess?: () => Promise<void> | void;
 }
@@ -78,6 +86,7 @@ const getFriendlyCameraErrorMessage = (err: any): string => {
 
 export const MemberAvatar: React.FC<MemberAvatarProps> = ({
   src,
+  updatedAt,
   name = 'Member',
   className = '',
   size = 40,
@@ -133,6 +142,7 @@ export const MemberAvatar: React.FC<MemberAvatarProps> = ({
     resolveStoragePath();
   }, [src]);
 
+  const cachedAvatarSrc = useCachedImage(resolvedUrl, updatedAt);
   const initial = (name || 'M').trim().charAt(0).toUpperCase() || 'M';
 
   const sizeStyle = size
@@ -158,9 +168,9 @@ export const MemberAvatar: React.FC<MemberAvatarProps> = ({
       } ${className}`}
       title={isEditable ? badgeTooltip : name}
     >
-      {resolvedUrl && !hasError ? (
+      {cachedAvatarSrc && !hasError ? (
         <img
-          src={resolvedUrl}
+          src={cachedAvatarSrc}
           alt={name}
           onError={() => setHasError(true)}
           className={`w-full h-full object-cover border border-(--border-color) ${roundedClassName} transition-transform duration-200 group-hover:scale-105`}
@@ -182,7 +192,7 @@ export const MemberAvatar: React.FC<MemberAvatarProps> = ({
         <div
           className={`absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white ${roundedClassName} backdrop-blur-xs`}
         >
-          <Camera className="w-5 h-5 text-white animate-pulse" />
+          <Camera className="w-5 h-5 text-white" />
           <span className="text-[8px] font-heading font-extrabold uppercase tracking-wider mt-0.5 text-white">
             Photo
           </span>
@@ -202,9 +212,11 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
   memberName,
   memberId,
   currentImageUrl,
+  updatedAt,
   onSaveSuccess,
   onDeleteSuccess,
 }) => {
+  const cachedCurrentImageUrl = useCachedImage(currentImageUrl, updatedAt);
   const [mode, setMode] = useState<ModalMode>('view');
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [selectedCameraIndex, setSelectedCameraIndex] = useState<number>(0);
@@ -372,9 +384,13 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
     setIsSaving(true);
 
     try {
+      if (currentImageUrl) {
+        await invalidateCachedImage(currentImageUrl);
+      }
       await deleteMemberAvatarFromBucket(memberId, currentImageUrl);
       const publicUrl = await uploadMemberAvatar(memberId, previewResult.blob);
       const safeMemberId = sanitizeFilterValue(memberId);
+      const nowIso = new Date().toISOString();
 
       if (safeMemberId) {
         await supabase
@@ -382,12 +398,18 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
           .update({
             avatar_url: publicUrl,
             image_url: publicUrl,
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
           })
           .or(`member_id.eq.${safeMemberId},id.eq.${safeMemberId}`);
       }
 
+      getCachedImageUrl(publicUrl, nowIso).catch(() => {});
       await onSaveSuccess(publicUrl);
+      logAudit(
+        'MEMBER_UPDATED',
+        `Updated profile photo for member #${memberId}: Profile Photo: "${currentImageUrl ? 'Existing Photo' : 'None'}" -> "Updated Photo"`,
+        memberId
+      ).catch(() => {});
       toast.success('Member photo updated successfully.');
       setMode('view');
       onClose();
@@ -403,6 +425,7 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
     setIsDeleting(true);
 
     try {
+      await invalidateCachedImage(currentImageUrl);
       await deleteMemberAvatarFromBucket(memberId, currentImageUrl);
       const safeMemberId = sanitizeFilterValue(memberId);
 
@@ -423,6 +446,11 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
         await onSaveSuccess('');
       }
 
+      logAudit(
+        'MEMBER_UPDATED',
+        `Removed profile photo for member #${memberId}: Profile Photo: "Existing Photo" -> "Removed"`,
+        memberId
+      ).catch(() => {});
       toast.success('Photo removed successfully.');
       setConfirmDelete(false);
       setMode('camera');
@@ -480,9 +508,9 @@ export const MemberPhotoModal: React.FC<MemberPhotoModalProps> = ({
         {mode === 'view' && (
           <div className="space-y-3 animate-fade-in text-center">
             <div className="relative w-48 h-48 sm:w-56 sm:h-56 mx-auto rounded-3xl overflow-hidden border-2 border-(--border-color) shadow-xl bg-black flex items-center justify-center">
-              {currentImageUrl ? (
+              {cachedCurrentImageUrl ? (
                 <img
-                  src={currentImageUrl}
+                  src={cachedCurrentImageUrl}
                   alt={memberName}
                   className="w-full h-full object-cover"
                 />

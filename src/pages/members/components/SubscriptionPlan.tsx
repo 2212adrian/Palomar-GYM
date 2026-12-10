@@ -2330,7 +2330,7 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
             <button
               type="button"
               onClick={handleModalClose}
-              className="w-8 h-8 rounded-xl bg-(--bg-input) hover:bg-(--bg-card) text-(--color-text)/60 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full bg-(--bg-input) hover:bg-(--bg-card) text-(--color-text)/60 hover:text-(--color-text) border border-(--border-color) flex items-center justify-center transition-colors cursor-pointer shrink-0"
               title="Close modal"
             >
               <X className="w-4 h-4" />
@@ -2567,7 +2567,7 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setMemberSearchQuery('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-(--color-text)/40 hover:text-(--color-text) cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 aspect-square p-0 flex items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-(--color-text)/40 hover:text-(--color-text) cursor-pointer shrink-0 transition-colors"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -4994,7 +4994,7 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
               <button
                 type="button"
                 onClick={() => setShowRegQrModal(false)}
-                className="absolute top-4 right-4 w-8 h-8 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                 aria-label="Close QR modal"
               >
                 <X className="w-4 h-4" />

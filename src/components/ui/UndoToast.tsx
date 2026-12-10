@@ -274,7 +274,7 @@ const [mounted, setMounted] = useState(false);
                 type="button"
                 disabled={isProcessing}
                 onClick={handleConfirmAll}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none"
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none"
                 title="Dismiss and delete all immediately"
               >
                 <X className="w-4 h-4" />
@@ -344,7 +344,7 @@ const [mounted, setMounted] = useState(false);
                               type="button"
                               disabled={isProcessing || processingItemIds.includes(item.id)}
                               onClick={() => handleConfirmItem(item.id)}
-                              className="p-1 rounded-lg text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none"
+                              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none"
                               title="Delete this item now"
                             >
                               <X className="w-3.5 h-3.5" />

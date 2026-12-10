@@ -596,7 +596,7 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
           stopAllCameraTracks();
           onClose();
         }}
-        className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer z-50"
+        className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer z-50"
         aria-label="Close Dialog"
       >
         <X className="w-5 h-5" />
@@ -644,7 +644,7 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                   <button
                     type="button"
                     onClick={() => setSearchTerm('')}
-                    className="absolute right-11 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-200 dark:hover:bg-zinc-800 rounded-full text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer"
+                    className="absolute right-11 top-1/2 -translate-y-1/2 w-6 h-6 aspect-square p-0 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-zinc-800 rounded-full text-slate-400 hover:text-(--color-text) transition-colors cursor-pointer shrink-0"
                     title="Clear search"
                   >
                     <X className="w-4 h-4" />
@@ -655,9 +655,9 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                   type="button"
                   onClick={handleStartScan}
                   disabled={isSubmitting}
-                  className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all cursor-pointer flex items-center justify-center ${
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 aspect-square p-0 shrink-0 rounded-full transition-all cursor-pointer flex items-center justify-center ${
                     showLiveScanner
-                      ? 'bg-blue-600 text-white shadow-lg ring-2 ring-blue-500/50 animate-pulse'
+                      ? 'bg-blue-600 text-white shadow-lg ring-2 ring-blue-500/50'
                       : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
                   }`}
                   title="Scan Barcode / QR Code"
@@ -721,7 +721,7 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                         setShowLiveScanner(false);
                         stopAllCameraTracks();
                       }}
-                      className="text-xs text-slate-400 hover:text-white p-1 rounded cursor-pointer"
+                      className="w-7 h-7 flex items-center justify-center text-xs text-slate-400 hover:text-white hover:bg-white/10 rounded-full cursor-pointer transition-colors"
                     >
                       <X className="w-4 h-4" />
                     </button>

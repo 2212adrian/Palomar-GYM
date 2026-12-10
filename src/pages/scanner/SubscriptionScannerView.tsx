@@ -23,6 +23,7 @@ import { Button } from '../../components/ui/Button';
 import { parseScannedMemberCode } from './scannerService';
 import { supabase } from '../../lib/supabase/client';
 import { sanitizeFilterValue } from '../../lib/securityUtils';
+import { CachedImg } from '../../components/common/CachedImg';
 
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
@@ -51,6 +52,7 @@ interface SubscriptionData {
   memberId: string;
   fullName: string;
   avatarUrl?: string | null;
+  updatedAt?: string | null;
   status:
     'Active' | 'Expires Soon' | 'Expired' | 'No Subscription' | 'Suspended';
   planName: string;
@@ -231,6 +233,7 @@ export const SubscriptionScannerView: React.FC<
             memberId: member.member_id,
             fullName: member.full_name,
             avatarUrl: member.avatar_url || null,
+            updatedAt: member.updated_at || member.created_at || null,
             status: calculatedStatus,
             planName,
             startDate: startDateStr,
@@ -264,7 +267,7 @@ export const SubscriptionScannerView: React.FC<
       <button
         type="button"
         onClick={onClearScan}
-        className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+        className="absolute top-3.5 right-3.5 w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
       >
         <X className="w-5 h-5" />
       </button>
@@ -283,8 +286,9 @@ export const SubscriptionScannerView: React.FC<
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white overflow-hidden flex items-center justify-center font-black text-lg shrink-0 border border-blue-500/40 shadow-xs">
                   {subData.avatarUrl ? (
-                    <img
+                    <CachedImg
                       src={subData.avatarUrl}
+                      updatedAt={subData.updatedAt}
                       alt={subData.fullName}
                       className="w-full h-full object-cover"
                     />

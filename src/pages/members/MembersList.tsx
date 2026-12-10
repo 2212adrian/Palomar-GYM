@@ -35,7 +35,13 @@ import {
   CheckSquare,
   Zap,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useTransform,
+  animate,
+} from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
 
@@ -82,6 +88,7 @@ import {
 import { ManualCardTemplateModal } from './components/ManualCardTemplateModal';
 import { MemberCardPrintModal } from './components/MemberCardPrintModal';
 import { MemberAvatar } from './components/MemberAvatar';
+import { prefetchImagesWithMeta } from '../../lib/cacheUtils';
 import { toast } from 'react-toastify';
 
 interface MembersListProps {
@@ -119,6 +126,152 @@ type FilterChip =
   | 'minor'
   | 'suspended';
 
+interface MobileActionSheetPanelProps {
+  onClose: () => void;
+  children: React.ReactNode;
+}
+
+const MobileActionSheetPanel: React.FC<MobileActionSheetPanelProps> = ({
+  onClose,
+  children,
+}) => {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const sheetY = useMotionValue(360);
+  const backdropOpacity = useTransform(sheetY, [0, 320], [1, 0]);
+  const isDraggingRef = useRef(false);
+  const isDismissingRef = useRef(false);
+  const pointerStartYRef = useRef(0);
+  const lastYRef = useRef(0);
+  const lastTimeRef = useRef(0);
+  const velocityYRef = useRef(0);
+
+  useEffect(() => {
+    sheetY.set(360);
+    const controls = animate(sheetY, 0, {
+      type: 'spring',
+      damping: 32,
+      stiffness: 360,
+      mass: 0.85,
+    });
+    return () => controls.stop();
+  }, [sheetY]);
+
+  const dismissSheet = useCallback(() => {
+    if (isDismissingRef.current) return;
+    isDismissingRef.current = true;
+    const panelHeight = panelRef.current?.offsetHeight || 420;
+    animate(sheetY, panelHeight + 48, {
+      duration: 0.2,
+      ease: [0.32, 0.72, 0, 1],
+    }).then(() => {
+      onClose();
+    });
+  }, [onClose, sheetY]);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || isDismissingRef.current) return;
+    const target = e.target as HTMLElement;
+    if (
+      target.closest('button') ||
+      target.closest('input') ||
+      target.closest('select') ||
+      target.closest('a')
+    ) {
+      return;
+    }
+
+    const panel = panelRef.current;
+    const isHandle = Boolean(target.closest('[data-sheet-handle="true"]'));
+    if (!isHandle && panel && panel.scrollTop > 2) {
+      return;
+    }
+
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {}
+
+    sheetY.stop();
+    isDraggingRef.current = true;
+    pointerStartYRef.current = e.clientY;
+    lastYRef.current = e.clientY;
+    lastTimeRef.current = performance.now();
+    velocityYRef.current = 0;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDraggingRef.current || isDismissingRef.current) return;
+    const deltaY = e.clientY - pointerStartYRef.current;
+    if (deltaY < 0) {
+      sheetY.set(0);
+      return;
+    }
+
+    const now = performance.now();
+    const dt = Math.max(8, now - lastTimeRef.current);
+    velocityYRef.current = ((e.clientY - lastYRef.current) / dt) * 1000;
+    lastYRef.current = e.clientY;
+    lastTimeRef.current = now;
+
+    sheetY.set(deltaY);
+  };
+
+  const finishDrag = (e: React.PointerEvent) => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {}
+
+    if (isDismissingRef.current) return;
+
+    const currentY = sheetY.get();
+    const panelHeight = panelRef.current?.offsetHeight || 360;
+    const shouldDismiss =
+      currentY >= 48 ||
+      currentY >= panelHeight * 0.2 ||
+      velocityYRef.current > 240;
+
+    if (shouldDismiss) {
+      dismissSheet();
+    } else {
+      animate(sheetY, 0, {
+        type: 'spring',
+        damping: 32,
+        stiffness: 380,
+        mass: 0.8,
+      });
+    }
+  };
+
+  return (
+    <div className="md:hidden fixed inset-0 z-[300]">
+      <motion.div
+        style={{ opacity: backdropOpacity }}
+        onClick={dismissSheet}
+        className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+      />
+      <motion.div
+        ref={panelRef}
+        style={{ y: sheetY }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        className="fixed bottom-0 left-0 right-0 z-[310] bg-(--bg-card) border-t border-(--border-color) rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto overscroll-contain select-none"
+      >
+        <div
+          data-sheet-handle="true"
+          className="py-1 -mt-2 mb-0.5 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+        >
+          <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-zinc-700" />
+        </div>
+        {children}
+      </motion.div>
+    </div>
+  );
+};
+
 export const MembersList: React.FC<MembersListProps> = ({
   hideHeaderActions = false,
 }) => {
@@ -128,6 +281,7 @@ export const MembersList: React.FC<MembersListProps> = ({
   const { isBatterySaver } = useBatterySaver();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hasTriggeredRenewRef = useRef<boolean>(false);
+  const fetchRequestIdRef = useRef<number>(0);
 
   const { isSessionOpen } = useCashSessionStore();
   const { user, profile } = useAuthStore();
@@ -159,6 +313,10 @@ export const MembersList: React.FC<MembersListProps> = ({
     'Directory'
   );
   const [members, setMembers] = useState<Member[]>([]);
+  const membersRef = useRef<Member[]>([]);
+  useEffect(() => {
+    membersRef.current = members;
+  }, [members]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [cards, setCards] = useState<MemberCard[]>([]);
   const [settings, setSettings] =
@@ -344,6 +502,8 @@ export const MembersList: React.FC<MembersListProps> = ({
 
   const fetchMembers = useCallback(async (silent = false) => {
     const cacheKey = 'members_sanitized_cache';
+    const requestId = ++fetchRequestIdRef.current;
+    let hasVisibleCache = membersRef.current.length > 0;
 
     if (!silent) {
       const cached =
@@ -357,6 +517,7 @@ export const MembersList: React.FC<MembersListProps> = ({
               ? parsed.members
               : [];
           if (memList.length > 0) {
+            hasVisibleCache = true;
             setMembers(memList);
             if (Array.isArray(parsed?.subscriptions))
               setSubscriptions(parsed.subscriptions);
@@ -370,21 +531,33 @@ export const MembersList: React.FC<MembersListProps> = ({
       }
     }
 
-    if (
-      !silent &&
-      !sessionStorage.getItem(cacheKey) &&
-      !localStorage.getItem(cacheKey)
-    ) {
+    if (!silent && !hasVisibleCache) {
       setLoading(true);
     }
+
     try {
-      const [membersData, subsData, cardsData, settingsData] =
+      const [membersRes, subsData, cardsData, settingsData] =
         await Promise.all([
-          memberService.getAll(),
+          memberService.getAllResult(),
           subscriptionService.getAll(),
           cardService.getAll(),
           settingsService.load().catch(() => getSynchronousInitialSettings()),
         ]);
+
+      if (requestId !== fetchRequestIdRef.current) {
+        return;
+      }
+
+      const membersData = membersRes.data;
+
+      // Never wipe non-empty displayed records when a transient fetch fails/times out
+      if (
+        !membersRes.fromRemote &&
+        membersData.length === 0 &&
+        membersRef.current.length > 0
+      ) {
+        return;
+      }
 
       const newPayload = {
         members: membersData,
@@ -393,24 +566,38 @@ export const MembersList: React.FC<MembersListProps> = ({
         settings: settingsData || getSynchronousInitialSettings(),
       };
 
-      const cachedRaw =
-        sessionStorage.getItem(cacheKey) || localStorage.getItem(cacheKey);
-      if (cachedRaw !== JSON.stringify(newPayload)) {
-        setMembers(membersData);
-        setSubscriptions(subsData);
-        setCards(cardsData);
-        if (settingsData) setSettings(settingsData);
+      setMembers(membersData);
+      setSubscriptions(subsData);
+      setCards(cardsData);
+      if (settingsData) setSettings(settingsData);
+
+      if (membersData.length > 0) {
+        prefetchImagesWithMeta(
+          membersData.map((m) => ({
+            url: m.image_url || m.avatar_url,
+            updatedAt: m.updated_at || m.created_at,
+          }))
+        ).catch(() => {});
+      }
+
+      if (membersRes.fromRemote || membersData.length > 0) {
         const payloadStr = JSON.stringify(newPayload);
-        sessionStorage.setItem(cacheKey, payloadStr);
-        try {
-          localStorage.setItem(cacheKey, payloadStr);
-        } catch {
-          // quota or private mode fallback
+        const cachedRaw =
+          sessionStorage.getItem(cacheKey) || localStorage.getItem(cacheKey);
+        if (cachedRaw !== payloadStr) {
+          sessionStorage.setItem(cacheKey, payloadStr);
+          try {
+            localStorage.setItem(cacheKey, payloadStr);
+          } catch {
+            // quota or private mode fallback
+          }
         }
       }
     } catch (err: any) {
+      if (requestId !== fetchRequestIdRef.current) {
+        return;
+      }
       console.error('Error fetching members data:', err);
-      // Attempt to load from persistent offline cache
       const offlineCached =
         localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
       if (offlineCached) {
@@ -435,11 +622,13 @@ export const MembersList: React.FC<MembersListProps> = ({
         } catch {
           toast.error(err.message || 'Failed to load member records');
         }
-      } else {
+      } else if (membersRef.current.length === 0) {
         toast.error(err.message || 'Failed to load member records');
       }
     } finally {
-      if (!silent) setLoading(false);
+      if (requestId === fetchRequestIdRef.current && !silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -461,17 +650,7 @@ export const MembersList: React.FC<MembersListProps> = ({
   }, [activeTab, location.pathname]);
 
   useEffect(() => {
-    const cacheKey = 'members_sanitized_cache';
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const purgeCache = () => {
-      sessionStorage.removeItem(cacheKey);
-      try {
-        localStorage.removeItem(cacheKey);
-      } catch {
-        // ignore
-      }
-    };
 
     const invalidateAndRefresh = () => {
       if (isBatterySaver && document.hidden) return;
@@ -479,10 +658,10 @@ export const MembersList: React.FC<MembersListProps> = ({
       debounceTimer = setTimeout(
         () => {
           debounceTimer = null;
-          purgeCache();
+          // Refresh silently and replace cache atomically upon success instead of pre-purging
           fetchMembers(true);
         },
-        isBatterySaver ? 10000 : 1500
+        isBatterySaver ? 10000 : 1200
       );
     };
 
@@ -534,8 +713,6 @@ export const MembersList: React.FC<MembersListProps> = ({
       const customEvent = e as CustomEvent<{ deletedId?: string }>;
       const deletedId = customEvent?.detail?.deletedId;
 
-      purgeCache();
-
       if (deletedId) {
         setMembers((prev) =>
           prev.filter((m) => m.id !== deletedId && m.member_id !== deletedId)
@@ -559,6 +736,13 @@ export const MembersList: React.FC<MembersListProps> = ({
   useEffect(() => {
     fetchMembers();
   }, [fetchMembers, activeTab]);
+
+  // If initial mount raced with auth hydration and returned empty, retry once user session settles
+  useEffect(() => {
+    if (user?.id && !loading && members.length === 0) {
+      fetchMembers(false);
+    }
+  }, [user?.id, loading, members.length, fetchMembers]);
 
   useEffect(() => {
     if (isPlansPath) {
@@ -1281,6 +1465,7 @@ const chipCounts = useMemo(() => {
           <div className="flex items-center gap-2.5 py-0.5 text-left">
             <MemberAvatar
               src={item.image_url || item.avatar_url}
+              updatedAt={item.updated_at || item.created_at}
               name={item.full_name}
               size={38}
               roundedClassName="rounded-xl"
@@ -1521,7 +1706,7 @@ const chipCounts = useMemo(() => {
                     openActionMenuId === item.id ? null : item.id
                   );
                 }}
-                className="p-1.5 rounded-lg border border-(--border-color) bg-(--bg-page) text-slate-400 hover:text-(--color-text) cursor-pointer transition-colors shadow-xs"
+                className="w-8 h-8 rounded-full border border-(--border-color) bg-(--bg-page) text-slate-400 hover:text-(--color-text) flex items-center justify-center cursor-pointer transition-colors shadow-xs shrink-0"
                 title="More Options"
               >
                 <MoreVertical className="w-3.5 h-3.5" />
@@ -1841,7 +2026,7 @@ const chipCounts = useMemo(() => {
                         <button
                           type="button"
                           onClick={() => setSearchQuery('')}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-(--color-text) cursor-pointer"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-(--color-text) hover:bg-slate-200/60 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
                           title="Clear search query"
                         >
                           <X className="w-4 h-4" />
@@ -2086,32 +2271,31 @@ const chipCounts = useMemo(() => {
                             Clear Filters
                           </button>
                         )}
-                        {!hasAttemptedEmptyRefresh && (
-                          <button
-                            type="button"
-                            disabled={isRefreshingEmpty}
-                            onClick={async () => {
-                              setIsRefreshingEmpty(true);
-                              try {
-                                sessionStorage.removeItem(
-                                  'members_sanitized_cache'
-                                );
-                                await fetchMembers(false);
-                              } finally {
-                                setHasAttemptedEmptyRefresh(true);
-                                setIsRefreshingEmpty(false);
-                              }
-                            }}
-                            className="px-4 py-1.5 bg-(--bg-input) hover:bg-slate-200/70 dark:hover:bg-zinc-800 text-(--color-text) rounded-xl font-heading text-[10px] font-bold uppercase tracking-wider cursor-pointer border border-(--border-color) transition-all inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-                          >
-                            <RefreshCw
-                              className={`w-3.5 h-3.5 ${isRefreshingEmpty ? 'animate-spin' : ''}`}
-                            />
-                            <span>
-                              {isRefreshingEmpty ? 'Refreshing...' : 'Refresh'}
-                            </span>
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          disabled={isRefreshingEmpty}
+                          onClick={async () => {
+                            setIsRefreshingEmpty(true);
+                            try {
+                              await fetchMembers(false);
+                            } finally {
+                              setHasAttemptedEmptyRefresh(true);
+                              setIsRefreshingEmpty(false);
+                            }
+                          }}
+                          className="px-4 py-1.5 bg-(--bg-input) hover:bg-slate-200/70 dark:hover:bg-zinc-800 text-(--color-text) rounded-xl font-heading text-[10px] font-bold uppercase tracking-wider cursor-pointer border border-(--border-color) transition-all inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${isRefreshingEmpty ? 'animate-spin' : ''}`}
+                          />
+                          <span>
+                            {isRefreshingEmpty
+                              ? 'Refreshing...'
+                              : hasAttemptedEmptyRefresh
+                                ? 'Retry Fetch'
+                                : 'Refresh'}
+                          </span>
+                        </button>
                       </div>
                     </div>
                   ) : (
@@ -2204,32 +2388,31 @@ const chipCounts = useMemo(() => {
                             Clear Filters
                           </button>
                         )}
-                        {!hasAttemptedEmptyRefresh && (
-                          <button
-                            type="button"
-                            disabled={isRefreshingEmpty}
-                            onClick={async () => {
-                              setIsRefreshingEmpty(true);
-                              try {
-                                sessionStorage.removeItem(
-                                  'members_sanitized_cache'
-                                );
-                                await fetchMembers(false);
-                              } finally {
-                                setHasAttemptedEmptyRefresh(true);
-                                setIsRefreshingEmpty(false);
-                              }
-                            }}
-                            className="px-3.5 py-1.5 bg-(--bg-input) hover:bg-slate-200/70 dark:hover:bg-zinc-800 text-(--color-text) rounded-xl font-heading text-[10px] font-bold uppercase tracking-wider cursor-pointer border border-(--border-color) transition-all inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-                          >
-                            <RefreshCw
-                              className={`w-3.5 h-3.5 ${isRefreshingEmpty ? 'animate-spin' : ''}`}
-                            />
-                            <span>
-                              {isRefreshingEmpty ? 'Refreshing...' : 'Refresh'}
-                            </span>
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          disabled={isRefreshingEmpty}
+                          onClick={async () => {
+                            setIsRefreshingEmpty(true);
+                            try {
+                              await fetchMembers(false);
+                            } finally {
+                              setHasAttemptedEmptyRefresh(true);
+                              setIsRefreshingEmpty(false);
+                            }
+                          }}
+                          className="px-3.5 py-1.5 bg-(--bg-input) hover:bg-slate-200/70 dark:hover:bg-zinc-800 text-(--color-text) rounded-xl font-heading text-[10px] font-bold uppercase tracking-wider cursor-pointer border border-(--border-color) transition-all inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${isRefreshingEmpty ? 'animate-spin' : ''}`}
+                          />
+                          <span>
+                            {isRefreshingEmpty
+                              ? 'Refreshing...'
+                              : hasAttemptedEmptyRefresh
+                                ? 'Retry Fetch'
+                                : 'Refresh'}
+                          </span>
+                        </button>
                       </div>
                     </div>
                   ) : (
@@ -2316,6 +2499,7 @@ const chipCounts = useMemo(() => {
                                 <div className="relative shrink-0 w-11 h-11 rounded-xl overflow-hidden select-none border border-(--border-color)">
                                   <MemberAvatar
                                     src={member.image_url || member.avatar_url}
+                                    updatedAt={member.updated_at || member.created_at}
                                     name={member.full_name}
                                     size={44}
                                     roundedClassName="rounded-xl"
@@ -2604,7 +2788,7 @@ const chipCounts = useMemo(() => {
               <button
                 type="button"
                 onClick={resetActionState}
-                className="p-2 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center cursor-pointer transition-colors shrink-0"
                 title="Clear selection"
               >
                 <X className="w-4 h-4" />
@@ -2728,7 +2912,7 @@ const chipCounts = useMemo(() => {
                         onClick={() =>
                           setMobileActionSheetMember(singleSelectedMember)
                         }
-                        className="w-9 h-9 bg-(--bg-page) text-slate-400 border border-(--border-color) rounded-xl flex items-center justify-center hover:text-(--color-text) active:scale-95 cursor-pointer transition-colors shrink-0"
+                        className="w-9 h-9 bg-(--bg-page) text-slate-400 border border-(--border-color) rounded-full flex items-center justify-center hover:text-(--color-text) active:scale-95 cursor-pointer transition-colors shrink-0"
                         title="More Options"
                       >
                         <MoreVertical className="w-4 h-4" />
@@ -2781,7 +2965,7 @@ const chipCounts = useMemo(() => {
                   <button
                     type="button"
                     onClick={resetActionState}
-                    className="w-8 h-8 rounded-xl text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer flex items-center justify-center transition-colors active:scale-95 shrink-0"
+                    className="w-8 h-8 rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer flex items-center justify-center transition-colors active:scale-95 shrink-0"
                     title="Clear selection"
                   >
                     <X className="w-4 h-4" />
@@ -2835,7 +3019,7 @@ const chipCounts = useMemo(() => {
                     }
                     setIsRecycleOpen(true);
                   }}
-                  className={`w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center transition-colors ${
+                  className={`w-9 h-9 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center transition-colors shrink-0 ${
                     isOffline
                       ? 'opacity-40 cursor-not-allowed'
                       : 'hover:bg-amber-500/20 cursor-pointer active:scale-95'
@@ -2853,7 +3037,7 @@ const chipCounts = useMemo(() => {
               <button
                 type="button"
                 onClick={handleOpenPrintModal}
-                className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 border border-blue-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                className="w-9 h-9 rounded-full bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 border border-blue-500/20 flex items-center justify-center cursor-pointer transition-colors active:scale-95 shrink-0"
                 title="Print Cards"
               >
                 <Printer className="w-4 h-4" />
@@ -2877,41 +3061,13 @@ const chipCounts = useMemo(() => {
           document.body
         )}
 
-{/* 4. MOBILE SLIDE-UP ACTION SHEET (PULLABLE DRAGGABLE WITH 2 BUTTONS PER ROW) */}
-      {createPortal(
-        <AnimatePresence>
-          {mobileActionSheetMember && (
-            <motion.div
-              key="mobile-action-sheet-portal"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="md:hidden fixed inset-0 z-[300]"
-            >
-              <div
-                onClick={() => setMobileActionSheetMember(null)}
-                className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-              />
-              <motion.div
-                key="mobile-action-sheet-panel"
-                drag="y"
-                dragConstraints={{ top: 0 }}
-                dragElastic={{ top: 0, bottom: 0.6 }}
-                onDragEnd={(_, info) => {
-                  if (info.offset.y > 80 || info.velocity.y > 400) {
-                    setMobileActionSheetMember(null);
-                  }
-                }}
-                initial={{ y: '100%' }}
-                animate={{ y: 0 }}
-                exit={{ y: '100%' }}
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                className="fixed bottom-0 left-0 right-0 z-[310] bg-(--bg-card) border-t border-(--border-color) rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto touch-pan-y select-none"
-              >
-                {/* Pullable Top Drag Handle */}
-                <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto shrink-0 cursor-grab active:cursor-grabbing mb-1" />
-
-                <div className="flex items-center gap-3 border-b border-(--border-color) pb-4">
+      {/* 4. MOBILE SLIDE-UP ACTION SHEET (SMOOTH POINTER-TRACKED WITH 2 BUTTONS PER ROW) */}
+      {mobileActionSheetMember &&
+        createPortal(
+          <MobileActionSheetPanel
+            onClose={() => setMobileActionSheetMember(null)}
+          >
+            <div className="flex items-center gap-3 border-b border-(--border-color) pb-4">
                   <div className="w-11 h-11 rounded-2xl bg-(--color-primary) text-white flex items-center justify-center font-heading text-sm font-black shrink-0">
                     {(mobileActionSheetMember.full_name || 'M')[0]}
                   </div>
@@ -3063,12 +3219,9 @@ const chipCounts = useMemo(() => {
                     <span>View Profile</span>
                   </button>
                 </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
+          </MobileActionSheetPanel>,
+          document.body
+        )}
 
       {/* MODALS */}
       {isWizardOpen && (
@@ -3229,6 +3382,7 @@ const chipCounts = useMemo(() => {
                       <div className="flex items-center gap-2.5 min-w-0">
                         <MemberAvatar
                           src={m.image_url || m.avatar_url}
+                          updatedAt={m.updated_at || m.created_at}
                           name={m.full_name}
                           size={32}
                           roundedClassName="rounded-lg"

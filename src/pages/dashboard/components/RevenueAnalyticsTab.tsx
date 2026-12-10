@@ -341,18 +341,18 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
             ========================================================= */}
         {activeTab === 'combined' && (
           <div className="space-y-5">
-            {/* Overall Revenue Summary Header with Direct Report & Print Actions */}
+            {/* Summary & Reports Header with Direct Report & Print Actions */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80">
               <div>
                 <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white uppercase tracking-tight font-heading">
-                  Overall Revenue Summary
+                  Summary &amp; Reports
                 </h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Combined gross earnings across Retail POS and Gym Logbook for{' '}
                   <span className="font-semibold text-slate-700 dark:text-slate-300">
                     {rangeLabel.toLowerCase()}
                   </span>
-                  .
+                  . Print or export financial, audit, and BIR tax reports using the report actions here.
                 </p>
               </div>
 

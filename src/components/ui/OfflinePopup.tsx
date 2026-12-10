@@ -222,16 +222,16 @@ export const OfflinePopup: React.FC = () => {
           </div>
         )}
 
-        {/* Offline Pulsing Indicator */}
+        {/* Offline Status Indicator */}
         {!isRestored && (
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 animate-pulse" />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600" />
         )}
 
         {/* Dismiss 'X' Button */}
         <button
           type="button"
           onClick={triggerClose}
-          className={`absolute top-2.5 right-2.5 p-1.5 rounded-lg transition-colors cursor-pointer ${
+          className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
             isRestored
               ? 'text-white/70 hover:text-white hover:bg-white/10'
               : 'text-slate-400 dark:text-slate-400 hover:text-[#0b1a30] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10'
@@ -275,7 +275,7 @@ export const OfflinePopup: React.FC = () => {
           ) : (
             <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">
               <svg
-                className="w-5 h-5 animate-pulse"
+                className="w-5 h-5"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
