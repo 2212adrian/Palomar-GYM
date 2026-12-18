@@ -2519,12 +2519,12 @@ export const Login: React.FC = () => {
           >
             {/* LEFT COLUMN / LOGIN (SWEEPS AND EXPANDS OVER THE CAROUSEL) */}
             <div
-              className={`auth-left h-full flex flex-col items-center justify-center relative px-5 mr-5 sm:px-0 transition-all duration-[1200ms] ease-[cubic-bezier(0.77,0,0.175,1)] will-change-transform ${
+              className={`auth-left h-full flex flex-col items-center justify-center relative px-5 sm:px-0 transition-all duration-[1200ms] ease-[cubic-bezier(0.77,0,0.175,1)] will-change-transform ${
                 isLoggingIn
                   ? 'w-full flex-1 z-30'
                   : isFlipped
-                    ? 'opacity-0 pointer-events-none'
-                    : 'opacity-100 pointer-events-auto'
+                    ? 'opacity-0 pointer-events-none z-0'
+                    : 'opacity-100 pointer-events-auto z-20'
               }`}
               style={{
                 transformStyle: 'flat',
@@ -2701,7 +2701,7 @@ export const Login: React.FC = () => {
 
             {/* RECOVERY VIEW */}
             <div
-              className={`absolute top-0 left-0 lg:left-auto lg:right-0 h-full w-full lg:w-[42vw] flex flex-col items-center justify-center shrink-0 px-5 transition-all duration-700 ease-out ${
+              className={`auth-recovery absolute top-0 left-0 lg:left-auto lg:right-0 h-full w-full lg:w-[43vw] flex flex-col items-center justify-center shrink-0 px-5 sm:px-0 transition-all duration-[1200ms] ease-[cubic-bezier(0.77,0,0.175,1)] will-change-transform ${
                 isFlipped && !isLoggingIn
                   ? 'pointer-events-auto opacity-100 z-20'
                   : 'pointer-events-none opacity-0 z-0'
@@ -2713,10 +2713,16 @@ export const Login: React.FC = () => {
                   : 'translateX(100%) scale(0.95)',
               }}
             >
-              <div className="absolute top-0 left-0 w-full h-full rotate-0 inset-0 z-0 pointer-events-none opacity-[0.18] dark:opacity-[0.1] dark:invert transition-opacity duration-300 sm:-top-14 sm:left-4 sm:w-[110%] sm:h-[110%] sm:-rotate-7" />
+              <div className="absolute top-0 left-0 w-full h-full rotate-0 inset-0 z-0 pointer-events-none opacity-[0.12] dark:opacity-[0.08] dark:invert sm:-top-20 sm:-left-12 sm:w-[110%] sm:h-[120%] sm:rotate-7" />
 
               {!isMobile ? (
-                <div className="w-[420px] max-w-full relative z-10">
+                <div
+                  className={`w-[420px] max-w-full relative z-10 transition-all duration-700 ease-out ${
+                    isLoggingIn
+                      ? 'opacity-0 scale-95 pointer-events-none'
+                      : 'opacity-100 scale-100'
+                  }`}
+                >
                   <Card
                     isLoggingIn={isLoggingIn}
                     className="w-full h-auto shadow-2xl border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#12151c]/90 backdrop-blur-2xl rounded-4xl relative z-10 overflow-hidden"
@@ -2726,7 +2732,13 @@ export const Login: React.FC = () => {
                   </Card>
                 </div>
               ) : (
-                <div className="w-full max-w-md mx-auto relative z-10 py-6 my-auto max-h-screen overflow-y-auto overflow-x-hidden scrollbar-none">
+                <div
+                  className={`w-full max-w-md mx-auto relative z-10 py-6 my-auto max-h-screen overflow-y-auto overflow-x-hidden scrollbar-none transition-all duration-700 ease-out ${
+                    isLoggingIn
+                      ? 'opacity-0 scale-95 pointer-events-none'
+                      : 'opacity-100 scale-100'
+                  }`}
+                >
                   {renderRecoveryForm()}
                 </div>
               )}

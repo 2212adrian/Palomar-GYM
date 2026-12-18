@@ -24,7 +24,6 @@ import {
   CheckCircle2,
   XCircle,
   Image as ImageIcon,
-  FileArchive,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { Member, Subscription, MemberCard } from '../../../types/members';
@@ -174,7 +173,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
   const [showUnpaidConfirmModal, setShowUnpaidConfirmModal] =
     useState<boolean>(false);
   const [pendingAction, setPendingAction] = useState<
-    'print' | 'download' | 'jpeg_single' | 'jpeg_zip' | null
+    'print' | 'download' | 'jpeg' | null
   >(null);
 
   // Unpaid members are locked unless allowUnpaidPrinting is checked
@@ -213,7 +212,6 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
   const [activeMobileTab, setActiveMobileTab] = useState<
     'configure' | 'preview'
   >('configure');
-  const [jpegScope, setJpegScope] = useState<'cards' | 'sheets'>('cards');
   const previewViewportRef = useRef<HTMLDivElement>(null);
   const [previewFitScale, setPreviewFitScale] = useState<number>(1);
 
@@ -809,13 +807,14 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
     return { pdfBytes, fileName };
   };
 
-  const handleExportJpeg = async (mode: 'individual' | 'zip') => {
+  const handleExportJpeg = async () => {
     setIsGeneratingPdf(true);
     const dateStr = new Date().toISOString().split('T')[0];
+    const isMultiFile = effectiveCardsList.length > 1;
     toast.info(
-      mode === 'zip'
+      isMultiFile
         ? 'Packaging member card .jpeg files into .zip archive...'
-        : 'Rendering member card .jpeg image(s)...'
+        : 'Rendering member card .jpeg image...'
     );
 
     try {
@@ -826,95 +825,45 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
       const scale = 300 / 25.4;
       const files: Array<{ name: string; bytes: Uint8Array }> = [];
 
-      if (jpegScope === 'cards') {
-        const cardW = Math.round(template.cardWidthMm * scale);
-        const cardH = Math.round(template.cardHeightMm * scale);
-        const padPx = Math.round(3 * scale);
+      const cardW = Math.round(template.cardWidthMm * scale);
+      const cardH = Math.round(template.cardHeightMm * scale);
+      const padPx = Math.round(3 * scale);
 
-        for (let idx = 0; idx < effectiveCardsList.length; idx++) {
-          const m = effectiveCardsList[idx];
-          const canvas = document.createElement('canvas');
-          canvas.width = cardW + padPx * 2;
-          canvas.height = cardH + padPx * 2;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) continue;
+      for (let idx = 0; idx < effectiveCardsList.length; idx++) {
+        const m = effectiveCardsList[idx];
+        const canvas = document.createElement('canvas');
+        canvas.width = cardW + padPx * 2;
+        canvas.height = cardH + padPx * 2;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
 
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-          await drawMemberCardOnCanvas(
-            ctx,
-            m,
-            padPx,
-            padPx,
-            cardW,
-            cardH,
-            scale,
-            cardTemplateImgObj
-          );
+        await drawMemberCardOnCanvas(
+          ctx,
+          m,
+          padPx,
+          padPx,
+          cardW,
+          cardH,
+          scale,
+          cardTemplateImgObj
+        );
 
-          const bytes = await canvasToJpegBytes(canvas, 0.94);
-          const safeName = sanitizeArchiveEntryName(m.full_name, `member_${idx + 1}`);
-          const safeId = sanitizeArchiveEntryName(m.member_id, String(idx + 1));
-          files.push({
-            name: `Card_${safeName}_${safeId}.jpeg`,
-            bytes,
-          });
-        }
-      } else {
-        const sheetWidthPx = Math.round(LETTER_PAPER.width * scale);
-        const sheetHeightPx = Math.round(LETTER_PAPER.height * scale);
-
-        for (let pageIdx = 0; pageIdx < totalPagesRequired; pageIdx++) {
-          const pageCanvas = document.createElement('canvas');
-          pageCanvas.width = sheetWidthPx;
-          pageCanvas.height = sheetHeightPx;
-          const ctx = pageCanvas.getContext('2d');
-          if (!ctx) continue;
-
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, sheetWidthPx, sheetHeightPx);
-
-          const pageStartIndex = pageIdx * template.cardsPerPage;
-          const pageItems = effectiveCardsList.slice(
-            pageStartIndex,
-            pageStartIndex + template.cardsPerPage
-          );
-
-          for (let idx = 0; idx < pageItems.length; idx++) {
-            const m = pageItems[idx];
-            const col = idx % template.cols;
-            const row = Math.floor(idx / template.cols);
-            const cardX =
-              (template.marginLeftMm +
-                col * (template.cardWidthMm + template.gapHorizontalMm)) *
-              scale;
-            const cardY =
-              (template.marginTopMm +
-                row * (template.cardHeightMm + template.gapVerticalMm)) *
-              scale;
-            const cardW = template.cardWidthMm * scale;
-            const cardH = template.cardHeightMm * scale;
-
-            await drawMemberCardOnCanvas(
-              ctx,
-              m,
-              cardX,
-              cardY,
-              cardW,
-              cardH,
-              scale,
-              cardTemplateImgObj
-            );
-          }
-
-          const bytes = await canvasToJpegBytes(pageCanvas, 0.94);
-          files.push({
-            name: `MemberCards_Sheet_${pageIdx + 1}_${dateStr}.jpeg`,
-            bytes,
-          });
-        }
+        const bytes = await canvasToJpegBytes(canvas, 0.94);
+        const safeName = sanitizeArchiveEntryName(
+          m.full_name,
+          `member_${idx + 1}`
+        );
+        const safeId = sanitizeArchiveEntryName(m.member_id, String(idx + 1));
+        files.push({
+          name: `Card_${safeName}_${safeId}.jpeg`,
+          bytes,
+        });
       }
+
+      const mode: 'individual' | 'zip' = files.length > 1 ? 'zip' : 'individual';
 
       await exportJpegBundle({
         files,
@@ -923,7 +872,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
         shareTitle:
           mode === 'zip'
             ? 'Member Cards ZIP Archive'
-            : 'Member Credential Card JPEG(s)',
+            : 'Member Credential Card JPEG',
       });
 
       const targetLabel = effectiveCardsList
@@ -936,13 +885,13 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
           : '';
       logAudit(
         'MEMBER_CARDS_PRINTED',
-        `Exported ${effectiveCardsList.length} member card(s) as ${mode === 'zip' ? '.ZIP archive of .JPEG files' : '.JPEG image(s)'} (${jpegScope === 'cards' ? 'Individual' : 'Sheet Layout'}): ${targetLabel}${extraCount}.`
+        `Exported ${effectiveCardsList.length} member card(s) as ${mode === 'zip' ? '.ZIP archive of .JPEG files' : '.JPEG image'}: ${targetLabel}${extraCount}.`
       ).catch(() => {});
 
       toast.success(
         mode === 'zip'
-          ? `Exported ${files.length} card .jpeg file(s) inside ZIP archive!`
-          : `Exported ${files.length} card .jpeg file(s) successfully!`
+          ? `Exported ${files.length} card .jpeg files inside .zip archive!`
+          : `Exported member card .jpeg file successfully!`
       );
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
@@ -1416,7 +1365,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
     handleDownloadPdf();
   };
 
-  const handleExportJpegClick = (mode: 'individual' | 'zip') => {
+  const handleExportJpegClick = () => {
     if (isInvalidDate) {
       toast.error('Expiration date cannot be earlier than the issue date.');
       return;
@@ -1432,14 +1381,14 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
       return;
     }
 
-    setPendingAction(mode === 'zip' ? 'jpeg_zip' : 'jpeg_single');
+    setPendingAction('jpeg');
 
     if (unpaidSelectedMembers.length > 0) {
       setShowUnpaidConfirmModal(true);
       return;
     }
 
-    handleExportJpeg(mode);
+    handleExportJpeg();
   };
 
   const handleConfirmUnpaidPrompt = () => {
@@ -1448,10 +1397,8 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
       handlePrint();
     } else if (pendingAction === 'download') {
       handleDownloadPdf();
-    } else if (pendingAction === 'jpeg_single') {
-      handleExportJpeg('individual');
-    } else if (pendingAction === 'jpeg_zip') {
-      handleExportJpeg('zip');
+    } else if (pendingAction === 'jpeg') {
+      handleExportJpeg();
     }
     setPendingAction(null);
   };
@@ -1991,36 +1938,6 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
 
           {/* Action Row Panel for DESKTOP */}
           <div className="hidden md:block pt-4 mt-auto border-t border-(--border-color) shrink-0 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 bg-[var(--bg-input)] border border-(--border-color) rounded-xl p-1.5">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 pl-1.5">
-                Image Output
-              </span>
-              <div className="grid grid-cols-2 gap-1">
-                <button
-                  type="button"
-                  onClick={() => setJpegScope('cards')}
-                  className={`px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                    jpegScope === 'cards'
-                      ? 'bg-blue-600 text-white shadow-2xs'
-                      : 'text-slate-400 hover:text-(--color-text)'
-                  }`}
-                >
-                  Per Card
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setJpegScope('sheets')}
-                  className={`px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                    jpegScope === 'sheets'
-                      ? 'bg-blue-600 text-white shadow-2xs'
-                      : 'text-slate-400 hover:text-(--color-text)'
-                  }`}
-                >
-                  Full Sheet
-                </button>
-              </div>
-            </div>
-
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -2062,31 +1979,19 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleExportJpegClick('individual')}
-                disabled={isActionDisabled}
-                className="py-2 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
-              >
-                <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
-                <span>
-                  {effectiveCardsList.length > 1 && jpegScope === 'cards'
-                    ? 'JPEGs (Single)'
-                    : 'Export .JPEG'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleExportJpegClick('zip')}
-                disabled={isActionDisabled}
-                className="py-2 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
-              >
-                <FileArchive className="w-3.5 h-3.5 text-amber-500" />
-                <span>Archive .ZIP</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleExportJpegClick}
+              disabled={isActionDisabled}
+              className="w-full py-2.5 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[11px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+            >
+              <ImageIcon className="w-4 h-4 text-sky-500" />
+              <span>
+                {effectiveCardsList.length > 1
+                  ? `Download JPEG (${effectiveCardsList.length})`
+                  : 'Download JPEG'}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -2587,37 +2492,7 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
       </div>
 
       {/* MOBILE PERSISTENT BOTTOM ACTION BAR */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-(--border-color) z-200 shadow-2xl space-y-2">
-        <div className="flex items-center justify-between gap-2 bg-[var(--bg-input)] border border-(--border-color) rounded-xl px-2 py-1">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-            JPEG Output
-          </span>
-          <div className="grid grid-cols-2 gap-1">
-            <button
-              type="button"
-              onClick={() => setJpegScope('cards')}
-              className={`px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer ${
-                jpegScope === 'cards'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400'
-              }`}
-            >
-              Per Card
-            </button>
-            <button
-              type="button"
-              onClick={() => setJpegScope('sheets')}
-              className={`px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer ${
-                jpegScope === 'sheets'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400'
-              }`}
-            >
-              Sheet
-            </button>
-          </div>
-        </div>
-
+      <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-(--border-color) z-200 shadow-2xl">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -2660,22 +2535,16 @@ export const MemberCardPrintModal: React.FC<MemberCardPrintModalProps> = ({
 
           <button
             type="button"
-            onClick={() => handleExportJpegClick('individual')}
+            onClick={handleExportJpegClick}
             disabled={isActionDisabled}
-            className="py-2 px-2.5 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
+            className="col-span-2 py-2.5 px-3 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
           >
             <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
-            <span>Export .JPEG</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleExportJpegClick('zip')}
-            disabled={isActionDisabled}
-            className="py-2 px-2.5 bg-[var(--bg-input)] hover:bg-slate-200 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed text-[var(--color-text)] text-[10px] font-heading tracking-wider uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 font-extrabold border border-(--border-color) cursor-pointer"
-          >
-            <FileArchive className="w-3.5 h-3.5 text-amber-500" />
-            <span>Archive .ZIP</span>
+            <span>
+              {effectiveCardsList.length > 1
+                ? `Download JPEG (${effectiveCardsList.length})`
+                : 'Download JPEG'}
+            </span>
           </button>
         </div>
       </div>
