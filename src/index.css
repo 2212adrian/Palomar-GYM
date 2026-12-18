@@ -194,7 +194,7 @@ body,
 
 .auth-left {
   position: relative;
-  background-color: var(--bg-page);
+  background-color: transparent;
   display: flex;
   justify-content: center !important;
   align-items: center !important;
@@ -214,6 +214,7 @@ body,
   flex: 0 0 100% !important;
   width: 100% !important;
   max-width: 100% !important;
+  background-color: var(--bg-page);
   transition: all 1.2s cubic-bezier(0.77, 0, 0.175, 1);
 }
 

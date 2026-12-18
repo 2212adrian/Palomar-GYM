@@ -140,7 +140,7 @@ export const SalesScannerView: React.FC<SalesScannerViewProps> = ({
       <button
         type="button"
         onClick={onClearScan}
-        className="absolute top-3.5 right-3.5 w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+        className="absolute top-3.5 right-3.5 w-9 h-9 aspect-square p-0 shrink-0 flex items-center justify-center rounded-full text-slate-400 hover:text-(--color-text) hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
       >
         <X className="w-5 h-5" />
       </button>
@@ -166,7 +166,7 @@ export const SalesScannerView: React.FC<SalesScannerViewProps> = ({
               </span>
             </div>
 
-            <h3 className="font-bold text-base text-(--color-text) uppercase">
+            <h3 className="font-bold text-base text-(--color-text) uppercase leading-snug break-words">
               {productData.productName}
             </h3>
 
@@ -210,7 +210,7 @@ export const SalesScannerView: React.FC<SalesScannerViewProps> = ({
             disabled={
               productData.hasStockLimit && productData.stockQuantity <= 0
             }
-            className="w-full py-3.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+            className="w-full min-h-[44px] py-3.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
           >
             <ShoppingBag className="w-4 h-4" />
             <span>ADD TO SALES CART</span>
@@ -225,7 +225,7 @@ export const SalesScannerView: React.FC<SalesScannerViewProps> = ({
             <h3 className="font-bold text-sm text-(--color-text) uppercase">
               PRODUCT NOT FOUND
             </h3>
-            <p className="text-xs text-slate-500 font-mono mt-1">
+            <p className="text-xs text-slate-500 font-mono mt-1 break-all">
               "{scannedCode}"
             </p>
           </div>
@@ -233,7 +233,7 @@ export const SalesScannerView: React.FC<SalesScannerViewProps> = ({
             type="button"
             variant="secondary"
             onClick={onClearScan}
-            className="w-full py-3 text-xs font-bold uppercase tracking-wider cursor-pointer"
+            className="w-full min-h-[44px] py-3 text-xs font-bold uppercase tracking-wider cursor-pointer"
           >
             TRY ANOTHER SCAN
           </Button>

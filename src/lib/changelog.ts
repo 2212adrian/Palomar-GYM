@@ -16,6 +16,35 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.0.17',
+    date: '2026-12-18',
+    summary:
+      'Front-desk speed and reliability release: continuous Check In & Next scanning, one-tap Renew Plan prefill from scanners, standardized POS/front-desk calculation helpers with live shortfall/change readouts and GCash checks, touch-friendly confirmation and override controls, mobile/tablet layout and circular button polish, Login split-panel diagonal divider fix, and an automated Vitest suite covering critical front-desk workflows.',
+    sections: [
+      {
+        type: 'Front-Desk Speed, Rapid Check-In & Renewal Flow',
+        items: [
+          'Check In & Next Continuous Scanning: Added a fast Check In & Next option in Camera Scanner that logs attendance and immediately keeps the camera ready for back-to-back check-ins without jumping away to the Logbook, alongside Check In & Logbook when full review is needed.',
+          'One-Tap Renew Plan Prefill: Scanning an expired, voided, expiring-soon, or unsubscribed member across Camera Scanner, Subscription Scanner, and Logbook Scanner now opens Membership Plans directly at Step 2 with the member profile and minor/signature details safely pre-filled.',
+          'Standardized Cash & GCash Checks: Added shared POS/front-desk calculation helpers with live shortfall/change readouts and strict 13-digit GCash reference sanitization across Membership Plans, Camera Scanner cart, Sales POS, and Logbook Attendance, keeping the checkout inputs clean without extra bill shortcut buttons.',
+        ],
+      },
+      {
+        type: 'Mobile, Tablet & Login Visual Polish',
+        items: [
+          'Touch-Friendly Controls & Tablet Widths: Replaced small scanner checkboxes with full-height touch buttons (entry fee confirmation and duplicate-entry override toggle), expanded tablet modal/sheet widths, removed aggressive text truncation on member names and plan labels, and enforced uniform 1:1 circular icon-only buttons and cart quantity steppers.',
+          'Login Split-Panel Diagonal Divider Fix: Fixed the clipped slanted blue line along the upper seam between the Login form panel and gym hero carousel so the glowing diagonal divider renders cleanly from top to bottom without altering the unified Login and Password Recovery slide transition.',
+        ],
+      },
+      {
+        type: 'Automated Critical Workflow Tests & Stability',
+        items: [
+          'Vitest Critical Workflow Test Suite: Added 22 automated unit and workflow tests (run via npm test) verifying POS cart totals, cash settlement and quick-cash bills, GCash validation, entry fee logic, scanner workflow state transitions, filter sanitization, modal draft preservation, and ZIP archive helpers.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.16',
     date: '2026-12-10',
     summary:

@@ -60,6 +60,7 @@ interface SubscriptionData {
   expDate: string;
   remainingDays: number;
   daysExpired?: number;
+  memberRecord?: Member;
 }
 
 export const SubscriptionScannerView: React.FC<
@@ -240,6 +241,7 @@ export const SubscriptionScannerView: React.FC<
             expDate: expDateStr,
             remainingDays,
             daysExpired,
+            memberRecord: member,
           });
         } else {
           setNotFound(true);
@@ -297,7 +299,7 @@ export const SubscriptionScannerView: React.FC<
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-bold text-base text-(--color-text) truncate uppercase">
+                  <h3 className="font-bold text-base text-(--color-text) leading-snug uppercase break-words">
                     {subData.fullName}
                   </h3>
                   <p className="text-xs text-slate-500 font-mono">
@@ -326,7 +328,7 @@ export const SubscriptionScannerView: React.FC<
 
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-(--border-color) text-xs">
               <div className="p-2.5 bg-(--bg-card) rounded-xl border border-(--border-color) space-y-0.5">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block flex items-center gap-1">
+                <span className="text-[10px] text-slate-400 font-bold uppercase flex items-center gap-1">
                   <Calendar className="w-3 h-3 text-blue-500" /> Start Date
                 </span>
                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -335,7 +337,7 @@ export const SubscriptionScannerView: React.FC<
               </div>
 
               <div className="p-2.5 bg-(--bg-card) rounded-xl border border-(--border-color) space-y-0.5">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block flex items-center gap-1">
+                <span className="text-[10px] text-slate-400 font-bold uppercase flex items-center gap-1">
                   <Clock className="w-3 h-3 text-emerald-500" /> End Date
                 </span>
                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -346,7 +348,7 @@ export const SubscriptionScannerView: React.FC<
 
             {/* Dynamic Status / Plan Indicator Bar */}
             <div
-              className={`p-3 rounded-xl border flex items-center justify-between text-xs font-semibold ${
+              className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-semibold ${
                 subData.status === 'Active'
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
                   : subData.status === 'Expires Soon'
@@ -358,7 +360,7 @@ export const SubscriptionScannerView: React.FC<
                         : 'bg-slate-500/10 border-slate-500/20 text-slate-600 dark:text-slate-300'
               }`}
             >
-              <div className="flex items-center gap-1.5 uppercase truncate font-bold">
+              <div className="flex items-center gap-1.5 uppercase font-bold min-w-0">
                 {subData.status === 'Active' ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                 ) : subData.status === 'Suspended' ? (
@@ -374,7 +376,7 @@ export const SubscriptionScannerView: React.FC<
                     }`}
                   />
                 )}
-                <span className="truncate">Plan: {subData.planName}</span>
+                <span className="break-words">Plan: {subData.planName}</span>
               </div>
 
               <span className="font-mono font-black shrink-0">
@@ -395,13 +397,31 @@ export const SubscriptionScannerView: React.FC<
             type="button"
             variant="primary"
             onClick={() => {
+              const targetMember = subData.memberRecord;
+              const preferredPlan = subData.planName.toLowerCase().includes('year')
+                ? 'Yearly Membership'
+                : 'Monthly Membership';
               onClearScan();
-              navigate('/members/plans');
+              navigate('/members/plans', {
+                state: {
+                  openWizard: true,
+                  initialStep: 2,
+                  initialIntakeMode: 'Manual',
+                  initialPlan: preferredPlan,
+                  prefillMember: targetMember,
+                },
+              });
             }}
-            className="w-full py-3.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full min-h-[44px] py-3.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer"
           >
             <CreditCard className="w-4.5 h-4.5" />
-            <span>MANAGE SUBSCRIPTION PLAN</span>
+            <span>
+              {subData.status === 'Expired' ||
+              subData.status === 'Expires Soon' ||
+              subData.status === 'No Subscription'
+                ? 'RENEW SUBSCRIPTION PLAN'
+                : 'MANAGE SUBSCRIPTION PLAN'}
+            </span>
           </Button>
         </div>
       ) : notFound ? (

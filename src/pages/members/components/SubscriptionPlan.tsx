@@ -56,6 +56,7 @@ import { useCashSessionStore } from '../../../stores/useCashSessionStore';
 import { useBatterySaver } from '../../../hooks/useBatterySaver';
 import { useAuthStore } from '../../../stores/authStore';
 import { isSuperAdmin } from '../../../constants/auth';
+import { sanitizeFilterValue } from '../../../lib/securityUtils';
 import {
   memberService,
   subscriptionService,
@@ -798,17 +799,46 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
     }
     setErrors({});
 
-    // Fetch full minor parent & signature details from database if needed
+    // Fetch full member profile, minor parent & signature details from database if needed
     try {
-      const { data } = await supabase
-        .from('members')
-        .select(
-          'parent_name, parent_relationship, parent_phone, parent_email, applicant_signature, parent_signature, consent_date, address, emergency_contact_name, emergency_contact_phone, relationship'
-        )
-        .or(`id.eq.${m.id},member_id.eq.${m.member_id}`)
-        .maybeSingle();
+      const safeId = sanitizeFilterValue(m.id);
+      const safeMemberId = sanitizeFilterValue(m.member_id);
+      const orParts = [
+        safeId && `id.eq.${safeId}`,
+        safeMemberId && `member_id.eq.${safeMemberId}`,
+      ]
+        .filter(Boolean)
+        .join(',');
+
+      const { data } = orParts
+        ? await supabase
+            .from('members')
+            .select(
+              'id, member_id, full_name, email, phone, gender, birthday, status, avatar_url, parent_name, parent_relationship, parent_phone, parent_email, applicant_signature, parent_signature, consent_date, address, emergency_contact_name, emergency_contact_phone, relationship'
+            )
+            .or(orParts)
+            .maybeSingle()
+        : { data: null };
 
       if (data) {
+        setSelectedExistingMember((prev) => ({ ...(prev || m), ...data }));
+        if (data.full_name && !m.full_name) {
+          parseAndSetFullNameFields(data.full_name);
+        }
+        if (data.email && !m.email) setEmail(data.email);
+        if (data.phone && !m.phone) setPhone(data.phone);
+        if (data.gender && !m.gender) setGender(data.gender);
+        if (data.birthday && !m.birthday) setBirthday(data.birthday);
+        if (data.address && !m.address) setAddress(data.address);
+        if (data.emergency_contact_name && !m.emergency_contact_name) {
+          setEmergencyName(data.emergency_contact_name);
+        }
+        if (data.emergency_contact_phone && !m.emergency_contact_phone) {
+          setEmergencyPhone(data.emergency_contact_phone);
+        }
+        if (data.relationship && !m.relationship) {
+          setRelationship(data.relationship);
+        }
         if (data.parent_name) setParentName(data.parent_name);
         if (data.parent_relationship)
           setParentRelationship(data.parent_relationship);
@@ -1541,7 +1571,7 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
 
       if (prefillMember) {
         handleSelectExistingMember(prefillMember);
-        setSelectedPlan('Monthly Membership');
+        setSelectedPlan(initialPlan || 'Monthly Membership');
       } else if (prefillData) {
         populateRegistrationData(prefillData);
       } else {
@@ -4163,6 +4193,7 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
     plan: 'Monthly Membership' | 'Yearly Membership' | 'No Subscription' | null;
     step?: number;
     prefillData?: OnlineRegistration;
+    prefillMember?: Member;
   }>({ isOpen: false, mode: null, plan: null });
 
   const registrationUrl = useMemo(() => buildPublicPortalUrl('/register'), []);
@@ -4207,6 +4238,7 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
         plan: initialPlan,
         step: state.initialStep !== undefined ? state.initialStep : 2,
         prefillData: state.prefillData,
+        prefillMember: state.prefillMember,
       });
 
       navigate(location.pathname, { replace: true, state: {} });
@@ -4972,6 +5004,7 @@ export const StaffPlansConsole: React.FC<StaffPlansConsoleProps> = ({
         initialPlan={modalConfig.plan}
         initialStep={modalConfig.step}
         prefillData={modalConfig.prefillData}
+        prefillMember={modalConfig.prefillMember}
         onClose={() =>
           setModalConfig({ isOpen: false, mode: null, plan: null })
         }

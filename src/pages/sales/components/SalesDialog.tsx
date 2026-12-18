@@ -30,6 +30,10 @@ import {
   getServerISOString,
   getServerManilaDateString,
 } from '../../../lib/serverTime';
+import {
+  calculateCashSettlement,
+  sanitizeGcashReferenceInput,
+} from '../../../utils/posCalculations';
 import beepSoundUrl from '../../../assets/beep-scanner.mp3';
 
 interface SalesDialogProps {
@@ -584,8 +588,8 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
         onClose();
       }}
       title={isSuccess ? 'SALE CONFIRMED' : 'RECORD SALE TRANSACTION'}
-      className={`w-full max-w-md mx-auto my-auto ${
-        isSuccess ? 'p-6 sm:p-8' : 'p-6'
+      className={`w-full max-w-md md:max-w-lg mx-auto my-auto ${
+        isSuccess ? 'p-6 sm:p-8' : 'p-4 sm:p-6'
       } overflow-y-auto max-h-[85vh] font-body relative text-left`}
     >
       <button
@@ -870,12 +874,12 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleUpdateQuantity(idx, -1)}
-                          className="w-7 h-7 border border-(--border-color) bg-slate-200 dark:bg-zinc-800 rounded-lg flex items-center justify-center font-heading text-sm font-bold hover:bg-slate-300 dark:hover:bg-zinc-700 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                          className="w-9 h-9 aspect-square p-0 shrink-0 border border-(--border-color) bg-slate-200 dark:bg-zinc-800 rounded-full flex items-center justify-center font-heading text-sm font-bold hover:bg-slate-300 dark:hover:bg-zinc-700 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
                           title="Decrease quantity"
                         >
                           -
@@ -892,14 +896,14 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                           placeholder="1"
                           onChange={(e) => handleSetQuantity(idx, e.target.value)}
                           onBlur={() => handleBlurQuantity(idx)}
-                          className="w-10 sm:w-12 text-center font-mono text-xs sm:text-sm font-black text-(--color-text) bg-white dark:bg-zinc-800 border border-(--border-color) rounded-lg py-1 px-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                          className="w-11 sm:w-12 text-center font-mono text-xs sm:text-sm font-black text-(--color-text) bg-white dark:bg-zinc-800 border border-(--border-color) rounded-xl py-1.5 px-1 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
                           title="Type quantity directly"
                         />
                         <button
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleUpdateQuantity(idx, 1)}
-                          className="w-7 h-7 border border-(--border-color) bg-slate-200 dark:bg-zinc-800 rounded-lg flex items-center justify-center font-heading text-sm font-bold hover:bg-slate-300 dark:hover:bg-zinc-700 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                          className="w-9 h-9 aspect-square p-0 shrink-0 border border-(--border-color) bg-slate-200 dark:bg-zinc-800 rounded-full flex items-center justify-center font-heading text-sm font-bold hover:bg-slate-300 dark:hover:bg-zinc-700 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
                           title="Increase quantity"
                         >
                           +
@@ -967,10 +971,22 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                 </div>
 
                 {paymentMethod === 'Cash' ? (
-                  <div className="space-y-1 pt-1">
-                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase block">
-                      Amount Received (PHP)
-                    </label>
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase block">
+                        Amount Received (PHP)
+                      </label>
+                      {totalPayable > 0 && (
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => setAmountReceived(totalPayable.toFixed(2))}
+                          className="text-[10px] font-mono font-bold uppercase text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                        >
+                          Exact ₱{totalPayable.toFixed(2)}
+                        </button>
+                      )}
+                    </div>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold font-mono text-sm">
                         ₱
@@ -989,22 +1005,31 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                           const val = e.target.value.replace(/[^0-9.]/g, '');
                           setAmountReceived(val);
                         }}
-                        className="w-full pl-8 pr-3 py-2 bg-(--bg-page) border border-(--border-color) rounded-xl outline-none text-(--color-text) font-mono font-bold text-sm"
+                        className="w-full pl-8 pr-3 py-2.5 bg-(--bg-page) border border-(--border-color) rounded-xl outline-none text-(--color-text) font-mono font-bold text-sm"
                       />
                     </div>
 
-                    {amountReceived && (
-                      <div className="text-xs font-sans text-emerald-600 dark:text-emerald-400 mt-1 flex justify-between font-bold">
-                        <span>Calculated Change:</span>
-                        <span>
-                          ₱
-                          {Math.max(
-                            0,
-                            Number(amountReceived) - totalPayable
-                          ).toFixed(2)}
-                        </span>
-                      </div>
-                    )}
+                    {amountReceived && (() => {
+                      const settlement = calculateCashSettlement(
+                        amountReceived,
+                        totalPayable
+                      );
+                      return settlement.isSufficient ? (
+                        <div className="text-xs font-sans text-emerald-600 dark:text-emerald-400 mt-1 flex justify-between font-bold">
+                          <span>Calculated Change:</span>
+                          <span className="font-mono">
+                            ₱{settlement.changeDue.toFixed(2)}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="text-xs font-sans text-rose-500 mt-1 flex justify-between font-bold">
+                          <span>Short by:</span>
+                          <span className="font-mono">
+                            ₱{settlement.shortfall.toFixed(2)}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : (
                   <div className="space-y-1 pt-1">
@@ -1024,10 +1049,10 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                       value={referenceNumber}
                       onChange={(e) =>
                         setReferenceNumber(
-                          e.target.value.replace(/\D/g, '').slice(0, 13)
+                          sanitizeGcashReferenceInput(e.target.value)
                         )
                       }
-                      className="w-full px-3 py-2 bg-(--bg-page) border border-(--border-color) rounded-xl outline-none text-(--color-text) font-mono font-bold text-xs"
+                      className="w-full px-3 py-2.5 bg-(--bg-page) border border-(--border-color) rounded-xl outline-none text-(--color-text) font-mono font-bold text-xs"
                     />
 
                     {/^\d{13}$/.test(referenceNumber.trim()) ? (

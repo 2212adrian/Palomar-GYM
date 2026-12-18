@@ -2635,10 +2635,25 @@ export const LogbookRecordAttendance: React.FC<
 
                         {/* INPUTS: CASH AMOUNT OR GCASH REFERENCE NUMBER */}
                         {paymentMethod === 'Cash' ? (
-                          <div className="space-y-1">
-                            <label className="text-[11px] font-bold text-(--color-text)/80 uppercase">
-                              Amount Received
-                            </label>
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-[11px] font-bold text-(--color-text)/80 uppercase">
+                                Amount Received
+                              </label>
+                              {derivedBilling.totalDue > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setAmountReceived(
+                                      derivedBilling.totalDue.toFixed(2)
+                                    )
+                                  }
+                                  className="text-[10px] font-mono font-bold uppercase text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  Exact ₱{derivedBilling.totalDue.toFixed(2)}
+                                </button>
+                              )}
+                            </div>
                             <div className="relative">
                               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-(--color-text)/40 font-bold font-mono text-sm">
                                 ₱

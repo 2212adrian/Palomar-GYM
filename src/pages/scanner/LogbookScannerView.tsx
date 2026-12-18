@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CircleDollarSign,
   CreditCard,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { supabase } from '../../lib/supabase/client';
@@ -25,6 +26,12 @@ import { parseScannedMemberCode } from './scannerService';
 import { useSessionLock } from '../../hooks/useSessionLock';
 import { sanitizeFilterValue } from '../../lib/securityUtils';
 import { CachedImg } from '../../components/common/CachedImg';
+import {
+  calculateMemberEntryFee,
+  isValidGcashReference,
+  sanitizeGcashReferenceInput,
+  shouldShowQuickRenew,
+} from '../../utils/posCalculations';
 
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
@@ -58,6 +65,7 @@ interface MemberLogbookData {
   status: 'Active' | 'Expires Soon' | 'Expired' | 'Suspended';
   membershipPlan: string;
   alreadyCheckedInToday: boolean;
+  memberRecord?: Member;
 }
 
 export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
@@ -240,6 +248,7 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
             status: calculatedStatus,
             membershipPlan: planName,
             alreadyCheckedInToday: Boolean(todayAtt && todayAtt.length > 0),
+            memberRecord: member,
           });
         } else {
           setNotFound(true);
@@ -255,11 +264,13 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
     lookupMemberForLogbook();
   }, [scannedCode]);
 
-  const isYearly = memberData?.membershipPlan.toLowerCase().includes('year');
-  const baseEntryFee = isYearly ? yearlyMemberFee : 0;
-  const gcashFee =
-    paymentMethod === 'GCash' && baseEntryFee > 0 ? gcashFeeRate : 0;
-  const totalDue = baseEntryFee + gcashFee;
+  const { baseFee: baseEntryFee, gcashFee, totalEntryFee: totalDue } =
+    calculateMemberEntryFee(
+      memberData?.membershipPlan || '',
+      yearlyMemberFee,
+      paymentMethod,
+      gcashFeeRate
+    );
 
   const handleConfirmAttendance = async () => {
     if (!memberData || isSubmitting) return;
@@ -327,6 +338,26 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
     });
   };
 
+  const handleRenewMemberPlan = () => {
+    if (!memberData?.memberRecord) return;
+    const preferredPlan = memberData.membershipPlan
+      .toLowerCase()
+      .includes('year')
+      ? 'Yearly Membership'
+      : 'Monthly Membership';
+    const target = memberData.memberRecord;
+    onClearScan();
+    navigate('/members/plans', {
+      state: {
+        openWizard: true,
+        initialStep: 2,
+        initialIntakeMode: 'Manual',
+        initialPlan: preferredPlan,
+        prefillMember: target,
+      },
+    });
+  };
+
   if (!scannedCode) return null;
 
   return (
@@ -368,7 +399,7 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
             </div>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <h3 className="font-bold text-sm sm:text-base text-(--color-text) truncate uppercase">
+              <h3 className="font-bold text-sm sm:text-base text-(--color-text) leading-snug uppercase break-words">
                 {memberData.fullName}
               </h3>
               <p className="text-xs text-slate-500 font-mono">
@@ -417,7 +448,7 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('Cash')}
-                  className={`py-1 text-[10px] font-bold uppercase rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  className={`min-h-[38px] py-1.5 text-[10px] font-bold uppercase rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
                     paymentMethod === 'Cash'
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'text-slate-500 hover:text-(--color-text)'
@@ -428,7 +459,7 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('GCash')}
-                  className={`py-1 text-[10px] font-bold uppercase rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  className={`min-h-[38px] py-1.5 text-[10px] font-bold uppercase rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
                     paymentMethod === 'GCash'
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'text-slate-500 hover:text-(--color-text)'
@@ -452,13 +483,13 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
                     value={referenceNumber}
                     onChange={(e) =>
                       setReferenceNumber(
-                        e.target.value.replace(/\D/g, '').slice(0, 13)
+                        sanitizeGcashReferenceInput(e.target.value)
                       )
                     }
                     placeholder="ENTER 13-DIGIT REF NO..."
-                    className="w-full px-2 py-1 bg-(--bg-card) border border-(--border-color) rounded-lg font-mono text-xs font-bold outline-none focus:border-blue-500 text-(--color-text)"
+                    className="w-full px-2.5 py-2 bg-(--bg-card) border border-(--border-color) rounded-lg font-mono text-xs font-bold outline-none focus:border-blue-500 text-(--color-text)"
                   />
-                  {/^\d{13}$/.test(referenceNumber.trim()) ? (
+                  {isValidGcashReference(referenceNumber) ? (
                     <span className="text-[9px] text-emerald-500 font-bold block">
                       ✓ 13-digit GCash verified
                     </span>
@@ -474,43 +505,71 @@ export const LogbookScannerView: React.FC<LogbookScannerViewProps> = ({
 
           {memberData.status === 'Active' ||
           memberData.status === 'Expires Soon' ? (
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleConfirmAttendance}
-              disabled={
-                isSubmitting ||
-                isLocked ||
-                (baseEntryFee > 0 &&
-                  paymentMethod === 'GCash' &&
-                  referenceNumber.trim().length < 6)
-              }
-              title={isLocked ? getLockReason('record check-ins') : undefined}
-              className="w-full py-3.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              <UserCheck className="w-4.5 h-4.5" />
-              <span>
-                {isSubmitting
-                  ? 'LOGGING...'
-                  : isLocked
-                    ? 'SESSION CLOSED (LOCKED)'
-                    : 'CONFIRM & LOG ATTENDANCE'}
-              </span>
-            </Button>
-          ) : (
             <div className="space-y-2">
-              <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-bold uppercase text-center">
-                ⚠️ Plan Expired — Daily Walk-In Fee Required
-              </div>
               <Button
                 type="button"
-                variant="secondary"
-                onClick={handleProcessAsWalkIn}
-                className="w-full py-3 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                variant="primary"
+                onClick={handleConfirmAttendance}
+                disabled={
+                  isSubmitting ||
+                  isLocked ||
+                  (baseEntryFee > 0 &&
+                    paymentMethod === 'GCash' &&
+                    !isValidGcashReference(referenceNumber))
+                }
+                title={isLocked ? getLockReason('record check-ins') : undefined}
+                className="w-full min-h-[44px] py-3.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
               >
-                <span>PROCESS WALK-IN PASS</span>
-                <ArrowRight className="w-4 h-4" />
+                <UserCheck className="w-4.5 h-4.5" />
+                <span>
+                  {isSubmitting
+                    ? 'LOGGING...'
+                    : isLocked
+                      ? 'SESSION CLOSED (LOCKED)'
+                      : 'CONFIRM & LOG ATTENDANCE'}
+                </span>
               </Button>
+
+              {shouldShowQuickRenew(memberData.status) && memberData.memberRecord && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleRenewMemberPlan}
+                  className="w-full min-h-[44px] py-3 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4 text-amber-500" />
+                  <span>RENEW EXPIRING PLAN</span>
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-bold uppercase text-center">
+                ⚠️ {memberData.status === 'Suspended' ? 'Member Account Suspended' : 'Plan Expired — Renew or Process Walk-In'}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {memberData.memberRecord &&
+                  shouldShowQuickRenew(memberData.status) && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={handleRenewMemberPlan}
+                      className="w-full min-h-[44px] py-3 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>RENEW PLAN</span>
+                    </Button>
+                  )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleProcessAsWalkIn}
+                  className="w-full min-h-[44px] py-3 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer sm:last:col-span-1"
+                >
+                  <span>WALK-IN PASS</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           )}
         </div>

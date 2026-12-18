@@ -67,6 +67,16 @@ import { useSessionLock } from '../../hooks/useSessionLock';
 import { useBatterySaver } from '../../hooks/useBatterySaver';
 import { sanitizeFilterValue } from '../../lib/securityUtils';
 import { CachedImg } from '../../components/common/CachedImg';
+import {
+  calculateCartTotals,
+  calculateCashSettlement,
+  calculateMemberEntryFee,
+  evaluateCartStockDelta,
+  isValidGcashReference,
+  sanitizeGcashReferenceInput,
+  shouldShowQuickRenew,
+} from '../../utils/posCalculations';
+import type { Member } from '../../types/members';
 import beepSoundUrl from '../../assets/beep-scanner.mp3';
 
 let sharedScannerBeepAudio: HTMLAudioElement | null = null;
@@ -382,33 +392,34 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     fetchRates();
   }, []);
 
-  const entryFee = useMemo(() => {
-    if (!scanResult?.member) return 0;
-    const isYearly = scanResult.member.membershipPlan
-      .toLowerCase()
-      .includes('year');
-    return isYearly ? yearlyMemberFee : 0;
-  }, [scanResult, yearlyMemberFee]);
-
-  const totalEntryFee = useMemo(() => {
-    if (entryFee === 0) return 0;
-    return paymentMethod === 'GCash' ? entryFee + gcashFeeRate : entryFee;
-  }, [entryFee, paymentMethod, gcashFeeRate]);
-
-  const cartSubtotal = useMemo(() => {
-    return productCart.reduce(
-      (sum, item) => sum + item.product.sellingPrice * item.quantity,
-      0
+  const { baseFee: entryFee, totalEntryFee } = useMemo(() => {
+    if (!scanResult?.member) {
+      return { baseFee: 0, gcashFee: 0, totalEntryFee: 0 };
+    }
+    return calculateMemberEntryFee(
+      scanResult.member.membershipPlan,
+      yearlyMemberFee,
+      paymentMethod,
+      gcashFeeRate
     );
-  }, [productCart]);
+  }, [scanResult, yearlyMemberFee, paymentMethod, gcashFeeRate]);
 
-  const cartGcashFee = useMemo(() => {
-    return salePaymentMethod === 'GCash' ? gcashFeeRate : 0;
-  }, [salePaymentMethod, gcashFeeRate]);
-
-  const cartTotalPayable = useMemo(() => {
-    return cartSubtotal + cartGcashFee;
-  }, [cartSubtotal, cartGcashFee]);
+  const {
+    subtotal: cartSubtotal,
+    gcashFee: cartGcashFee,
+    totalPayable: cartTotalPayable,
+  } = useMemo(
+    () =>
+      calculateCartTotals(
+        productCart.map((item) => ({
+          unitPrice: item.product.sellingPrice,
+          quantity: item.quantity,
+        })),
+        salePaymentMethod,
+        gcashFeeRate
+      ),
+    [productCart, salePaymentMethod, gcashFeeRate]
+  );
 
   useEffect(() => {
     if (salePaymentMethod === 'Cash') {
@@ -869,10 +880,16 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   const handleUpdateCartQty = (idx: number, delta: number) => {
     const item = productCart[idx];
     if (!item) return;
-    const newQty = item.quantity + delta;
+    const evaluation = evaluateCartStockDelta(
+      item.product.hasStockLimit,
+      item.product.stockQuantity,
+      item.quantity,
+      delta
+    );
 
-    if (newQty <= 0) {
+    if (evaluation.shouldRemove) {
       const updated = productCart.filter((_, i) => i !== idx);
+      productCartRef.current = updated;
       setProductCart(updated);
       if (lastScannedProduct?.product.id === item.product.id) {
         setLastScannedProduct(
@@ -886,20 +903,20 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
       return;
     }
 
-    const availableStock = Number(item.product.stockQuantity) || 0;
-    if (item.product.hasStockLimit && newQty > availableStock) {
+    if (!evaluation.allowed) {
       toast.error(
-        `⚠️ Cannot exceed available stock (${availableStock}) for "${item.product.productName}".`,
+        `⚠️ Cannot exceed available stock (${evaluation.maxAvailable}) for "${item.product.productName}".`,
         { toastId: `cart-qty-limit-${item.product.id}` }
       );
       return;
     }
 
     const updated = [...productCart];
-    updated[idx] = { ...item, quantity: newQty };
+    updated[idx] = { ...item, quantity: evaluation.nextQty };
+    productCartRef.current = updated;
     setProductCart(updated);
     if (lastScannedProduct?.product.id === item.product.id) {
-      setLastScannedProduct({ ...item, quantity: newQty });
+      setLastScannedProduct({ ...item, quantity: evaluation.nextQty });
     }
   };
 
@@ -1012,7 +1029,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     }
   };
 
-  const handleConfirmCheckIn = async () => {
+  const handleConfirmCheckIn = async (stayInScanner = false) => {
     if (!scanResult?.member || isSubmittingCheckIn) return;
 
     if (isLocked) {
@@ -1034,7 +1051,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
         );
         return;
       }
-      if (paymentMethod === 'GCash' && !/^\d{13}$/.test(referenceNumber.trim())) {
+      if (paymentMethod === 'GCash' && !isValidGcashReference(referenceNumber)) {
         toast.error(
           'Please enter a valid 13-digit GCash reference number.'
         );
@@ -1062,12 +1079,13 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
         return;
       }
 
+      const memberCheckedIn = scanResult.member;
       const { error: insertErr } = await supabase.from('attendance').insert([
         {
-          member_id: scanResult.member.memberId,
-          customer_name: scanResult.member.fullName.toUpperCase(),
+          member_id: memberCheckedIn.memberId,
+          customer_name: memberCheckedIn.fullName.toUpperCase(),
           customer_type: 'Existing Member',
-          plan_name: scanResult.member.membershipPlan,
+          plan_name: memberCheckedIn.membershipPlan,
           entry_fee: totalEntryFee,
           base_price: entryFee,
           gcash_fee: paymentMethod === 'GCash' ? gcashFeeRate : 0,
@@ -1083,8 +1101,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
 
       await logAudit(
         'ATTENDANCE_CHECKIN',
-        `Recorded attendance check-in for member "${scanResult.member.fullName}" (${scanResult.member.memberId}) - Plan: ${scanResult.member.membershipPlan}, Fee: ₱${totalEntryFee} via ${paymentMethod}.`,
-        scanResult.member.memberId
+        `Recorded attendance check-in for member "${memberCheckedIn.fullName}" (${memberCheckedIn.memberId}) - Plan: ${memberCheckedIn.membershipPlan}, Fee: ₱${totalEntryFee} via ${paymentMethod}.`,
+        memberCheckedIn.memberId
       ).catch((e) => console.warn('Attendance checkin audit log error:', e));
 
       Object.keys(sessionStorage).forEach((key) => {
@@ -1093,8 +1111,18 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
         }
       });
 
+      if (stayInScanner) {
+        toast.success(
+          `Checked in ${memberCheckedIn.fullName} — Ready for next scan!`
+        );
+        lastScannedRef.current = { code: '', timestamp: 0 };
+        setScanResult(null);
+        setScanFeedback('idle');
+        return;
+      }
+
       toast.success(
-        `Attendance check-in logged for ${scanResult.member.fullName}!`
+        `Attendance check-in logged for ${memberCheckedIn.fullName}!`
       );
 
       isExitingRef.current = true;
@@ -1111,6 +1139,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   };
 
   const handleScanAgain = () => {
+    lastScannedRef.current = { code: '', timestamp: 0 };
     setScanResult(null);
     setScanFeedback('idle');
   };
@@ -1128,6 +1157,39 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     });
   };
 
+  const handleRenewMemberPlan = () => {
+    const member = scanResult?.member;
+    if (!member) return;
+
+    const preferredPlan = member.membershipPlan.toLowerCase().includes('year')
+      ? 'Yearly Membership'
+      : 'Monthly Membership';
+
+    const prefillMemberPayload: Partial<Member> = {
+      id: member.id,
+      member_id: member.memberId,
+      full_name: member.fullName,
+      phone: member.phone || '',
+      email: member.email || '',
+      avatar_url: member.avatarUrl || undefined,
+      status: member.status as Member['status'],
+    };
+
+    isExitingRef.current = true;
+    forceStopCamera();
+    setScanResult(null);
+    handleClose();
+    navigate('/members/plans', {
+      state: {
+        openWizard: true,
+        initialStep: 2,
+        initialIntakeMode: 'Manual',
+        initialPlan: preferredPlan,
+        prefillMember: prefillMemberPayload,
+      },
+    });
+  };
+
   const handleCloseScanner = () => {
     isExitingRef.current = true;
     forceStopCamera();
@@ -1141,7 +1203,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   const isLockedByPayment = Boolean(
     entryFee > 0 &&
     (!isPaymentConfirmed ||
-      (paymentMethod === 'GCash' && !/^\d{13}$/.test(referenceNumber.trim())))
+      (paymentMethod === 'GCash' && !isValidGcashReference(referenceNumber)))
   );
 
   const isCartMode = productCart.length > 0;
@@ -1209,11 +1271,11 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
             {scanResult &&
             (scanResult.type === 'member' ||
               scanResult.type === 'registration') ? (
-              <div className="w-full max-w-md mx-auto my-auto p-4 sm:p-6 bg-slate-900/98 dark:bg-zinc-900/98 rounded-3xl border border-white/10 shadow-2xl text-left relative z-20 animate-fade-in">
+              <div className="w-full max-w-md md:max-w-lg mx-auto my-auto p-4 sm:p-6 bg-slate-900/98 dark:bg-zinc-900/98 rounded-3xl border border-white/10 shadow-2xl text-left relative z-20 animate-fade-in">
                 <button
                   type="button"
                   onClick={handleCloseScanner}
-                  className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  className="absolute top-4 right-4 w-9 h-9 aspect-square p-0 flex items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                   title="Close"
                 >
                   <X className="w-5 h-5" />
@@ -1365,7 +1427,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                     </div>
 
                     <div className="text-center space-y-1">
-                      <h3 className="font-heading text-base sm:text-lg font-black text-white uppercase tracking-wide leading-tight truncate">
+                      <h3 className="font-heading text-base sm:text-lg font-black text-white uppercase tracking-wide leading-snug break-words px-2">
                         {scanResult.member.fullName}
                       </h3>
                       <p className="text-xs font-mono font-bold text-cyan-400">
@@ -1392,7 +1454,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                             : scanResult.member.status}
                         </span>
 
-                        <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 bg-zinc-800 px-2 py-0.5 rounded-md border border-zinc-700 uppercase truncate">
+                        <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 bg-zinc-800 px-2 py-0.5 rounded-md border border-zinc-700 uppercase">
                           {scanResult.member.membershipPlan}
                         </span>
                       </div>
@@ -1469,28 +1531,28 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-1 p-0.5 bg-zinc-950 rounded-lg">
+                          <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-950 rounded-xl">
                             <button
                               type="button"
                               onClick={() => setPaymentMethod('Cash')}
-                              className={`py-1 text-[10px] font-bold uppercase rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                              className={`min-h-[38px] py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                                 paymentMethod === 'Cash'
                                   ? 'bg-cyan-600 text-white shadow-xs'
                                   : 'text-slate-400 hover:text-white'
                               }`}
                             >
-                              <CircleDollarSign className="w-3 h-3" /> Cash
+                              <CircleDollarSign className="w-3.5 h-3.5" /> Cash
                             </button>
                             <button
                               type="button"
                               onClick={() => setPaymentMethod('GCash')}
-                              className={`py-1 text-[10px] font-bold uppercase rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                              className={`min-h-[38px] py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                                 paymentMethod === 'GCash'
                                   ? 'bg-cyan-600 text-white shadow-xs'
                                   : 'text-slate-400 hover:text-white'
                               }`}
                             >
-                              <CreditCard className="w-3 h-3" /> GCash
+                              <CreditCard className="w-3.5 h-3.5" /> GCash
                             </button>
                           </div>
 
@@ -1505,13 +1567,13 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                                 value={referenceNumber}
                                 onChange={(e) =>
                                   setReferenceNumber(
-                                    e.target.value.replace(/\D/g, '').slice(0, 13)
+                                    sanitizeGcashReferenceInput(e.target.value)
                                   )
                                 }
                                 placeholder="ENTER 13-DIGIT GCASH REF NO..."
-                                className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg font-mono text-xs font-bold outline-none focus:border-cyan-500 text-white"
+                                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-xl font-mono text-xs font-bold outline-none focus:border-cyan-500 text-white"
                               />
-                              {/^\d{13}$/.test(referenceNumber.trim()) ? (
+                              {isValidGcashReference(referenceNumber) ? (
                                 <span className="text-[10px] text-emerald-400 font-bold block">
                                   ✓ 13-digit GCash validated
                                 </span>
@@ -1523,103 +1585,187 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                             </div>
                           )}
 
-                          <label className="flex items-center gap-2 cursor-pointer select-none pt-0.5">
-                            <input
-                              type="checkbox"
-                              checked={isPaymentConfirmed}
-                              onChange={(e) =>
-                                setIsPaymentConfirmed(e.target.checked)
-                              }
-                              className="w-3.5 h-3.5 rounded border-emerald-500 text-emerald-500 accent-emerald-500 cursor-pointer shrink-0"
+                          <button
+                            type="button"
+                            onClick={() => setIsPaymentConfirmed((prev) => !prev)}
+                            className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-[11px] font-bold uppercase tracking-wide flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                              isPaymentConfirmed
+                                ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 shadow-sm'
+                                : 'bg-zinc-950 border-zinc-700 text-slate-300 hover:border-emerald-500/40'
+                            }`}
+                          >
+                            <CheckCircle2
+                              className={`w-4 h-4 shrink-0 ${
+                                isPaymentConfirmed
+                                  ? 'text-emerald-400'
+                                  : 'text-slate-500'
+                              }`}
                             />
-                            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wide">
-                              Confirmed ₱{totalEntryFee.toFixed(2)} received (
-                              {paymentMethod})
+                            <span>
+                              {isPaymentConfirmed
+                                ? `Confirmed ₱${totalEntryFee.toFixed(2)} Paid (${paymentMethod})`
+                                : `Tap to Confirm ₱${totalEntryFee.toFixed(2)} Received`}
                             </span>
-                          </label>
+                          </button>
                         </div>
                       )}
 
                     {scanResult.member.alreadyCheckedInToday && (
-                      <div className="p-2 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-xl flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase truncate">
+                      <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-xl flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase">
                           ⚠️ Checked in today
                         </span>
-                        <label className="inline-flex items-center gap-1.5 text-[10px] font-bold cursor-pointer shrink-0">
-                          <input
-                            type="checkbox"
-                            checked={adminOverride}
-                            onChange={(e) =>
-                              setAdminOverride(e.target.checked)
-                            }
-                            className="w-3.5 h-3.5 rounded text-cyan-600 accent-cyan-600 cursor-pointer"
-                          />
-                          <span>Override</span>
-                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setAdminOverride((prev) => !prev)}
+                          className={`min-h-[34px] px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
+                            adminOverride
+                              ? 'bg-amber-500 text-black border-amber-400'
+                              : 'bg-zinc-950 text-amber-300 border-amber-500/40 hover:bg-amber-500/15'
+                          }`}
+                        >
+                          {adminOverride ? '✓ Override On' : 'Allow Override'}
+                        </button>
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2 pt-1">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={handleScanAgain}
-                        className="flex-1 py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                        <span>Scan Again</span>
-                      </Button>
+                    {scanResult.member.status === 'Active' ||
+                    scanResult.member.status === 'Expires Soon' ? (
+                      <div className="space-y-2 pt-1">
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={handleScanAgain}
+                            className="min-h-[44px] py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                            <span>Scan Again</span>
+                          </Button>
 
-                      {scanResult.member.status === 'Active' ||
-                      scanResult.member.status === 'Expires Soon' ? (
-                        <Button
-                          type="button"
-                          variant="primary"
-                          onClick={handleConfirmCheckIn}
-                          disabled={
-                            isSubmittingCheckIn ||
-                            isLockedByDuplicate ||
-                            isLockedByPayment ||
-                            isLocked
-                          }
-                          title={
-                            isLocked
-                              ? getLockReason(
-                                  'record check-ins or collect entry fees'
-                                )
-                              : undefined
-                          }
-                          className="flex-1 py-2.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          <Button
+                            type="button"
+                            variant="primary"
+                            onClick={() => handleConfirmCheckIn(true)}
+                            disabled={
+                              isSubmittingCheckIn ||
+                              isLockedByDuplicate ||
+                              isLockedByPayment ||
+                              isLocked
+                            }
+                            title={
+                              isLocked
+                                ? getLockReason(
+                                    'record check-ins or collect entry fees'
+                                  )
+                                : undefined
+                            }
+                            className="min-h-[44px] py-2.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                            <span>
+                              {isSubmittingCheckIn
+                                ? 'Logging...'
+                                : isLocked
+                                  ? 'Session Closed'
+                                  : isLockedByDuplicate
+                                    ? 'Override Req.'
+                                    : isLockedByPayment
+                                      ? 'Payment Req.'
+                                      : 'Check In & Next'}
+                            </span>
+                          </Button>
+                        </div>
+
+                        <div
+                          className={`grid gap-2 ${
+                            shouldShowQuickRenew(scanResult.member.status)
+                              ? 'grid-cols-2'
+                              : 'grid-cols-1'
+                          }`}
                         >
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span className="whitespace-nowrap">
-                            {isSubmittingCheckIn
-                              ? 'Logging...'
-                              : isLocked
-                                ? 'Session Closed'
-                                : isLockedByDuplicate
-                                  ? 'Override Req.'
-                                  : isLockedByPayment
-                                    ? 'Payment Req.'
-                                    : 'Confirm Entry'}
-                          </span>
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="primary"
-                          onClick={handleRedirectToAttendance}
-                          className="flex-1 py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer bg-blue-600 hover:bg-blue-500"
-                        >
-                          <span className="whitespace-nowrap">
-                            {scanResult.member.status === 'Scheduled'
-                              ? 'Daily Walk-In'
-                              : 'Walk-In Pass'}
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                        </Button>
-                      )}
-                    </div>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => handleConfirmCheckIn(false)}
+                            disabled={
+                              isSubmittingCheckIn ||
+                              isLockedByDuplicate ||
+                              isLockedByPayment ||
+                              isLocked
+                            }
+                            className="min-h-[40px] py-2 text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <span>Check In &amp; Logbook</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </Button>
+
+                          {shouldShowQuickRenew(scanResult.member.status) && (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={handleRenewMemberPlan}
+                              className="min-h-[40px] py-2 text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer border-amber-500/40 text-amber-300"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                              <span>Renew Plan</span>
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 pt-1">
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={handleScanAgain}
+                            className="min-h-[44px] py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                            <span>Scan Again</span>
+                          </Button>
+
+                          {shouldShowQuickRenew(scanResult.member.status) ? (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              onClick={handleRenewMemberPlan}
+                              className="min-h-[44px] py-2.5 text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                              <span>Renew Plan</span>
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              onClick={handleRedirectToAttendance}
+                              className="min-h-[44px] py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer bg-blue-600 hover:bg-blue-500"
+                            >
+                              <span>
+                                {scanResult.member.status === 'Scheduled'
+                                  ? 'Daily Walk-In'
+                                  : 'Walk-In Pass'}
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                            </Button>
+                          )}
+                        </div>
+
+                        {shouldShowQuickRenew(scanResult.member.status) && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={handleRedirectToAttendance}
+                            className="w-full min-h-[40px] py-2 text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <span>Daily Walk-In Pass</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1630,7 +1776,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   initial={{ opacity: 0, y: -16 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3 }}
-                  className="w-full max-w-lg flex items-center justify-between px-3.5 py-2 bg-slate-900/95 dark:bg-zinc-900/95 rounded-2xl border border-white/10 shadow-2xl shrink-0 z-10"
+                  className="w-full max-w-lg md:max-w-2xl flex items-center justify-between px-3.5 py-2 bg-slate-900/95 dark:bg-zinc-900/95 rounded-2xl border border-white/10 shadow-2xl shrink-0 z-10"
                 >
                   <div className="flex items-center gap-2.5">
                     <div
@@ -1658,7 +1804,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                             ? 'BARCODE LASER SCANNER'
                             : 'QR CODE SCANNER'}
                       </h2>
-                      <p className="text-[10px] text-slate-400 font-medium truncate max-w-50 sm:max-w-70">
+                      <p className="text-[10px] text-slate-400 font-medium truncate max-w-50 sm:max-w-96">
                         {isCartMode
                           ? `Cart Active (${productCart.reduce((s, i) => s + i.quantity, 0)} Items) • PR-XXXX & External Barcode`
                           : scanMode === 'barcode'
@@ -1673,7 +1819,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                       <button
                         type="button"
                         onClick={toggleTorch}
-                        className={`w-9 h-9 flex items-center justify-center rounded-full border transition-all cursor-pointer shrink-0 ${
+                        className={`w-9 h-9 aspect-square p-0 flex items-center justify-center rounded-full border transition-all cursor-pointer shrink-0 ${
                           torchEnabled
                             ? 'bg-amber-500 text-black border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.5)]'
                             : 'bg-white/10 hover:bg-white/20 border-white/15 text-slate-300'
@@ -1691,7 +1837,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                     <button
                       type="button"
                       onClick={handleCloseScanner}
-                      className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-95 shrink-0"
+                      className="w-9 h-9 aspect-square p-0 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-95 shrink-0"
                       title="Close Scanner"
                     >
                       <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -1700,11 +1846,11 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                 </motion.div>
 
                 {/* SCAN MODE TOGGLE BAR */}
-                <div className="w-full max-w-xs mt-2 mb-1 flex items-center p-1 bg-zinc-900/95 border border-white/10 rounded-2xl shadow-lg z-10">
+                <div className="w-full max-w-xs sm:max-w-sm mt-2 mb-1 flex items-center p-1 bg-zinc-900/95 border border-white/10 rounded-2xl shadow-lg z-10">
                   <button
                     type="button"
                     onClick={() => setScanMode('qr')}
-                    className={`flex-1 py-1.5 px-3 rounded-xl text-[11px] font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`flex-1 min-h-[36px] py-1.5 px-3 rounded-xl text-[11px] font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                       scanMode === 'qr'
                         ? 'bg-cyan-500 text-black shadow-md shadow-cyan-500/30'
                         : 'text-zinc-400 hover:text-white'
@@ -1717,7 +1863,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setScanMode('barcode')}
-                    className={`flex-1 py-1.5 px-3 rounded-xl text-[11px] font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`flex-1 min-h-[36px] py-1.5 px-3 rounded-xl text-[11px] font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                       scanMode === 'barcode'
                         ? 'bg-amber-400 text-black shadow-md shadow-amber-400/30'
                         : 'text-zinc-400 hover:text-white'
@@ -1729,7 +1875,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                 </div>
 
                 {/* CENTER VIEWPORT */}
-                <div className="flex-1 flex flex-col items-center justify-center w-full max-w-lg my-auto py-1 gap-2.5 min-h-0">
+                <div className="flex-1 flex flex-col items-center justify-center w-full max-w-lg md:max-w-2xl my-auto py-1 gap-2.5 min-h-0">
                   <div
                     style={{
                       contain: 'layout paint style',
@@ -2004,7 +2150,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                 </div>
 
                 {/* BOTTOM SEARCH & CART MODAL TRIGGER BAR */}
-                <div className="w-full max-w-lg space-y-2 shrink-0 z-20">
+                <div className="w-full max-w-lg md:max-w-2xl space-y-2 shrink-0 z-20">
                   <form
                     onSubmit={handleManualSubmit}
                     className="relative group w-full"
@@ -2027,12 +2173,12 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                             ? 'ENTER PRODUCT BARCODE / EXTERNAL ID...'
                             : 'ENTER REG-ID, MEMBER ID, OR PHONE...'
                       }
-                      className="w-full pl-10 pr-24 py-2.5 bg-zinc-900 border border-zinc-700/80 rounded-2xl text-[11px] sm:text-xs font-bold uppercase transition-colors outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 text-white placeholder-zinc-400 shadow-xl"
+                      className="w-full pl-10 pr-24 py-3 bg-zinc-900 border border-zinc-700/80 rounded-2xl text-[11px] sm:text-xs font-bold uppercase transition-colors outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 text-white placeholder-zinc-400 shadow-xl"
                     />
                     <button
                       type="submit"
                       disabled={!manualCode.trim() || isProcessing}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 bg-cyan-600 hover:bg-cyan-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-heading text-xs uppercase tracking-wider rounded-xl transition-colors cursor-pointer active:scale-95 z-10 shadow-sm"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[34px] px-3.5 py-1.5 bg-cyan-600 hover:bg-cyan-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-heading text-xs uppercase tracking-wider rounded-xl transition-colors cursor-pointer active:scale-95 z-10 shadow-sm"
                     >
                       {isProcessing ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -2048,7 +2194,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                       className="w-full p-3 bg-zinc-900 border-2 border-emerald-500/50 rounded-3xl shadow-xl flex items-center justify-between cursor-pointer select-none hover:bg-zinc-850 active:scale-[0.99] transition-transform gap-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
                           <ShoppingBag className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 text-left">
@@ -2062,20 +2208,20 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleClearCart();
                           }}
-                          className="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+                          className="w-9 h-9 aspect-square p-0 flex items-center justify-center rounded-full text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
                           title="Clear Cart"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
 
-                        <span className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 shadow-sm">
+                        <span className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 shadow-sm">
                           <span>Checkout</span>
                           <ChevronUp className="w-3.5 h-3.5" />
                         </span>
@@ -2117,7 +2263,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   : undefined
               }
               onClick={(e) => e.stopPropagation()}
-              className={`w-full sm:max-w-lg sm:!h-auto sm:max-h-[85vh] bg-zinc-900 border-t sm:border border-emerald-500/40 shadow-2xl flex flex-col overflow-hidden relative text-left [contain:layout_style] ${
+              className={`w-full sm:max-w-lg md:max-w-xl sm:!h-auto sm:max-h-[85vh] bg-zinc-900 border-t sm:border border-emerald-500/40 shadow-2xl flex flex-col overflow-hidden relative text-left [contain:layout_style] ${
                 isCartSheetExpanded
                   ? 'rounded-none sm:rounded-3xl'
                   : 'rounded-t-3xl sm:rounded-3xl'
@@ -2145,7 +2291,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                 className="px-4 pb-3 sm:p-4 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0 bg-zinc-900 touch-none sm:touch-auto cursor-grab sm:cursor-default active:cursor-grabbing sm:active:cursor-default"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
                     <ShoppingBag className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -2162,7 +2308,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   <button
                     type="button"
                     onClick={handleClearCart}
-                    className="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+                    className="w-9 h-9 aspect-square p-0 flex items-center justify-center rounded-full text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
                     title="Clear Cart"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -2170,7 +2316,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsCartModalOpen(false)}
-                    className="w-8 h-8 flex items-center justify-center rounded-full bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-700 transition-colors cursor-pointer shrink-0"
+                    className="w-9 h-9 aspect-square p-0 flex items-center justify-center rounded-full bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-700 transition-colors cursor-pointer shrink-0"
                     title="Close Cart"
                   >
                     <X className="w-4 h-4" />
@@ -2190,13 +2336,13 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   {productCart.map((item, idx) => (
                     <div
                       key={item.product.id}
-                      className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2.5 text-xs transition-colors ${
+                      className={`p-3 rounded-2xl border flex items-center justify-between gap-2.5 text-xs transition-colors ${
                         lastScannedProduct?.product.id === item.product.id
                           ? 'bg-emerald-950/40 border-emerald-500/50 shadow-inner'
                           : 'bg-zinc-950/80 border-zinc-800'
                       }`}
                     >
-                      <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-700/80 overflow-hidden flex items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-700/80 overflow-hidden flex items-center justify-center shrink-0">
                         {item.product.imageUrl ? (
                           <CachedImg
                             src={item.product.imageUrl}
@@ -2210,14 +2356,14 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <h5 className="font-bold text-white uppercase truncate text-xs">
+                        <h5 className="font-bold text-white uppercase line-clamp-2 leading-snug text-xs">
                           {item.product.productName}
                         </h5>
-                        <div className="flex items-center gap-2 mt-0.5">
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="text-[11px] text-emerald-400 font-mono font-bold">
                             ₱{item.product.sellingPrice.toFixed(2)}
                           </span>
-                          <span className="text-[10px] text-zinc-400 font-mono truncate">
+                          <span className="text-[10px] text-zinc-400 font-mono">
                             {item.product.barcodeId}
                           </span>
                         </div>
@@ -2227,17 +2373,19 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                         <button
                           type="button"
                           onClick={() => handleUpdateCartQty(idx, -1)}
-                          className="w-7 h-7 rounded-full bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 transition-colors cursor-pointer"
+                          className="w-9 h-9 aspect-square p-0 shrink-0 rounded-full bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 active:scale-95 transition-all cursor-pointer"
+                          title="Decrease quantity"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="font-mono font-bold w-5 text-center text-xs text-white">
+                        <span className="font-mono font-bold w-6 text-center text-xs text-white">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleUpdateCartQty(idx, 1)}
-                          className="w-7 h-7 rounded-full bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 transition-colors cursor-pointer"
+                          className="w-9 h-9 aspect-square p-0 shrink-0 rounded-full bg-zinc-800 text-white flex items-center justify-center font-bold hover:bg-zinc-700 active:scale-95 transition-all cursor-pointer"
+                          title="Increase quantity"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -2246,16 +2394,16 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   ))}
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-zinc-800">
+                <div className="space-y-2.5 pt-2 border-t border-zinc-800">
                   <span className="text-[10px] font-bold text-zinc-400 uppercase block">
                     Payment Settlement Method
                   </span>
 
-                  <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-950 rounded-xl">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-950 rounded-xl">
                     <button
                       type="button"
                       onClick={() => setSalePaymentMethod('Cash')}
-                      className={`py-2 text-[11px] font-bold uppercase rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`min-h-[38px] py-2 text-[11px] font-bold uppercase rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         salePaymentMethod === 'Cash'
                           ? 'bg-cyan-600 text-white shadow-xs'
                           : 'text-zinc-400 hover:text-white'
@@ -2266,7 +2414,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setSalePaymentMethod('GCash')}
-                      className={`py-2 text-[11px] font-bold uppercase rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`min-h-[38px] py-2 text-[11px] font-bold uppercase rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         salePaymentMethod === 'GCash'
                           ? 'bg-cyan-600 text-white shadow-xs'
                           : 'text-zinc-400 hover:text-white'
@@ -2277,10 +2425,23 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   </div>
 
                   {salePaymentMethod === 'Cash' ? (
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase text-zinc-400 block">
-                        Amount Received (PHP)
-                      </label>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[10px] font-bold uppercase text-zinc-400 block">
+                          Amount Received (PHP)
+                        </label>
+                        {cartTotalPayable > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSaleAmountReceived(cartTotalPayable.toFixed(2))
+                            }
+                            className="text-[10px] font-mono font-bold uppercase text-emerald-400 hover:underline cursor-pointer"
+                          >
+                            Exact ₱{cartTotalPayable.toFixed(2)}
+                          </button>
+                        )}
+                      </div>
                       <div className="relative">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 font-bold font-mono text-xs">
                           ₱
@@ -2293,21 +2454,31 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                           value={saleAmountReceived}
                           onChange={(e) => setSaleAmountReceived(e.target.value)}
                           placeholder="0.00"
-                          className="w-full pl-7 pr-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl font-mono text-xs font-bold outline-none focus:border-cyan-500 text-white"
+                          className="w-full pl-7 pr-3 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl font-mono text-xs font-bold outline-none focus:border-cyan-500 text-white"
                         />
                       </div>
-                      {saleAmountReceived && (
-                        <div className="text-[11px] font-bold text-emerald-400 flex justify-between pt-0.5">
-                          <span>Change Due:</span>
-                          <span className="font-mono">
-                            ₱
-                            {Math.max(
-                              0,
-                              Number(saleAmountReceived) - cartTotalPayable
-                            ).toFixed(2)}
-                          </span>
-                        </div>
-                      )}
+
+                      {saleAmountReceived && (() => {
+                        const settlement = calculateCashSettlement(
+                          saleAmountReceived,
+                          cartTotalPayable
+                        );
+                        return settlement.isSufficient ? (
+                          <div className="text-[11px] font-bold text-emerald-400 flex justify-between pt-0.5">
+                            <span>Change Due:</span>
+                            <span className="font-mono">
+                              ₱{settlement.changeDue.toFixed(2)}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] font-bold text-rose-400 flex justify-between pt-0.5">
+                            <span>Short by:</span>
+                            <span className="font-mono">
+                              ₱{settlement.shortfall.toFixed(2)}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
                   ) : (
                     <div className="space-y-1">
@@ -2323,13 +2494,13 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                         value={saleReferenceNumber}
                         onChange={(e) =>
                           setSaleReferenceNumber(
-                            e.target.value.replace(/\D/g, '').slice(0, 13)
+                            sanitizeGcashReferenceInput(e.target.value)
                           )
                         }
                         placeholder="ENTER 13-DIGIT REF NO..."
-                        className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl font-mono text-xs font-bold outline-none focus:border-cyan-500 text-white"
+                        className="w-full px-3 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl font-mono text-xs font-bold outline-none focus:border-cyan-500 text-white"
                       />
-                      {/^\d{13}$/.test(saleReferenceNumber.trim()) ? (
+                      {isValidGcashReference(saleReferenceNumber) ? (
                         <span className="text-[10px] text-emerald-400 font-bold block">
                           ✓ 13-digit GCash validated
                         </span>

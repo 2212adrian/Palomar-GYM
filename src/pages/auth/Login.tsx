@@ -2569,7 +2569,7 @@ export const Login: React.FC = () => {
 
             {/* RIGHT PANEL (Carousel & Gym Details) */}
             <div
-              className={`auth-right h-full relative overflow-hidden hidden lg:block -ml-[2px] pl-[2px] select-none transition-all duration-[1200ms] ease-[cubic-bezier(0.77,0,0.175,1)] ${
+              className={`auth-right h-full relative z-10 overflow-hidden hidden lg:block select-none transition-all duration-[1200ms] ease-[cubic-bezier(0.77,0,0.175,1)] ${
                 isFlipped ? 'carousel-flipped' : ''
               }`}
               style={{
