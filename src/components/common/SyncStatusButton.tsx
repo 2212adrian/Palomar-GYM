@@ -22,6 +22,9 @@ export const SyncStatusButton: React.FC = () => {
   const [cloudConflictCount, setCloudConflictCount] = useState<number>(0);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
 
   const refreshVaultStatus = useCallback(async () => {
     try {
@@ -72,10 +75,18 @@ export const SyncStatusButton: React.FC = () => {
     const handleSyncUpdated = () => {
       refreshVaultStatus();
     };
+    const handleOnline = () => {
+      setIsOffline(false);
+      refreshVaultStatus();
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      refreshVaultStatus();
+    };
 
     window.addEventListener('palomar:sync-updated', handleSyncUpdated);
-    window.addEventListener('online', handleSyncUpdated);
-    window.addEventListener('offline', handleSyncUpdated);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     let channel: any = null;
     const isOnline = typeof navigator === 'undefined' || navigator.onLine;
@@ -111,15 +122,14 @@ export const SyncStatusButton: React.FC = () => {
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      if (typeof navigator === 'undefined' || navigator.onLine) {
-        refreshVaultStatus();
-      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      refreshVaultStatus();
     }, 8000);
 
     return () => {
       window.removeEventListener('palomar:sync-updated', handleSyncUpdated);
-      window.removeEventListener('online', handleSyncUpdated);
-      window.removeEventListener('offline', handleSyncUpdated);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       if (channel) supabase.removeChannel(channel);
       clearInterval(interval);
     };
@@ -135,7 +145,6 @@ export const SyncStatusButton: React.FC = () => {
 
   const totalConflictsCount = Math.max(conflicts.length, cloudConflictCount);
   const activeCount = Math.max(pendingCount, queueCount);
-  const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
 
   if (totalConflictsCount === 0 && activeCount === 0 && !isModalOpen && !isSyncing) {
     return null;
@@ -178,8 +187,8 @@ export const SyncStatusButton: React.FC = () => {
         >
           <CloudOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
           <span className="hidden sm:inline">Saved Offline ({activeCount})</span>
-          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-slate-900 text-[9px] font-bold font-mono flex items-center justify-center">
-            {activeCount}
+          <span className="inline sm:hidden font-mono font-bold whitespace-nowrap">
+            Offline • {activeCount}
           </span>
         </button>
       ) : (

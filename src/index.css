@@ -198,7 +198,6 @@ body,
   display: flex;
   justify-content: center !important;
   align-items: center !important;
-  padding-right: 0 !important;
   overflow: hidden;
   flex: 1 0 100%;
   border: none !important;
@@ -659,10 +658,25 @@ body.print-portal-open nav {
 }
 
 /* ==========================================================
-   REACT TOASTIFY ADAPTIVE THEME OVERRIDES (LIGHT & DARK)
+   SMART TOAST SYSTEM OVERRIDES (LIGHT & DARK, STACKED, BOTTOM)
    ========================================================== */
 .Toastify__toast-container {
   z-index: 100000 !important;
+  padding: 0 !important;
+}
+
+.Toastify__toast-container--bottom-right {
+  bottom: 1.25rem !important;
+  right: 1.25rem !important;
+  width: min(360px, calc(100vw - 2.5rem)) !important;
+}
+
+.Toastify__toast-container--bottom-center {
+  bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: calc(100vw - 2rem) !important;
+  max-width: 380px !important;
 }
 
 /* Universal Toast Theme (Uses CSS Variables for Automatic Light/Dark Mode) */
@@ -671,26 +685,46 @@ body.print-portal-open nav {
 .Toastify__toast-theme--dark,
 .Toastify__toast-theme--colored {
   font-family: 'Inter', sans-serif !important;
-  border-radius: 16px !important;
-  font-size: 12px !important;
+  border-radius: 14px !important;
+  font-size: 12.5px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.3px !important;
-  padding: 14px 18px !important;
-  background-color: var(
-    --bg-card
-  ) !important; /* White in Light Mode, #161920 in Dark Mode */
-  color: var(
-    --color-text
-  ) !important; /* Dark Navy in Light Mode, Slate White in Dark Mode */
+  letter-spacing: 0.1px !important;
+  padding: 13px 16px !important;
+  min-height: 54px !important;
+  margin-bottom: 0 !important;
+  background-color: var(--bg-card) !important;
+  color: var(--color-text) !important;
   border: 1px solid var(--border-color) !important;
   box-shadow:
-    0 12px 36px -8px rgba(11, 26, 48, 0.08),
-    0 4px 12px -2px rgba(11, 26, 48, 0.04) !important;
+    0 14px 36px -10px rgba(0, 0, 0, 0.35),
+    0 4px 12px -4px rgba(0, 0, 0, 0.2) !important;
   transition:
-    background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.25s ease !important;
+}
+
+.Toastify__toast--success {
+  border-color: rgba(16, 185, 129, 0.45) !important;
+}
+
+.Toastify__toast--error {
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+
+.Toastify__toast--info {
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+
+.Toastify__toast--warning {
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+/* Subtle paused indicator on hover */
+.Toastify__toast:hover {
+  border-color: rgba(20, 184, 166, 0.65) !important;
 }
 
 /* Close Button Colors */
@@ -699,13 +733,14 @@ body.print-portal-open nav {
 .Toastify__close-button--dark {
   color: var(--color-text) !important;
   opacity: 0.5 !important;
+  align-self: center !important;
 }
 
 .Toastify__close-button:hover {
   opacity: 1 !important;
 }
 
-/* Default Progress Bar */
+/* Progress Bar */
 .Toastify__progress-bar,
 .Toastify__progress-bar--light,
 .Toastify__progress-bar--dark {
@@ -713,7 +748,6 @@ body.print-portal-open nav {
   height: 3px !important;
 }
 
-/* Status Specific Indicator Overrides */
 .Toastify__progress-bar--success {
   background: #10b981 !important;
 }

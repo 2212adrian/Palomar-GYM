@@ -5,6 +5,10 @@ import { supabase } from '../lib/supabase/client';
 import { isCapacitorApp } from '../lib/platform';
 import { useAuthStore } from './authStore';
 import { isSuperAdmin } from '../constants/auth';
+import {
+  syncScheduledPhoneNotifications,
+  type NotificationSchedulePrefs,
+} from '../lib/notificationScheduler';
 
 import { App as CapApp } from '@capacitor/app';
 
@@ -304,6 +308,9 @@ interface NotificationState {
 
   checkBrowserPermission: () => Promise<NotificationPermission>;
   requestBrowserPermission: () => Promise<NotificationPermission>;
+  resyncScheduledNotifications: (
+    prefsOverride?: NotificationSchedulePrefs
+  ) => Promise<{ scheduledCount: number; nextAt: string | null }>;
   fetchNotifications: (
     userEmail?: string | null,
     userRole?: string | null,
@@ -424,6 +431,9 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
               ? 'denied'
               : 'default';
         set({ browserPermission: permission });
+        if (permission === 'granted') {
+          void get().resyncScheduledNotifications();
+        }
         return permission;
       } catch (err) {
         console.warn('Error requesting capacitor notification permission:', err);
@@ -437,11 +447,31 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     try {
       const permission = await Notification.requestPermission();
       set({ browserPermission: permission });
+      if (permission === 'granted') {
+        void get().resyncScheduledNotifications();
+      }
       return permission;
     } catch (err) {
       console.warn('Error requesting notification permission:', err);
       return 'denied';
     }
+  },
+
+  resyncScheduledNotifications: async (prefsOverride) => {
+    const state = get();
+    return syncScheduledPhoneNotifications(
+      {
+        expiringMembers: state.expiringMembers,
+        unreadIncidentsCount: state.unreadIncidents.length,
+        highPriorityIncidentsCount: state.unreadIncidents.filter(
+          (i) => i.priority === 'High'
+        ).length,
+        pendingCashApprovalsCount: state.pendingCashApprovalsCount,
+        stockAlertsCount: state.stockAlertsCount,
+        outOfStockCount: state.noStockCount,
+      },
+      prefsOverride
+    );
   },
 
   fetchNotifications: async (
@@ -914,6 +944,18 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       recycleBinSales: recycleSalesList,
       recycleBinLogbook: recycleLogbookList,
       unreadBadgeCount: unreadBadge,
+    });
+
+    // Keep Capacitor phone scheduled alerts in sync with latest actionable counts
+    void syncScheduledPhoneNotifications({
+      expiringMembers: expiringList,
+      unreadIncidentsCount: unreadList.length,
+      highPriorityIncidentsCount: unreadList.filter(
+        (i) => i.priority === 'High'
+      ).length,
+      pendingCashApprovalsCount: pendingApprovals,
+      stockAlertsCount: noStock + lowStock,
+      outOfStockCount: noStock,
     });
     };
 

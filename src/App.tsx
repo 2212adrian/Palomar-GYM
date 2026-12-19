@@ -6,8 +6,9 @@ import {
   markPendingNewLogin,
 } from './stores/authStore';
 import { AppRoutes, navigateApp } from './routes';
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { SmartToastHost } from './lib/smartToast';
 
 // Component Imports
 import { Modal } from './components/ui/Modal';
@@ -84,18 +85,41 @@ export const App: React.FC = () => {
     isExitModalOpenRef.current = isExitModalOpen;
   }, [isExitModalOpen]);
 
-  // Prompt camera and notification permissions immediately upon login
+  // Prompt camera and notification permissions when idle after login so startup stays responsive
   useEffect(() => {
-    if (user?.id) {
-      const askedKey = `palomar_perm_asked_${user.id}`;
-      const alreadyAsked = sessionStorage.getItem(askedKey);
-      if (!alreadyAsked) {
-        sessionStorage.setItem(askedKey, 'true');
-        promptInitialPermissionsOnLogin().catch((err) => {
-          console.warn('Initial permissions prompt handled:', err);
-        });
-      }
+    if (!user?.id) return;
+    const askedKey = `palomar_perm_asked_${user.id}`;
+    const alreadyAsked = sessionStorage.getItem(askedKey);
+    if (alreadyAsked) return;
+
+    sessionStorage.setItem(askedKey, 'true');
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const runPrompt = () => {
+      promptInitialPermissionsOnLogin().catch((err) => {
+        console.warn('Initial permissions prompt handled:', err);
+      });
+    };
+
+    let idleId: number | undefined;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(runPrompt, { timeout: 1500 });
+    } else {
+      fallbackTimer = setTimeout(runPrompt, 800);
     }
+
+    return () => {
+      if (idleId !== undefined && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (fallbackTimer !== undefined) {
+        clearTimeout(fallbackTimer);
+      }
+    };
   }, [user?.id]);
 
   // Background Sync & ServiceWorker coordination for offline transactions & daily session consolidation
@@ -359,13 +383,33 @@ export const App: React.FC = () => {
       }
     };
 
-    const initialTimer = setTimeout(checkPwaVersion, 4000);
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleCheckId: number | undefined;
+
+    const initialTimer = setTimeout(() => {
+      if (typeof win.requestIdleCallback === 'function') {
+        idleCheckId = win.requestIdleCallback(
+          () => {
+            void checkPwaVersion();
+          },
+          { timeout: 2500 }
+        );
+      } else {
+        void checkPwaVersion();
+      }
+    }, 4000);
     const intervalTimer = setInterval(checkPwaVersion, 20 * 60 * 1000);
 
     return () => {
       isSubscribed = false;
       clearTimeout(initialTimer);
       clearInterval(intervalTimer);
+      if (idleCheckId !== undefined && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleCheckId);
+      }
 
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener(
@@ -606,20 +650,8 @@ export const App: React.FC = () => {
         ) : (
           <AppRoutes />
         )}
-        {/* Toast Notification Layer - limit={6} prevents stacked duplicate notifications */}
-        <ToastContainer
-          limit={6}
-          position="top-right"
-          autoClose={4000}
-          hideProgressBar={false}
-          newestOnTop={true}
-          closeOnClick
-          rtl={false}
-          pauseOnFocusLoss
-          draggable
-          pauseOnHover
-          theme="dark"
-        />
+        {/* Smart Toast Notification Layer (bottom-center mobile, bottom-right desktop, max 3 stacked, readable duration, deduped counts) */}
+        <SmartToastHost />
 
         <WhatsNewModal />
         <OfflineStatus />

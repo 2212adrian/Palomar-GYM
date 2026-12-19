@@ -13,6 +13,7 @@ import {
 import { Download, RefreshCw, Sparkles, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import pkg from '../../../package.json';
+import { isCapacitorApp, isPWA } from '../../lib/platform';
 
 const NATIVE_INSTALLED_VER_KEY = 'palomar_native_installed_ver';
 
@@ -150,6 +151,11 @@ export const VersionUpdateManager: React.FC = () => {
     }
   };
 
+  const isNative = isCapacitorApp();
+  const isPwaApp = !isNative && isPWA();
+  const showDownloadButton = !isPwaApp;
+  const showRestartButton = !isNative;
+
   if (!isModalOpen || !availableRelease) {
     return null;
   }
@@ -207,34 +213,42 @@ export const VersionUpdateManager: React.FC = () => {
         )}
 
         <div className="flex flex-col sm:flex-row gap-2 pt-2">
-          <button
-            type="button"
-            onClick={handleDownloadAndInstall}
-            disabled={isUpdating}
-            className="flex-1 py-2.5 px-4 bg-(--color-primary) hover:bg-(--color-primary-hover) disabled:opacity-50 text-white rounded-xl text-xs font-heading font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-md transition-all active:scale-95"
-          >
-            {isUpdating ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Downloading...</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-4 h-4" />
-                <span>Download & Install</span>
-              </>
-            )}
-          </button>
+          {showDownloadButton && (
+            <button
+              type="button"
+              onClick={handleDownloadAndInstall}
+              disabled={isUpdating}
+              className="flex-1 py-2.5 px-4 bg-(--color-primary) hover:bg-(--color-primary-hover) disabled:opacity-50 text-white rounded-xl text-xs font-heading font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-md transition-all active:scale-95"
+            >
+              {isUpdating ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Downloading...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" />
+                  <span>Download & Install</span>
+                </>
+              )}
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={forceRestartWebview}
-            className="py-2.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-heading font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
-            title="Purges cached assets and reloads webview"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Force Restart</span>
-          </button>
+          {showRestartButton && (
+            <button
+              type="button"
+              onClick={forceRestartWebview}
+              className={`${showDownloadButton ? '' : 'flex-1'} py-2.5 px-4 ${
+                showDownloadButton
+                  ? 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                  : 'bg-(--color-primary) hover:bg-(--color-primary-hover) text-white shadow-md'
+              } rounded-xl text-xs font-heading font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95`}
+              title="Clears cached assets and restarts the app"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Restart now</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

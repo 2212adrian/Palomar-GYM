@@ -272,7 +272,33 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={config.title}
-      className="w-full max-w-md mx-auto my-auto p-6 text-left"
+      className="w-full max-w-md mx-auto my-auto text-left"
+      footer={
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleExplicitCancel}
+            disabled={isSubmitting}
+            className="flex-1 py-2.5 text-xs"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="cash-tx-form"
+            variant="primary"
+            disabled={exceedsDrawerCash || isSubmitting || !isDigitalInRefValid}
+            loading={isSubmitting}
+            className={`flex-1 py-2.5 text-xs ${config.btnClass}`}
+          >
+            <Check className="w-4 h-4 mr-1" />
+            {willRequireApproval
+              ? `REQUEST ${type.replace('_', ' ').toUpperCase()}`
+              : `CONFIRM ${type.replace('_', ' ').toUpperCase()}`}
+          </Button>
+        </div>
+      }
     >
       <div
         className={`flex items-center gap-3 p-3.5 border rounded-2xl mb-4 ${config.headerBg}`}
@@ -298,7 +324,7 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="cash-tx-form" onSubmit={handleSubmit} className="space-y-4">
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
@@ -426,28 +452,6 @@ export const CashTransactionModal: React.FC<CashTransactionModalProps> = ({
             </span>
           </div>
         )}
-
-        <div className="flex gap-2 pt-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handleExplicitCancel}
-            disabled={isSubmitting}
-            className="flex-1 py-2.5 text-xs"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={exceedsDrawerCash || isSubmitting || !isDigitalInRefValid}
-            loading={isSubmitting}
-            className={`flex-1 py-2.5 text-xs ${config.btnClass}`}
-          >
-            <Check className="w-4 h-4 mr-1" />
-            {willRequireApproval ? `REQUEST ${type.replace('_', ' ').toUpperCase()}` : `CONFIRM ${type.replace('_', ' ').toUpperCase()}`}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

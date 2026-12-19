@@ -16,6 +16,36 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.0.18',
+    date: '2026-12-18',
+    summary:
+      'Smarter scheduled Capacitor phone alerts that work even when the app is closed, built-in Feedback & Suggestions logging straight to Audit Logs, Development-only environment notices, unified signature viewing across all member workflows, pinned modal action footers, RBAC-aware Undo Delete toast, mobile swipe actions for Products and Members, PWA vs Capacitor update/restart refinements, and sticky Settings Save Changes bar positioning above the mobile navbar.',
+    sections: [
+      {
+        type: 'Smarter Notifications & Scheduled Phone Alerts',
+        items: [
+          'Background Capacitor Phone Reminders: Scheduled native local phone notifications for expiring memberships (daily digest plus exact day-of-expiry alerts), unread incident reports, pending cash approvals, and low/out-of-stock products—so staff and admins get notified even when the app is closed or idle.',
+          'Customizable Alert Schedule: Added Phone Alerts & Reminder Schedule controls in System Information (accessible from the notification bell footer) with master enable/disable, daily reminder hour picker, per-category toggles, permission status, and a Send Test Alert button.',
+        ],
+      },
+      {
+        type: 'Feedback & Suggestions, Environment Clarity & Version Safety',
+        items: [
+          'Feedback & Suggestions (Audit-Logged): Added a Feedback & Suggestions modal under System Information with category selection, subject, description, live character counters, and automatic platform/version/environment tagging—saved directly to Audit Logs with no extra database table.',
+          'Development Environment Notice: Added automatic Development vs Production detection that shows a clear warning banner in System Information and a dismissible top indicator strip exclusively in Development, keeping Production uncluttered.',
+          'PWA vs Capacitor Update Rules: Hidden APK Download controls inside installed PWAs, hidden Restart controls inside the Capacitor native app, renamed "Force Restart" to "Restart now", and fixed the mobile/tablet Settings floating Cancel & Save Changes bar so it stays pinned above the bottom navigation bar.',
+        ],
+      },
+      {
+        type: 'Workflow Polish, Unified Signatures & Mobile Gestures',
+        items: [
+          'Unified Signature Viewer & Pinned Modal Footers: Standardized click-to-view minor/member signature viewing across Member Profile, Membership Plans, and Online Queue, and pinned primary Save/Add/Update/Cancel action bars at the bottom of modals so scrolling long forms never hides buttons.',
+          'Smart RBAC-Aware Undo Delete Toast & Mobile Swipe Cards: Modernized Undo Delete toast to appear only when no Recycle Bin is available (Staff or Incident Reports), and added mobile-only swipe gestures on Products (right to Edit, left to Delete for Admins) and Members (right to Renew or Locked, left to Profile).',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.17',
     date: '2026-12-18',
     summary:

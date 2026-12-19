@@ -136,8 +136,8 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
 
   return createPortal(
     <div className="fixed inset-0 z-2000 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in font-body text-xs text-slate-500">
-      <div className="bg-slate-50 dark:bg-[#17191c] border border-slate-200 dark:border-white/10 rounded-3xl w-full max-w-lg shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
-        <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/5 pb-3 text-slate-900 dark:text-white">
+      <div className="bg-slate-50 dark:bg-[#17191c] border border-slate-200 dark:border-white/10 rounded-3xl w-full max-w-lg shadow-2xl max-h-[85vh] flex flex-col overflow-hidden">
+        <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/5 px-6 pt-5 pb-3 text-slate-900 dark:text-white shrink-0">
           <h3 className="font-heading tracking-widest uppercase flex items-center gap-1.5">
             <QrCode className="w-5 h-5 text-(--color-primary-light)" />
             <span>QR BATCH PRINT MANAGER</span>
@@ -145,65 +145,67 @@ export const MemberQRPrintModal: React.FC<MemberQRPrintModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-neutral-900 border text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
+            className="w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full bg-slate-100 dark:bg-neutral-900 border text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-[11px] leading-relaxed">
-          Configure printable layouts and quantities for selected access cards.
-          QR sheets generate standard sizes optimized for print layouts.
-        </p>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-4 space-y-3">
+          <p className="text-[11px] leading-relaxed">
+            Configure printable layouts and quantities for selected access cards.
+            QR sheets generate standard sizes optimized for print layouts.
+          </p>
 
-        <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-          {targets.map((m) => {
-            const currentItem = printCollection.find(
-              (item) => item.id === m.id
-            );
-            const qty = currentItem ? currentItem.qty : 1;
+          <div className="space-y-2.5 pr-1">
+            {targets.map((m) => {
+              const currentItem = printCollection.find(
+                (item) => item.id === m.id
+              );
+              const qty = currentItem ? currentItem.qty : 1;
 
-            return (
-              <div
-                key={m.id}
-                className="p-3 bg-slate-100 dark:bg-zinc-900 rounded-xl border flex items-center justify-between gap-3 text-left"
-              >
-                <div className="min-w-0 flex-1">
-                  <h5 className="font-bold text-slate-900 dark:text-white truncate">
-                    {m.full_name}
-                  </h5>
-                  <span className="text-[10px] font-mono text-slate-400 mt-0.5 block">
-                    {m.member_id}
-                  </span>
+              return (
+                <div
+                  key={m.id}
+                  className="p-3 bg-slate-100 dark:bg-zinc-900 rounded-xl border flex items-center justify-between gap-3 text-left"
+                >
+                  <div className="min-w-0 flex-1">
+                    <h5 className="font-bold text-slate-900 dark:text-white truncate">
+                      {m.full_name}
+                    </h5>
+                    <span className="text-[10px] font-mono text-slate-400 mt-0.5 block">
+                      {m.member_id}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0 select-none">
+                    <button
+                      type="button"
+                      onClick={() => updateQty(m.id, -1)}
+                      className="w-7 h-7 aspect-square p-0 rounded-full border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer font-black shrink-0"
+                      aria-label={`Decrease copies for ${m.full_name}`}
+                    >
+                      -
+                    </button>
+                    <span className="w-8 text-center font-mono font-bold text-slate-900 dark:text-white">
+                      {qty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateQty(m.id, 1)}
+                      className="w-7 h-7 aspect-square p-0 rounded-full border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer font-black shrink-0"
+                      aria-label={`Increase copies for ${m.full_name}`}
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0 select-none">
-                  <button
-                    type="button"
-                    onClick={() => updateQty(m.id, -1)}
-                    className="w-7 h-7 rounded-full border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer font-black shrink-0"
-                    aria-label={`Decrease copies for ${m.full_name}`}
-                  >
-                    -
-                  </button>
-                  <span className="w-8 text-center font-mono font-bold text-slate-900 dark:text-white">
-                    {qty}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => updateQty(m.id, 1)}
-                    className="w-7 h-7 rounded-full border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer font-black shrink-0"
-                    aria-label={`Increase copies for ${m.full_name}`}
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex gap-3 pt-3">
+        <div className="flex gap-3 px-6 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-4 border-t border-slate-200 dark:border-white/5 shrink-0 bg-slate-50 dark:bg-[#17191c]">
           <button
             type="button"
             onClick={onClose}

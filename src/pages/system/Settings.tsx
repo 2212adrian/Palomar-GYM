@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { PersonalAccount } from './PersonalAccount';
@@ -988,30 +989,38 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* FLOATING ACTION BAR */}
-      {isChildDirty && !isOffline && (
-        <div className="fixed bottom-24 xl:bottom-10 left-1/2 -translate-x-1/2 z-200 flex items-center gap-3 animate-slide-up">
-          <button
-            onClick={handleTriggerChildCancel}
-            className="inline-flex items-center gap-1.5 px-5 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-800 dark:text-slate-200 text-[10px] font-heading tracking-widest uppercase rounded-xl shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer border border-slate-200 dark:border-white/5"
-          >
-            Cancel
-          </button>
+      {/* FLOATING ACTION BAR (Portaled to body to escape transformed/contained ancestors) */}
+      {isChildDirty &&
+        !isOffline &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-x-0 bottom-[calc(5.6rem+env(safe-area-inset-bottom,0px))] md:bottom-[calc(6.95rem+env(safe-area-inset-bottom,0px))] lg:bottom-8 z-[210] flex justify-center px-3 pointer-events-none">
+            <div className="pointer-events-auto flex items-center gap-2.5 p-1.5 rounded-2xl bg-white/95 dark:bg-[#161920]/95 backdrop-blur-md border border-slate-200/90 dark:border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.3)] animate-slide-up">
+              <button
+                type="button"
+                onClick={handleTriggerChildCancel}
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 sm:px-5 bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-800 dark:text-slate-200 text-xs font-heading tracking-widest uppercase rounded-xl transition-all duration-200 active:scale-95 cursor-pointer border border-slate-200 dark:border-white/5 whitespace-nowrap shrink-0"
+              >
+                Cancel
+              </button>
 
-          <button
-            onClick={handleTriggerChildSave}
-            disabled={isChildSaving}
-            className="inline-flex items-center gap-2.5 px-6 py-3 bg-(--color-primary) hover:bg-(--color-primary-hover) text-white text-[10px] font-heading tracking-widest uppercase rounded-xl shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer border border-blue-500/20"
-          >
-            {isChildSaving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 " />
-            )}
-            Save Changes
-          </button>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={handleTriggerChildSave}
+                disabled={isChildSaving}
+                className="inline-flex items-center justify-center gap-2 h-10 px-5 sm:px-6 bg-(--color-primary) hover:bg-(--color-primary-hover) disabled:opacity-60 text-white text-xs font-heading tracking-widest uppercase rounded-xl shadow-md active:scale-95 transition-all cursor-pointer border border-blue-500/20 whitespace-nowrap shrink-0"
+              >
+                {isChildSaving ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : (
+                  <Save className="w-4 h-4 shrink-0" />
+                )}
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

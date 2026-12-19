@@ -22,10 +22,12 @@ import { CashFloatModal } from '../../pages/cash/components/CashFloatModal';
 import { ScannerPage } from '../../pages/scanner/ScannerPage';
 import { BackupSafetyBanner } from '../ui/BackupSafetyBanner';
 import { CashSessionClosedBanner } from '../ui/CashSessionClosedBanner';
+import { EnvironmentNoticeBanner } from '../ui/EnvironmentNoticeBanner';
 import { SystemGuideModal } from '../guide/SystemGuideModal';
 import { getRouteVerticalIndex } from '../../constants/navigation';
 import { useBatterySaver } from '../../hooks/useBatterySaver';
 import { useModalDraftStore } from '../../stores/useModalDraftStore';
+import { setNotificationNavigateHandler } from '../../lib/notificationScheduler';
 
 interface TabLoadingContextType {
   startLoading: (id: string) => void;
@@ -47,6 +49,15 @@ export const SystemLayout: React.FC = () => {
   const mainScrollRef = useRef<HTMLElement>(null);
   const logout = useAuthStore((state) => state.logout);
   const { isBatterySaver } = useBatterySaver();
+
+  useEffect(() => {
+    setNotificationNavigateHandler((route) => {
+      navigate(route);
+    });
+    return () => {
+      setNotificationNavigateHandler(null);
+    };
+  }, [navigate]);
 
   // ─── Intro Curtain Detection Helper ───
   const checkShouldPlayIntro = (): boolean => {
@@ -180,7 +191,10 @@ export const SystemLayout: React.FC = () => {
     location.pathname.startsWith('/logbook') ||
     location.pathname.startsWith('/members/list') ||
     location.pathname.startsWith('/reports') ||
-    location.pathname.startsWith('/settings/database-backup');
+    location.pathname.startsWith('/settings/database-backup') ||
+    location.pathname.startsWith('/settings/user-management') ||
+    location.pathname.startsWith('/settings/rates-and-payments') ||
+    location.pathname.startsWith('/settings/gym-profile');
 
   // Scroll reset
   useEffect(() => {
@@ -336,6 +350,8 @@ export const SystemLayout: React.FC = () => {
     <TabLoadingContext.Provider value={tabLoadingValue}>
       <div className="relative h-[100dvh] overflow-hidden bg-slate-100/90 dark:bg-[#0b0e14] text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-500 font-sans">
 
+        {/* DEVELOPMENT-ONLY ENVIRONMENT NOTICE BANNER */}
+        <EnvironmentNoticeBanner />
         {/* GLOBAL RESTORATION BANNER */}
         <BackupSafetyBanner />
         {/* CASH SESSION CLOSED NOTICE BANNER */}

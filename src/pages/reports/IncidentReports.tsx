@@ -2107,10 +2107,12 @@ const handleBulkAction = async (
         </div>
       </div>
 
-      {/* Reusable Consolidated Multi-Stacked Countdown Toast */}
+      {/* Reusable Consolidated Multi-Stacked Countdown Toast (No Recycle Bin in Incident Reports) */}
       <UndoToast
         items={undoToastItems}
-        duration={5}
+        duration={6}
+        hasRecycleBin={false}
+        canAccessRecycleBin={false}
         onUndoItem={handleUndoDelete}
         onConfirmItem={handleConfirmDelete}
         onUndoAll={handleUndoAll}

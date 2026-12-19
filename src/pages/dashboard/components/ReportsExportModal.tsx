@@ -2300,7 +2300,46 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Official Reports & Operations Export Hub"
-      className="max-w-4xl w-full text-left p-6 max-h-[90vh] overflow-y-auto"
+      className="max-w-4xl w-full text-left"
+      footer={
+        <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5">
+          <Button
+            variant="secondary"
+            onClick={onClose}
+            className="w-full sm:w-auto text-xs py-2.5 px-4 cursor-pointer"
+          >
+            Close
+          </Button>
+
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={isExporting}
+            className="w-full sm:w-auto text-xs py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs select-none disabled:opacity-50"
+          >
+            {isExporting ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="w-4 h-4" />
+            )}
+            <span>Export CSV (Excel Format)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportPDF}
+            disabled={isExporting}
+            className="w-full sm:w-auto text-xs py-2.5 px-4 rounded-xl bg-[#123c73] hover:bg-[#0d2e5a] text-white font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs select-none disabled:opacity-50"
+          >
+            {isExporting ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileText className="w-4 h-4" />
+            )}
+            <span>Download Official PDF</span>
+          </button>
+        </div>
+      }
     >
       <button
         type="button"
@@ -3025,43 +3064,6 @@ export const ReportsExportModal: React.FC<ReportsExportModalProps> = ({
               <span className="truncate">{categoryStats.secondary}</span>
             </div>
           </div>
-        </div>
-
-        {/* ─── 5. ACTION BUTTONS ─── */}
-        <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2 border-t border-slate-200 dark:border-zinc-800">
-          <Button
-            variant="secondary"
-            onClick={onClose}
-            className="w-full sm:w-auto text-xs py-3 px-4 cursor-pointer"
-          >
-            Close
-          </Button>
-
-          <button
-            onClick={handleExportCSV}
-            disabled={isExporting}
-            className="w-full sm:w-auto text-xs py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs select-none disabled:opacity-50"
-          >
-            {isExporting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <FileSpreadsheet className="w-4 h-4" />
-            )}
-            <span>Export CSV (Excel Format)</span>
-          </button>
-
-          <button
-            onClick={handleExportPDF}
-            disabled={isExporting}
-            className="w-full sm:w-auto text-xs py-3 px-4 rounded-xl bg-[#123c73] hover:bg-[#0d2e5a] text-white font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs select-none disabled:opacity-50"
-          >
-            {isExporting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <FileText className="w-4 h-4" />
-            )}
-            <span>Download Official PDF</span>
-          </button>
         </div>
       </div>
     </Modal>

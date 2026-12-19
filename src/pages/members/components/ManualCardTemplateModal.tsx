@@ -64,9 +64,9 @@ export const ManualCardTemplateModal: React.FC<
 
   return createPortal(
     <div className="fixed inset-0 z-110 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in font-body text-xs text-(--color-text)">
-      <div className="bg-(--bg-card) border border-(--border-color) rounded-3xl w-full max-w-lg shadow-2xl p-6 space-y-6">
+      <div className="bg-(--bg-card) border border-(--border-color) rounded-3xl w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex justify-between items-center border-b border-(--border-color) pb-3">
+        <div className="flex justify-between items-center border-b border-(--border-color) px-6 pt-5 pb-3 shrink-0">
           <div className="flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-amber-500" />
             <h3 className="font-heading text-sm font-bold tracking-wider uppercase">
@@ -76,33 +76,36 @@ export const ManualCardTemplateModal: React.FC<
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
+            className="w-8 h-8 aspect-square p-0 flex items-center justify-center rounded-full bg-(--bg-page) border border-(--border-color) text-slate-400 hover:text-(--color-text) cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-[11px] text-slate-400 leading-relaxed text-left">
-          Official printable physical card background template for manually
-          filled client passes.
-        </p>
+        {/* Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-4 space-y-4">
+          <p className="text-[11px] text-slate-400 leading-relaxed text-left">
+            Official printable physical card background template for manually
+            filled client passes.
+          </p>
 
-        {/* Template Image Preview Container - FIXED: Padding + object-contain */}
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-full max-w-[400px] aspect-[1.586/1] rounded-2xl overflow-hidden border border-zinc-800 shadow-xl bg-black p-1.5 flex items-center justify-center">
-            <img
-              src={cardTemplateImg}
-              alt="Physical Member Card Template"
-              className="w-full h-full object-contain block"
-            />
+          {/* Template Image Preview Container - FIXED: Padding + object-contain */}
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-full max-w-[400px] aspect-[1.586/1] rounded-2xl overflow-hidden border border-zinc-800 shadow-xl bg-black p-1.5 flex items-center justify-center">
+              <img
+                src={cardTemplateImg}
+                alt="Physical Member Card Template"
+                className="w-full h-full object-contain block"
+              />
+            </div>
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">
+              Template Reference • Unmodified Full Asset
+            </span>
           </div>
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">
-            Template Reference • Unmodified Full Asset
-          </span>
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-3 pt-2">
+        {/* Pinned Actions */}
+        <div className="flex gap-3 px-6 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-4 border-t border-(--border-color) shrink-0 bg-(--bg-card)">
           <button
             type="button"
             onClick={onClose}

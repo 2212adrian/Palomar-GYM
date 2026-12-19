@@ -21,6 +21,7 @@ import {
   ArrowUpRight,
   Loader2,
   Trash2,
+  AlarmClock,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
@@ -884,22 +885,36 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
             </div>
 
             {/* FOOTER */}
-            <div className="p-3 border-t border-slate-100 dark:border-white/5 bg-slate-50/80 dark:bg-zinc-900/80 flex items-center justify-between text-[10px] font-heading shrink-0">
+            <div className="p-3 border-t border-slate-100 dark:border-white/5 bg-slate-50/80 dark:bg-zinc-900/80 flex items-center justify-between gap-2 text-[10px] font-heading shrink-0">
               {browserPermission !== 'granted' ? (
                 <button
                   type="button"
                   onClick={() => requestBrowserPermission()}
-                  className="text-blue-600 dark:text-white font-bold uppercase tracking-wider flex items-center gap-1.5 hover:underline cursor-pointer"
+                  className="text-blue-600 dark:text-white font-bold uppercase tracking-wider flex items-center gap-1.5 hover:underline cursor-pointer shrink-0"
                 >
                   <BellRing className="w-3.5 h-3.5" />
                   <span>Enable Push</span>
                 </button>
               ) : (
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-1 shrink-0">
                   <Check className="w-3 h-3 stroke-3" />
-                  <span>Push Enabled</span>
+                  <span>Push On</span>
                 </span>
               )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  handleNavigate('/settings/system-information', {
+                    state: { focusSection: 'notifications' },
+                  })
+                }
+                className="text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                title="Configure scheduled phone reminders"
+              >
+                <AlarmClock className="w-3.5 h-3.5" />
+                <span>Schedule</span>
+              </button>
 
               <button
                 type="button"
@@ -912,12 +927,12 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
                       : '/sales'
                   )
                 }
-                className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors"
+                className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors shrink-0"
               >
                 <span>
                   {pendingCashApprovalsCount > 0
-                    ? 'Drawer Ledger'
-                    : 'Dashboard'}
+                    ? 'Drawer'
+                    : 'View'}
                 </span>
                 <ChevronRight className="w-3 h-3" />
               </button>

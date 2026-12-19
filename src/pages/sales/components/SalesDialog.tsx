@@ -590,7 +590,36 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
       title={isSuccess ? 'SALE CONFIRMED' : 'RECORD SALE TRANSACTION'}
       className={`w-full max-w-md md:max-w-lg mx-auto my-auto ${
         isSuccess ? 'p-6 sm:p-8' : 'p-4 sm:p-6'
-      } overflow-y-auto max-h-[85vh] font-body relative text-left`}
+      } font-body relative text-left`}
+      footer={
+        !isSuccess ? (
+          <Button
+            onClick={handleCompleteSale}
+            disabled={
+              cart.length === 0 ||
+              isSubmitting ||
+              isLocked ||
+              !canOperateSession
+            }
+            title={
+              isLocked || !canOperateSession
+                ? getLockReason('process sales transactions')
+                : undefined
+            }
+            className={`py-3.5 w-full font-bold text-xs uppercase tracking-wider ${
+              isSubmitting || isLocked || !canOperateSession
+                ? 'opacity-50 cursor-not-allowed pointer-events-none'
+                : 'cursor-pointer'
+            }`}
+          >
+            {isSubmitting
+              ? 'PROCESSING TRANSACTION...'
+              : isLocked || !canOperateSession
+                ? 'SESSION CLOSED (LOCKED)'
+                : 'COMPLETE TRANSACTION'}
+          </Button>
+        ) : undefined
+      }
     >
       <button
         type="button"
@@ -1100,35 +1129,6 @@ export const SalesDialog: React.FC<SalesDialogProps> = ({
                 </div>
               </div>
             )}
-
-            {/* SUBMIT BUTTON */}
-            <div className="pt-3">
-              <Button
-                onClick={handleCompleteSale}
-                disabled={
-                  cart.length === 0 ||
-                  isSubmitting ||
-                  isLocked ||
-                  !canOperateSession
-                }
-                title={
-                  isLocked || !canOperateSession
-                    ? getLockReason('process sales transactions')
-                    : undefined
-                }
-                className={`py-3.5 w-full font-bold text-xs uppercase tracking-wider ${
-                  isSubmitting || isLocked || !canOperateSession
-                    ? 'opacity-50 cursor-not-allowed pointer-events-none'
-                    : 'cursor-pointer'
-                }`}
-              >
-                {isSubmitting
-                  ? 'PROCESSING TRANSACTION...'
-                  : isLocked || !canOperateSession
-                    ? 'SESSION CLOSED (LOCKED)'
-                    : 'COMPLETE TRANSACTION'}
-              </Button>
-            </div>
           </motion.div>
         ) : (
           <motion.div

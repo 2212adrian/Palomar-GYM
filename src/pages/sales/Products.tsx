@@ -46,6 +46,7 @@ import type { PrintableItem } from './utils/barcodePdfHelper';
 // Product Restoration Recovery Bin import
 import { ProductRecoveryModal } from './components/ProductRecycleBin';
 import { IndicationGuideBanner } from '../../components/guide/IndicationGuideBanner';
+import { MobileSwipeCard } from '../../components/ui/MobileSwipeCard';
 
 // Shared Layout Header Context
 import { HeaderActionsContext } from '../../routes';
@@ -2271,14 +2272,31 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                 const oldPrice = diff?.previous?.selling_price;
                 const oldStock = diff?.previous?.stock_quantity;
 
+                const canSwipeProduct = isAdmin && !isDeleted;
+
                 return (
-                  <div
+                  <MobileSwipeCard
                     key={product.id}
-                    ref={(el) => {
+                    enabled={canSwipeProduct}
+                    cardRef={(el) => {
                       if (el) mobileCardRefs.current.set(product.id, el);
                       else mobileCardRefs.current.delete(product.id);
                     }}
-                    onClick={() => {
+                    swipeRightAction={{
+                      label: 'EDIT',
+                      icon: <Pencil className="w-4 h-4" />,
+                      bgClassName: 'bg-blue-600',
+                      disabled: !canSwipeProduct,
+                      onTrigger: () => handleEditClick(product),
+                    }}
+                    swipeLeftAction={{
+                      label: 'DELETE',
+                      icon: <Trash2 className="w-4 h-4" />,
+                      bgClassName: 'bg-rose-600',
+                      disabled: !canSwipeProduct,
+                      onTrigger: () => setDeleteConfirmId(product.id),
+                    }}
+                    onCardClick={() => {
                       if (isDeleted) return;
                       setSelectedProductIds((prev) => {
                         if (!isMultiSelect) {
@@ -2322,7 +2340,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                         return next;
                       });
                     }}
-                    className={`capacitor-list-card p-4 border rounded-2xl relative flex flex-col gap-3 transition-all duration-200 cursor-pointer ${
+                    className={`capacitor-list-card p-4 border rounded-2xl relative flex flex-col gap-3 transition-[background-color,border-color,box-shadow] duration-200 cursor-pointer ${
                       isDeleted
                         ? '!bg-rose-500/15 border-rose-500 opacity-75 pointer-events-none'
                         : isAdded
@@ -2496,7 +2514,7 @@ const handleSaveProduct = async (e: React.FormEvent, bulkItems?: any[]) => {
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </MobileSwipeCard>
                 );
               })}
             </div>

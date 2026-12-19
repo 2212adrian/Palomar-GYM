@@ -34,6 +34,7 @@ import {
   ChevronDown,
   CheckSquare,
   Zap,
+  Send,
 } from 'lucide-react';
 import {
   motion,
@@ -88,7 +89,23 @@ import {
 import { ManualCardTemplateModal } from './components/ManualCardTemplateModal';
 import { MemberCardPrintModal } from './components/MemberCardPrintModal';
 import { MemberAvatar } from './components/MemberAvatar';
+import {
+  FOLLOW_UP_UPDATED_EVENT,
+  RenewalFollowUpModal,
+} from './components/RenewalFollowUpModal';
 import { prefetchImagesWithMeta } from '../../lib/cacheUtils';
+import { MobileSwipeCard } from '../../components/ui/MobileSwipeCard';
+import {
+  countPendingFollowUps,
+  getLocalDateKey,
+  readFollowUpStore,
+  type FollowUpStore,
+  type RetentionMemberCandidate,
+} from '../../lib/retentionUtils';
+import {
+  isValidGcashReference,
+  sanitizeGcashReferenceInput,
+} from '../../utils/posCalculations';
 import { toast } from 'react-toastify';
 
 interface MembersListProps {
@@ -353,6 +370,20 @@ export const MembersList: React.FC<MembersListProps> = ({
   const [wizardPrefill, setWizardPrefill] = useState<
     OnlineRegistration | undefined
   >(undefined);
+  const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
+  const [followUpStore, setFollowUpStore] = useState<FollowUpStore>(() =>
+    readFollowUpStore()
+  );
+
+  useEffect(() => {
+    const syncFollowUps = () => setFollowUpStore(readFollowUpStore());
+    window.addEventListener(FOLLOW_UP_UPDATED_EVENT, syncFollowUps);
+    window.addEventListener('storage', syncFollowUps);
+    return () => {
+      window.removeEventListener(FOLLOW_UP_UPDATED_EVENT, syncFollowUps);
+      window.removeEventListener('storage', syncFollowUps);
+    };
+  }, []);
 
   useEffect(() => {
     if (isOffline && isRecycleOpen) {
@@ -422,8 +453,8 @@ export const MembersList: React.FC<MembersListProps> = ({
 
   // Unified click handler for Renew / Subscribe triggers across table & cards
   const handleTableRenewOrSubscribe = useCallback(
-    (item: Member, hasSub: boolean, e: React.MouseEvent) => {
-      e.stopPropagation();
+    (item: Member, hasSub: boolean, e?: React.MouseEvent) => {
+      e?.stopPropagation();
 
       if (isOffline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
         toast.error(
@@ -1310,6 +1341,65 @@ const chipCounts = useMemo(() => {
     getActiveCard,
   ]);
 
+  const retentionCandidates = useMemo<RetentionMemberCandidate[]>(() => {
+    const nowMs = Date.now();
+    const dayMs = 1000 * 60 * 60 * 24;
+    const list: RetentionMemberCandidate[] = [];
+
+    for (const m of members) {
+      if (m.status === 'Suspended') continue;
+      const activeSub = getActiveSubscription(m.member_id);
+      if (activeSub) {
+        const endMs = new Date(activeSub.end_date).getTime();
+        if (Number.isNaN(endMs)) continue;
+        const diffDays = Math.ceil((endMs - nowMs) / dayMs);
+        if (diffDays >= 0 && diffDays <= 7) {
+          list.push({
+            id: m.id,
+            member_id: m.member_id,
+            full_name: m.full_name,
+            phone: m.phone,
+            plan_type: activeSub.plan_type || 'Membership Plan',
+            end_date: activeSub.end_date,
+            daysRemaining: diffDays,
+            status: 'Expiring',
+          });
+        }
+        continue;
+      }
+
+      const latestSub = getLatestSubscriptionRecord(m.member_id);
+      if (!latestSub) continue;
+      const endMs = new Date(latestSub.end_date).getTime();
+      if (Number.isNaN(endMs) || endMs >= nowMs) continue;
+      const daysExpired = Math.floor((nowMs - endMs) / dayMs);
+      if (daysExpired >= 0 && daysExpired <= 7) {
+        list.push({
+          id: m.id,
+          member_id: m.member_id,
+          full_name: m.full_name,
+          phone: m.phone,
+          plan_type: latestSub.plan_type || 'Membership Plan',
+          end_date: latestSub.end_date,
+          daysRemaining: daysExpired === 0 ? 0 : -daysExpired,
+          status: daysExpired === 0 ? 'Expiring' : 'Expired',
+        });
+      }
+    }
+
+    return list;
+  }, [members, getActiveSubscription, getLatestSubscriptionRecord]);
+
+  const pendingFollowUpCount = useMemo(
+    () =>
+      countPendingFollowUps(
+        retentionCandidates,
+        followUpStore,
+        getLocalDateKey()
+      ),
+    [retentionCandidates, followUpStore]
+  );
+
   const isAllSelected =
     filteredMembers.length > 0 &&
     filteredMembers.every((m) => selectedMemberIds.includes(m.id));
@@ -2122,6 +2212,21 @@ const chipCounts = useMemo(() => {
                         <X className="w-3 h-3 ml-0.5 opacity-80 hover:opacity-100" />
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => setIsFollowUpModalOpen(true)}
+                      className="ml-auto px-3 py-1.5 rounded-xl text-[11px] font-heading font-extrabold uppercase tracking-wider cursor-pointer border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 transition-all flex items-center gap-1.5 shrink-0"
+                      title="Open renewal reminder follow-up queue"
+                    >
+                      <Send className="w-3 h-3 shrink-0" />
+                      <span>Follow-Up</span>
+                      {pendingFollowUpCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full font-mono text-[10px] font-bold bg-amber-500 text-slate-950 tabular-nums">
+                          {pendingFollowUpCount}
+                        </span>
+                      )}
+                    </button>
                   </div>
                 </div>
 
@@ -2435,14 +2540,46 @@ const chipCounts = useMemo(() => {
                         const isSuspended = member.status === 'Suspended';
                         const isQr = cardObj && cardObj.card_type === 'QR';
 
+                        const isRenewLocked =
+                          !isSessionOpen || isSuspended || isOffline;
+
                         return (
-                          <div
+                          <MobileSwipeCard
                             key={member.id}
-                            ref={(el) => {
+                            enabled
+                            cardRef={(el) => {
                               if (el) mobileCardRefs.current.set(member.id, el);
                               else mobileCardRefs.current.delete(member.id);
                             }}
-                            onClick={() => {
+                            swipeRightAction={{
+                              label: isRenewLocked
+                                ? 'LOCKED'
+                                : subInfo.hasSub
+                                  ? 'RENEW'
+                                  : 'SUBSCRIBE',
+                              icon: isRenewLocked ? (
+                                <Lock className="w-4 h-4" />
+                              ) : (
+                                <Zap className="w-4 h-4" />
+                              ),
+                              bgClassName: isRenewLocked
+                                ? 'bg-slate-600'
+                                : 'bg-emerald-600',
+                              disabled: isRenewLocked,
+                              allowLockedSwipe: true,
+                              onTrigger: () =>
+                                handleTableRenewOrSubscribe(
+                                  member,
+                                  subInfo.hasSub
+                                ),
+                            }}
+                            swipeLeftAction={{
+                              label: 'PROFILE',
+                              icon: <Eye className="w-4 h-4" />,
+                              bgClassName: 'bg-blue-600',
+                              onTrigger: () => setSelectedProfileMember(member),
+                            }}
+                            onCardClick={() => {
                               setSelectedMemberIds((prev) => {
                                 if (!isMultiSelect) {
                                   const isCurrentlySelected = prev.includes(member.id);
@@ -2484,7 +2621,7 @@ const chipCounts = useMemo(() => {
                                 return next;
                               });
                             }}
-                            className={`capacitor-list-card p-3.5 rounded-2xl border transition-all select-none space-y-2.5 relative ${
+                            className={`capacitor-list-card p-3.5 rounded-2xl border transition-[background-color,border-color,box-shadow] select-none space-y-2.5 relative ${
                               isSelected
                                 ? 'bg-blue-500/10 dark:bg-blue-500/15 border-blue-500 shadow-md ring-1 ring-blue-500'
                                 : isSuspended
@@ -2640,7 +2777,7 @@ const chipCounts = useMemo(() => {
                               </div>
                             </div>
 
-                            </div>
+                          </MobileSwipeCard>
                         );
                       }}
                     />
@@ -3301,7 +3438,88 @@ const chipCounts = useMemo(() => {
           if (!isProcessingBatchPay) setIsBatchBuyCardModalOpen(false);
         }}
         title="BATCH PURCHASE PHYSICAL CARDS"
-        className="max-w-lg md:max-w-xl w-full p-6"
+        className="max-w-lg md:max-w-xl w-full"
+        footer={
+          <div className="flex gap-2.5 justify-end">
+            <button
+              type="button"
+              disabled={isProcessingBatchPay}
+              onClick={() => setIsBatchBuyCardModalOpen(false)}
+              className="px-4 py-2 bg-slate-200 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-heading font-bold uppercase tracking-wider cursor-pointer border-none transition-colors"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              disabled={
+                isProcessingBatchPay ||
+                batchMemberBreakdown.payableMembers.length === 0
+              }
+              onClick={async () => {
+                if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                  toast.error(
+                    'Batch card purchases require an active internet connection.'
+                  );
+                  return;
+                }
+                if (!isSessionOpen) {
+                  toast.error(
+                    'Cannot process batch card purchase: Cash drawer session is closed. Open a cash session in Cash Management first.'
+                  );
+                  return;
+                }
+                if (
+                  batchPayMethod === 'GCash' &&
+                  batchGcashRef.trim().length > 0 &&
+                  !isValidGcashReference(batchGcashRef)
+                ) {
+                  toast.error(
+                    'GCash reference must be exactly 13 digits (or leave it blank).'
+                  );
+                  return;
+                }
+                setIsProcessingBatchPay(true);
+                try {
+                  const memberIds = batchMemberBreakdown.payableMembers.map(
+                    (m) => m.member_id
+                  );
+                  const fee = batchMemberBreakdown.fee;
+
+                  await cardService.batchPurchase(
+                    memberIds,
+                    batchPayMethod,
+                    fee,
+                    batchGcashRef,
+                    'Admin Staff'
+                  );
+
+                  toast.success(
+                    `Processed card payment for ${memberIds.length} member(s).`
+                  );
+                  setIsBatchBuyCardModalOpen(false);
+                  setSelectedMemberIds([]);
+                  setBatchGcashRef('');
+                  fetchMembers();
+                } catch (err: any) {
+                  toast.error(
+                    err.message || 'Failed to complete batch card purchase.'
+                  );
+                } finally {
+                  setIsProcessingBatchPay(false);
+                }
+              }}
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white rounded-xl text-xs font-heading font-extrabold uppercase tracking-wider cursor-pointer border-none shadow-md flex items-center gap-1.5 transition-all"
+            >
+              <Check className="w-4 h-4" />
+              <span>
+                {isProcessingBatchPay
+                  ? 'Processing...'
+                  : `Confirm (₱${batchMemberBreakdown.totalPrice.toFixed(2)})`}
+              </span>
+            </button>
+          </div>
+        }
       >
         <div className="space-y-4 text-left font-body">
           {/* 1. KPI Summary Banner */}
@@ -3460,90 +3678,77 @@ const chipCounts = useMemo(() => {
               <div className="space-y-1 pt-1 animate-fade-in">
                 <input
                   type="text"
+                  inputMode="numeric"
+                  maxLength={13}
                   value={batchGcashRef}
-                  onChange={(e) => setBatchGcashRef(e.target.value)}
-                  placeholder="GCash Reference Number (Optional)"
+                  onChange={(e) =>
+                    setBatchGcashRef(sanitizeGcashReferenceInput(e.target.value))
+                  }
+                  placeholder="13-digit GCash Reference (Optional)"
                   autoComplete="off"
                   spellCheck={false}
                   autoCorrect="off"
-                  className="w-full p-2.5 bg-(--bg-page) border border-(--border-color) rounded-xl font-mono text-xs text-(--color-text) outline-none focus:border-blue-500 transition-colors"
+                  aria-invalid={Boolean(
+                    batchGcashRef.trim() &&
+                      !isValidGcashReference(batchGcashRef)
+                  )}
+                  className={`w-full p-2.5 bg-(--bg-page) border rounded-xl font-mono text-xs text-(--color-text) outline-none transition-colors ${
+                    batchGcashRef.trim() &&
+                    !isValidGcashReference(batchGcashRef)
+                      ? 'border-amber-500 focus:border-amber-500'
+                      : isValidGcashReference(batchGcashRef)
+                        ? 'border-emerald-500 focus:border-emerald-500'
+                        : 'border-(--border-color) focus:border-blue-500'
+                  }`}
                 />
+                {batchGcashRef.trim().length > 0 && (
+                  <p
+                    role="status"
+                    className={`text-[10px] font-mono font-semibold ${
+                      isValidGcashReference(batchGcashRef)
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    {isValidGcashReference(batchGcashRef)
+                      ? 'Valid 13-digit GCash reference.'
+                      : `${batchGcashRef.length}/13 digits — enter all 13 digits or leave blank.`}
+                  </p>
+                )}
               </div>
             )}
           </div>
-
-          {/* 5. Bottom Action Buttons */}
-          <div className="flex gap-2.5 justify-end pt-3 border-t border-(--border-color)">
-            <button
-              type="button"
-              disabled={isProcessingBatchPay}
-              onClick={() => setIsBatchBuyCardModalOpen(false)}
-              className="px-4 py-2 bg-slate-200 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-heading font-bold uppercase tracking-wider cursor-pointer border-none transition-colors"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              disabled={
-                isProcessingBatchPay ||
-                batchMemberBreakdown.payableMembers.length === 0
-              }
-              onClick={async () => {
-                if (typeof navigator !== 'undefined' && !navigator.onLine) {
-                  toast.error(
-                    'Batch card purchases require an active internet connection.'
-                  );
-                  return;
-                }
-                if (!isSessionOpen) {
-                  toast.error(
-                    'Cannot process batch card purchase: Cash drawer session is closed. Open a cash session in Cash Management first.'
-                  );
-                  return;
-                }
-                setIsProcessingBatchPay(true);
-                try {
-                  const memberIds = batchMemberBreakdown.payableMembers.map(
-                    (m) => m.member_id
-                  );
-                  const fee = batchMemberBreakdown.fee;
-
-                  await cardService.batchPurchase(
-                    memberIds,
-                    batchPayMethod,
-                    fee,
-                    batchGcashRef,
-                    'Admin Staff'
-                  );
-
-                  toast.success(
-                    `Processed card payment for ${memberIds.length} member(s).`
-                  );
-                  setIsBatchBuyCardModalOpen(false);
-                  setSelectedMemberIds([]);
-                  setBatchGcashRef('');
-                  fetchMembers();
-                } catch (err: any) {
-                  toast.error(
-                    err.message || 'Failed to complete batch card purchase.'
-                  );
-                } finally {
-                  setIsProcessingBatchPay(false);
-                }
-              }}
-              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white rounded-xl text-xs font-heading font-extrabold uppercase tracking-wider cursor-pointer border-none shadow-md flex items-center gap-1.5 transition-all"
-            >
-              <Check className="w-4 h-4" />
-              <span>
-                {isProcessingBatchPay
-                  ? 'Processing...'
-                  : `Confirm (₱${batchMemberBreakdown.totalPrice.toFixed(2)})`}
-              </span>
-            </button>
-          </div>
         </div>
       </Modal>
+
+      <RenewalFollowUpModal
+        isOpen={isFollowUpModalOpen}
+        onClose={() => setIsFollowUpModalOpen(false)}
+        members={retentionCandidates}
+        gymName={settings.gym_name || 'Palomar Gym'}
+        isOffline={isOffline}
+        onRenewMember={(candidate) => {
+          const target = members.find((m) => m.id === candidate.id);
+          if (!target) return;
+          setIsFollowUpModalOpen(false);
+          if (isOffline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+            toast.error(
+              'Cannot renew: Internet connection is required. Subscriptions cannot be renewed while offline.',
+              { toastId: 'offline-subscribe-block' }
+            );
+            return;
+          }
+          if (!isSessionOpen) {
+            toast.warning(
+              'Cannot renew: Cash drawer session is closed. Open a cash session in Cash Management first.',
+              { toastId: 'cash-session-closed-enroll-block' }
+            );
+            return;
+          }
+          setWizardPrefillMember(target);
+          setIsWizardOpen(true);
+        }}
+      />
     </div>
   );
 };

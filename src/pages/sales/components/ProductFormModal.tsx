@@ -917,10 +917,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </motion.p>
             </motion.div>
           ) : (
-            <form
-              onSubmit={handleFormSubmission}
-              className="p-3 sm:p-5 space-y-3 sm:space-y-4 overflow-y-auto overflow-x-hidden max-h-[calc(94vh-130px)] text-left min-w-0 w-full"
-            >
+            <div className="flex flex-col flex-1 min-h-0 w-full min-w-0">
+              <form
+                id="product-form-modal-form"
+                onSubmit={handleFormSubmission}
+                className="flex-1 min-h-0 p-3 sm:p-5 space-y-3 sm:space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain text-left min-w-0 w-full"
+              >
           {/* INACTIVE / LOCKED BANNER */}
           {isLocked && (
             <div className="p-2.5 sm:p-3 bg-amber-500/10 border border-amber-500/25 rounded-2xl flex items-center gap-2 animate-fade-in text-amber-600 dark:text-amber-400 min-w-0">
@@ -1396,9 +1398,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               )}
             </div>
           </fieldset>
+              </form>
 
-          {/* STICKY FOOTER ACTIONS */}
-          <div className="flex items-center justify-between gap-2 border-t border-(--border-color) bg-(--bg-card) pt-3 sm:pt-4 shrink-0 rounded-b-3xl min-w-0 w-full">
+          {/* PINNED FOOTER ACTIONS */}
+          <div className="px-3 sm:px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:py-3.5 flex items-center justify-between gap-2 border-t border-(--border-color) bg-(--bg-card) shrink-0 rounded-b-3xl min-w-0 w-full">
             <button
               type="button"
               disabled={saving || isSubmitting || isSuccess}
@@ -1423,6 +1426,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
               <button
                 type="submit"
+                form="product-form-modal-form"
                 disabled={
                   saving ||
                   isSubmitting ||
@@ -1461,7 +1465,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </button>
             </div>
           </div>
-        </form>
+            </div>
           )}
         </AnimatePresence>
       </div>

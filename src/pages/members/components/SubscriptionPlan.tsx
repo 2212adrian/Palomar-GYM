@@ -56,7 +56,11 @@ import { useCashSessionStore } from '../../../stores/useCashSessionStore';
 import { useBatterySaver } from '../../../hooks/useBatterySaver';
 import { useAuthStore } from '../../../stores/authStore';
 import { isSuperAdmin } from '../../../constants/auth';
-import { sanitizeFilterValue } from '../../../lib/securityUtils';
+import {
+  fetchMemberSignaturesFromSources,
+  readCachedMemberSignatures,
+} from '../../../lib/memberSignatures';
+import { MemberSignatureViewer } from './MemberSignatureViewer';
 import {
   memberService,
   subscriptionService,
@@ -528,6 +532,9 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
   const [applicantSig, setApplicantSig] = useState<string | null>(null);
   const [parentSig, setParentSig] = useState<string | null>(null);
   const [consentDate, setConsentDate] = useState<string | null>(null);
+  const [isLoadingSignatures, setIsLoadingSignatures] = useState(false);
+  const [hasLoadedSignaturesOnce, setHasLoadedSignaturesOnce] = useState(false);
+  const [showWizardSignatures, setShowWizardSignatures] = useState(false);
   const [waiverAgreed, setWaiverAgreed] = useState(false);
   const [, setSubscriptionAgreement] = useState(false);
   const [agreementDocument, setAgreementDocument] =
@@ -752,9 +759,114 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
     }
   };
 
+  const readCachedMemberSignaturesForWizard = (m: Member) =>
+    readCachedMemberSignatures([m.member_id, m.id]);
+
+  const loadMemberSignaturesFromSources = async (
+    m: Member,
+    options: { revealOnLoad?: boolean; forceRefresh?: boolean } = {}
+  ) => {
+    const cached = readCachedMemberSignaturesForWizard(m);
+    let appSig = m.applicant_signature || cached?.applicant || null;
+    let parSig = m.parent_signature || cached?.parent || null;
+
+    if (appSig) setApplicantSig(appSig);
+    if (parSig) setParentSig(parSig);
+
+    const needsRemoteFetch =
+      options.forceRefresh || !appSig || !parSig || !m.parent_name;
+
+    if (!needsRemoteFetch) {
+      setHasLoadedSignaturesOnce(true);
+      if (options.revealOnLoad) setShowWizardSignatures(true);
+      return { appSig, parSig };
+    }
+
+    setIsLoadingSignatures(true);
+    try {
+      const result = await fetchMemberSignaturesFromSources(m, {
+        backfillMemberRow: false,
+      });
+
+      appSig = result.data.applicant || appSig;
+      parSig = result.data.parent || parSig;
+
+      if (appSig) setApplicantSig(appSig);
+      if (parSig) setParentSig(parSig);
+
+      if (result.data.parent_name) setParentName((prev) => prev || result.data.parent_name || '');
+      if (result.data.parent_relationship) {
+        setParentRelationship((prev) => prev || result.data.parent_relationship || 'Father');
+      }
+      if (result.data.parent_phone) setParentPhone((prev) => prev || result.data.parent_phone || '');
+      if (result.data.parent_email) setParentEmail((prev) => prev || result.data.parent_email || '');
+      if (result.data.consent_date) setConsentDate((prev) => prev || result.data.consent_date || null);
+
+      if (appSig || parSig || result.data.parent_name) {
+        setWaiverAgreed(true);
+      }
+
+      if (appSig || parSig) {
+        setSelectedExistingMember((prev) =>
+          prev
+            ? {
+                ...prev,
+                applicant_signature: appSig || prev.applicant_signature,
+                parent_signature: parSig || prev.parent_signature,
+                parent_name: prev.parent_name || result.data.parent_name,
+                parent_relationship:
+                  prev.parent_relationship || result.data.parent_relationship,
+                parent_phone: prev.parent_phone || result.data.parent_phone,
+                parent_email: prev.parent_email || result.data.parent_email,
+                consent_date: prev.consent_date || result.data.consent_date,
+              }
+            : prev
+        );
+      }
+
+      setHasLoadedSignaturesOnce(true);
+
+      if (result.error && !result.foundAny && options.revealOnLoad) {
+        toast.error('Failed to load signatures: ' + result.error);
+      }
+
+      if (options.revealOnLoad) {
+        setShowWizardSignatures(true);
+      }
+    } catch (err) {
+      console.warn(
+        'Could not fetch complete member parent/signature record:',
+        err
+      );
+      if (options.revealOnLoad) {
+        toast.error('Failed to load signatures. Please try again.');
+      }
+    } finally {
+      setIsLoadingSignatures(false);
+    }
+    return { appSig, parSig };
+  };
+
+  const handleToggleWizardSignatures = async () => {
+    if (showWizardSignatures) {
+      setShowWizardSignatures(false);
+      return;
+    }
+    if (!activeMember) {
+      setShowWizardSignatures(true);
+      return;
+    }
+    await loadMemberSignaturesFromSources(activeMember, {
+      revealOnLoad: true,
+      forceRefresh: !applicantSig || !parentSig,
+    });
+  };
+
   const hydrateExistingMemberDetails = async (m: Member) => {
     setSelectedExistingMember(m);
     setEnrollmentType('existing');
+    setShowWizardSignatures(false);
+    setHasLoadedSignaturesOnce(false);
     parseAndSetFullNameFields(m.full_name);
     setEmail(m.email || '');
     setPhone(m.phone || '');
@@ -765,26 +877,14 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
     setRelationship(m.relationship || 'Guardian / Family');
     setEmergencyPhone(m.emergency_contact_phone || m.phone || '');
 
-    let pName = m.parent_name || '';
-    let pRel = m.parent_relationship || 'Father';
-    let pPhone = m.parent_phone || '';
-    let pEmail = m.parent_email || '';
-    let appSig = m.applicant_signature || null;
-    let parSig = m.parent_signature || null;
-    let cDate = m.consent_date || null;
-
-    // Check localStorage signature cache
-    try {
-      const raw = localStorage.getItem('palomar_member_signatures_cache_v1');
-      if (raw) {
-        const cache = JSON.parse(raw);
-        const cached = cache[m.member_id] || cache[m.id];
-        if (cached) {
-          if (!appSig && cached.applicant) appSig = cached.applicant;
-          if (!parSig && cached.parent) parSig = cached.parent;
-        }
-      }
-    } catch {}
+    const pName = m.parent_name || '';
+    const pRel = m.parent_relationship || 'Father';
+    const pPhone = m.parent_phone || '';
+    const pEmail = m.parent_email || '';
+    const cached = readCachedMemberSignaturesForWizard(m);
+    const appSig = m.applicant_signature || cached?.applicant || null;
+    const parSig = m.parent_signature || cached?.parent || null;
+    const cDate = m.consent_date || null;
 
     setParentName(pName);
     setParentRelationship(pRel);
@@ -799,65 +899,10 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
     }
     setErrors({});
 
-    // Fetch full member profile, minor parent & signature details from database if needed
-    try {
-      const safeId = sanitizeFilterValue(m.id);
-      const safeMemberId = sanitizeFilterValue(m.member_id);
-      const orParts = [
-        safeId && `id.eq.${safeId}`,
-        safeMemberId && `member_id.eq.${safeMemberId}`,
-      ]
-        .filter(Boolean)
-        .join(',');
-
-      const { data } = orParts
-        ? await supabase
-            .from('members')
-            .select(
-              'id, member_id, full_name, email, phone, gender, birthday, status, avatar_url, parent_name, parent_relationship, parent_phone, parent_email, applicant_signature, parent_signature, consent_date, address, emergency_contact_name, emergency_contact_phone, relationship'
-            )
-            .or(orParts)
-            .maybeSingle()
-        : { data: null };
-
-      if (data) {
-        setSelectedExistingMember((prev) => ({ ...(prev || m), ...data }));
-        if (data.full_name && !m.full_name) {
-          parseAndSetFullNameFields(data.full_name);
-        }
-        if (data.email && !m.email) setEmail(data.email);
-        if (data.phone && !m.phone) setPhone(data.phone);
-        if (data.gender && !m.gender) setGender(data.gender);
-        if (data.birthday && !m.birthday) setBirthday(data.birthday);
-        if (data.address && !m.address) setAddress(data.address);
-        if (data.emergency_contact_name && !m.emergency_contact_name) {
-          setEmergencyName(data.emergency_contact_name);
-        }
-        if (data.emergency_contact_phone && !m.emergency_contact_phone) {
-          setEmergencyPhone(data.emergency_contact_phone);
-        }
-        if (data.relationship && !m.relationship) {
-          setRelationship(data.relationship);
-        }
-        if (data.parent_name) setParentName(data.parent_name);
-        if (data.parent_relationship)
-          setParentRelationship(data.parent_relationship);
-        if (data.parent_phone) setParentPhone(data.parent_phone);
-        if (data.parent_email) setParentEmail(data.parent_email);
-        if (data.applicant_signature) setApplicantSig(data.applicant_signature);
-        if (data.parent_signature) setParentSig(data.parent_signature);
-        if (data.consent_date) setConsentDate(data.consent_date);
-        if (
-          data.applicant_signature ||
-          data.parent_signature ||
-          data.parent_name
-        ) {
-          setWaiverAgreed(true);
-        }
-      }
-    } catch (err) {
-      console.warn('Could not fetch complete member parent/signature record:', err);
-    }
+    await loadMemberSignaturesFromSources(m, {
+      revealOnLoad: false,
+      forceRefresh: !appSig || !parSig || !pName,
+    });
   };
 
   const handleSelectExistingMember = (m: Member) => {
@@ -1590,6 +1635,7 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
   const handleModalClose = () => {
     forceStopCamera();
     setIsScanning(false);
+    setShowWizardSignatures(false);
     if (step === 3) {
       setStep(1);
       setFinishedIds(null);
@@ -2369,7 +2415,7 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
         </div>
 
         {/* SCROLLABLE BODY */}
-        <div className="p-5 space-y-4 overflow-y-auto max-h-[calc(92vh-140px)] text-left">
+        <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain text-left">
           {/* STEP 1: IMPORT QR VIEW */}
           {step === 1 && intakeMode === 'Import' && (
             <div className="space-y-4 animate-fade-in text-left">
@@ -3442,35 +3488,54 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
                         </div>
 
                         {/* DIGITAL SIGNATURE PADS */}
-                        <div className="md:col-span-2 pt-2 border-t border-amber-500/20 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <SignaturePad
-                            label="Applicant Signature *"
-                            value={applicantSig}
-                            readOnly={isSignaturesLocked}
-                            onChange={(sig) => {
-                              setApplicantSig(sig);
-                              if (errors.applicantSig)
-                                setErrors((prev) => ({
-                                  ...prev,
-                                  applicantSig: '',
-                                }));
-                            }}
-                            error={errors.applicantSig}
-                          />
-                          <SignaturePad
-                            label="Parent / Guardian Signature *"
-                            value={parentSig}
-                            readOnly={isSignaturesLocked}
-                            onChange={(sig) => {
-                              setParentSig(sig);
-                              if (errors.parentSig)
-                                setErrors((prev) => ({
-                                  ...prev,
-                                  parentSig: '',
-                                }));
-                            }}
-                            error={errors.parentSig}
-                          />
+                        <div className="md:col-span-2 pt-2 border-t border-amber-500/20 space-y-2.5">
+                          {activeMember ? (
+                            <MemberSignatureViewer
+                              applicantSignature={
+                                applicantSig ||
+                                activeMember.applicant_signature
+                              }
+                              parentSignature={
+                                parentSig || activeMember.parent_signature
+                              }
+                              isExpanded={showWizardSignatures}
+                              isLoading={isLoadingSignatures}
+                              hasLoadedOnce={hasLoadedSignaturesOnce}
+                              isLocked={isSignaturesLocked}
+                              onToggle={handleToggleWizardSignatures}
+                            />
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <SignaturePad
+                                label="Applicant Signature *"
+                                value={applicantSig}
+                                readOnly={false}
+                                onChange={(sig) => {
+                                  setApplicantSig(sig);
+                                  if (errors.applicantSig)
+                                    setErrors((prev) => ({
+                                      ...prev,
+                                      applicantSig: '',
+                                    }));
+                                }}
+                                error={errors.applicantSig}
+                              />
+                              <SignaturePad
+                                label="Parent / Guardian Signature *"
+                                value={parentSig}
+                                readOnly={false}
+                                onChange={(sig) => {
+                                  setParentSig(sig);
+                                  if (errors.parentSig)
+                                    setErrors((prev) => ({
+                                      ...prev,
+                                      parentSig: '',
+                                    }));
+                                }}
+                                error={errors.parentSig}
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -4043,7 +4108,7 @@ export const IntakeWizardModal: React.FC<IntakeWizardModalProps> = ({
         </div>
 
         {/* STICKY FOOTER */}
-        <div className="p-4 sm:px-6 border-t border-(--border-color) bg-(--bg-card) flex justify-between items-center shrink-0">
+        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4 sm:px-6 border-t border-(--border-color) bg-(--bg-card) flex justify-between items-center shrink-0">
           {step < 3 ? (
             <>
               <button

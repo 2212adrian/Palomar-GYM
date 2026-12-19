@@ -9,13 +9,13 @@ import {
   Area,
   PieChart,
   Pie,
-  Legend,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
   Cell,
+  ReferenceLine,
 } from 'recharts';
 import {
   ShoppingBag,
@@ -29,6 +29,7 @@ import {
   TrendingUp,
   PieChart as PieChartIcon,
   BarChart2,
+  Activity,
   CreditCard,
   Calendar,
   Users,
@@ -50,12 +51,13 @@ import type {
   DashboardMetrics,
   SubscriptionPlanBreakdown,
 } from '../types';
-import { formatPHP } from '../dashboardService';
+import { formatPHP, formatNumber } from '../dashboardService';
 import {
   ReportsExportModal,
   type ReportCategoryType,
 } from './ReportsExportModal';
 import { useCashSessionStore } from '../../../stores/useCashSessionStore';
+import { useBatterySaver } from '../../../hooks/useBatterySaver';
 
 interface RevenueAnalyticsTabProps {
   metrics: DashboardMetrics;
@@ -68,6 +70,77 @@ interface RevenueAnalyticsTabProps {
   timeRange: TimeRangeFilter;
   onTimeRangeChange: (range: TimeRangeFilter) => void;
 }
+
+const PIE_COLORS = [
+  '#2563eb',
+  '#38bdf8',
+  '#10b981',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ec4899',
+];
+
+const THEME_BLUE = '#2563eb';
+const THEME_BLUE_PEAK = '#1d4ed8';
+const THEME_GREEN = '#10b981';
+
+/**
+ * Glassmorphic chart tooltip shared across all dashboard charts.
+ */
+const ModernChartTooltip: React.FC<{
+  active?: boolean;
+  label?: string;
+  rows: Array<{
+    label: string;
+    value: string;
+    color: string;
+    sub?: string;
+  }>;
+  footerLabel?: string;
+  footerValue?: string;
+}> = React.memo(({ active, label, rows, footerLabel, footerValue }) => {
+  if (!active || rows.length === 0) return null;
+  return (
+    <div className="bg-slate-900/95 dark:bg-[#0f131a]/95 backdrop-blur-md text-white border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-2xl min-w-[168px] pointer-events-none">
+      {label && (
+        <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
+          {label}
+        </div>
+      )}
+      <div className="space-y-1.5">
+        {rows.map((row, idx) => (
+          <div key={`${row.label}-${idx}`} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: row.color }}
+              />
+              <span className="truncate max-w-[130px]">{row.label}</span>
+            </span>
+            <span className="text-right shrink-0">
+              <span className="text-xs font-black font-mono tabular-nums text-white block leading-tight">
+                {row.value}
+              </span>
+              {row.sub && (
+                <span className="text-[10px] font-mono text-slate-400 block leading-tight">
+                  {row.sub}
+                </span>
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+      {footerLabel && footerValue && (
+        <div className="mt-2 pt-1.5 border-t border-slate-800 flex items-center justify-between gap-3 text-[11px]">
+          <span className="font-bold text-slate-400">{footerLabel}</span>
+          <span className="font-black font-mono tabular-nums text-sky-300">
+            {footerValue}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+});
 
 /**
  * Empty state placeholder when no statistics or graph datapoints are available.
@@ -92,7 +165,7 @@ const EmptyChartPlaceholder: React.FC<{
   </div>
 );
 
-export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
+const RevenueAnalyticsTabBase: React.FC<RevenueAnalyticsTabProps> = ({
   metrics,
   revenueTimeline,
   topProducts,
@@ -104,16 +177,34 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
   onTimeRangeChange,
 }) => {
   const navigate = useNavigate();
+  const { isBatterySaver } = useBatterySaver();
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [selectedReportType, setSelectedReportType] =
     useState<ReportCategoryType>('cash');
+
+  // Interactive chart view toggles & series filters
+  const [combinedChartType, setCombinedChartType] = useState<'area' | 'bar'>('area');
+  const [visibleRevenueSeries, setVisibleRevenueSeries] = useState<{
+    sales: boolean;
+    logbook: boolean;
+  }>({ sales: true, logbook: true });
+
   const [salesChartView, setSalesChartView] = useState<'pie' | 'bar'>('pie');
+  const [activeProductIndex, setActiveProductIndex] = useState<number | null>(null);
+
   const [logbookViewMode, setLogbookViewMode] = useState<
     'traffic' | 'subscriptions'
   >('traffic');
+  const [trafficChartType, setTrafficChartType] = useState<'bar' | 'area'>('bar');
+  const [visibleTrafficSeries, setVisibleTrafficSeries] = useState<{
+    members: boolean;
+    walkIns: boolean;
+  }>({ members: true, walkIns: true });
+
   const [subscriptionChartView, setSubscriptionChartView] = useState<
     'timeline' | 'distribution'
   >('timeline');
+  const [activeSubSliceIndex, setActiveSubSliceIndex] = useState<number | null>(null);
 
   // Real-time Cash Session Store
   const {
@@ -124,25 +215,36 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
     transactions: cashTransactions,
   } = useCashSessionStore();
 
-  const PIE_COLORS = [
-    '#123c73',
-    '#2563eb',
-    '#38bdf8',
-    '#10b981',
-    '#f59e0b',
-    '#8b5cf6',
-    '#ec4899',
-  ];
+  const animateCharts = !isBatterySaver;
 
   const pieProductData = useMemo(() => {
     const soldOnly = topProducts.filter((p) => (p.total_sold || 0) > 0);
     if (soldOnly.length === 0) return [];
     return soldOnly.slice(0, 6).map((p) => ({
+      id: p.id,
       name: p.product_name,
       value: p.total_sold,
       revenue: p.total_revenue,
+      status: p.status,
     }));
   }, [topProducts]);
+
+  const rankingProducts = useMemo(() => {
+    return topProducts
+      .filter((p) => (p.total_sold || 0) > 0)
+      .slice(0, 5);
+  }, [topProducts]);
+
+  const { totalProductUnits, totalProductRevenue } = useMemo(() => {
+    return pieProductData.reduce(
+      (acc, p) => {
+        acc.totalProductUnits += Number(p.value || 0);
+        acc.totalProductRevenue += Number(p.revenue || 0);
+        return acc;
+      },
+      { totalProductUnits: 0, totalProductRevenue: 0 }
+    );
+  }, [pieProductData]);
 
   const rangeSalesRevenue = useMemo(() => {
     return revenueTimeline.reduce((acc, curr) => acc + curr.salesRevenue, 0);
@@ -155,6 +257,55 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
   const rangeTotalRevenue = useMemo(() => {
     return revenueTimeline.reduce((acc, curr) => acc + curr.totalRevenue, 0);
   }, [revenueTimeline]);
+
+  const averageCombinedRevenue = useMemo(() => {
+    if (revenueTimeline.length === 0) return 0;
+    const sum = revenueTimeline.reduce((acc, pt) => {
+      const val =
+        (visibleRevenueSeries.sales ? pt.salesRevenue || 0 : 0) +
+        (visibleRevenueSeries.logbook ? pt.logbookRevenue || 0 : 0);
+      return acc + val;
+    }, 0);
+    return sum / revenueTimeline.length;
+  }, [revenueTimeline, visibleRevenueSeries]);
+
+  const peakTrafficHourKey = useMemo(() => {
+    let maxVal = 0;
+    let peakHour = '';
+    for (const h of attendanceHourly) {
+      const total =
+        (visibleTrafficSeries.members ? h.members || 0 : 0) +
+        (visibleTrafficSeries.walkIns ? h.walkIns || 0 : 0);
+      if (total > maxVal) {
+        maxVal = total;
+        peakHour = h.hour;
+      }
+    }
+    return peakHour;
+  }, [attendanceHourly, visibleTrafficSeries]);
+
+  const subscriptionDonutData = useMemo(() => {
+    const monthly = subscriptionBreakdown?.monthlyCount || 0;
+    const yearly = subscriptionBreakdown?.yearlyCount || 0;
+    return [
+      {
+        name: 'Monthly Membership',
+        shortName: 'Monthly',
+        value: monthly,
+        revenue: subscriptionBreakdown?.monthlyRevenue || 0,
+        percentage: subscriptionBreakdown?.monthlyPercentage || 0,
+        color: '#2563eb',
+      },
+      {
+        name: 'Yearly Membership',
+        shortName: 'Yearly',
+        value: yearly,
+        revenue: subscriptionBreakdown?.yearlyRevenue || 0,
+        percentage: subscriptionBreakdown?.yearlyPercentage || 0,
+        color: '#10b981',
+      },
+    ].filter((s) => s.value > 0);
+  }, [subscriptionBreakdown]);
 
   const rangeLabel = useMemo(() => {
     switch (timeRange) {
@@ -209,28 +360,92 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
 
   const isPositiveGrowth = revenueGrowthPercent >= 0;
 
-  const THEME_BLUE = '#123c73';
-  const THEME_GREEN = '#10b981';
+  const toggleRevenueSeries = (key: 'sales' | 'logbook') => {
+    setVisibleRevenueSeries((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (!next.sales && !next.logbook) return prev;
+      return next;
+    });
+  };
+
+  const toggleTrafficSeries = (key: 'members' | 'walkIns') => {
+    setVisibleTrafficSeries((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (!next.members && !next.walkIns) return prev;
+      return next;
+    });
+  };
+
+  const activeProduct =
+    activeProductIndex !== null ? pieProductData[activeProductIndex] : null;
+  const activeProductPct =
+    activeProduct && totalProductUnits > 0
+      ? Math.round((activeProduct.value / totalProductUnits) * 100)
+      : 0;
+
+  const activeSubSlice =
+    activeSubSliceIndex !== null ? subscriptionDonutData[activeSubSliceIndex] : null;
 
   return (
     <div className="bg-white dark:bg-[#161920] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-xs overflow-hidden transition-all">
       {/* ─── ADAPTIVE BROWSER-TABBED HEADER BAR ─── */}
-      <div className="border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0c0e12]/60 px-3 sm:px-5 pt-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        {/* TAB BUTTONS */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0 -mx-1 px-1">
+      <div className="border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0c0e12]/60 px-3 sm:px-5 pt-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+        {/* MOBILE 5-ITEM SEGMENTED TAB GRID (Zero horizontal clipping) */}
+        <div
+          className="grid grid-cols-5 gap-1 sm:hidden"
+          role="tablist"
+          aria-label="Analytics sections"
+        >
+          {(
+            [
+              { id: 'combined' as DashboardTab, label: 'Revenue', icon: Layers },
+              { id: 'sales' as DashboardTab, label: 'Products', icon: ShoppingBag },
+              { id: 'logbook' as DashboardTab, label: 'Traffic', icon: Clock },
+              { id: 'cash' as DashboardTab, label: 'Cash', icon: Wallet },
+              { id: 'reports' as DashboardTab, label: 'Reports', icon: FileSpreadsheet },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onTabChange(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer active:scale-95 ${
+                  isActive
+                    ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 shadow-xs border border-slate-200/90 dark:border-slate-700/80 font-extrabold'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <span className="relative">
+                  <Icon className="w-4 h-4" />
+                  {item.id === 'cash' && isSessionOpen && (
+                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#161920]" />
+                  )}
+                </span>
+                <span className="leading-none truncate max-w-full">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* DESKTOP / TABLET BROWSER TAB BUTTONS */}
+        <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0 -mx-1 px-1">
           {/* TAB 1: COMBINED */}
           <button
             id="tab-btn-combined"
             onClick={() => onTabChange('combined')}
-            className={`flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
               activeTab === 'combined'
                 ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 border-slate-200 dark:border-slate-800 border-b-transparent shadow-2xs font-extrabold'
                 : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/40 dark:hover:bg-slate-800/40'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span className="sm:hidden">Combined</span>
-            <span className="hidden sm:inline">Combined Revenue</span>
+            <span>Combined Revenue</span>
             {activeTab === 'combined' && (
               <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#123c73] dark:bg-blue-400 rounded-t-sm" />
             )}
@@ -240,15 +455,14 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
           <button
             id="tab-btn-sales"
             onClick={() => onTabChange('sales')}
-            className={`flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
               activeTab === 'sales'
                 ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 border-slate-200 dark:border-slate-800 border-b-transparent shadow-2xs font-extrabold'
                 : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/40 dark:hover:bg-slate-800/40'
             }`}
           >
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span className="sm:hidden">Products</span>
-            <span className="hidden sm:inline">Sales & Top Products</span>
+            <span>Sales & Top Products</span>
             {activeTab === 'sales' && (
               <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#123c73] dark:bg-blue-400 rounded-t-sm" />
             )}
@@ -258,15 +472,14 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
           <button
             id="tab-btn-logbook"
             onClick={() => onTabChange('logbook')}
-            className={`flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
               activeTab === 'logbook'
                 ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 border-slate-200 dark:border-slate-800 border-b-transparent shadow-2xs font-extrabold'
                 : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/40 dark:hover:bg-slate-800/40'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span className="sm:hidden">Traffic</span>
-            <span className="hidden sm:inline">Logbook & Peak Times</span>
+            <span>Logbook & Peak Times</span>
             {activeTab === 'logbook' && (
               <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#123c73] dark:bg-blue-400 rounded-t-sm" />
             )}
@@ -276,15 +489,14 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
           <button
             id="tab-btn-cash"
             onClick={() => onTabChange('cash')}
-            className={`flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
               activeTab === 'cash'
                 ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 border-slate-200 dark:border-slate-800 border-b-transparent shadow-2xs font-extrabold'
                 : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/40 dark:hover:bg-slate-800/40'
             }`}
           >
             <Wallet className="w-3.5 h-3.5" />
-            <span className="sm:hidden">Cash</span>
-            <span className="hidden sm:inline">Cash Flow</span>
+            <span>Cash Flow</span>
             {isSessionOpen && (
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             )}
@@ -297,7 +509,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
           <button
             id="tab-btn-reports"
             onClick={() => onTabChange('reports')}
-            className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all select-none border-t border-x shrink-0 relative cursor-pointer ${
               activeTab === 'reports'
                 ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 border-slate-200 dark:border-slate-800 border-b-transparent shadow-2xs font-extrabold'
                 : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/40 dark:hover:bg-slate-800/40'
@@ -305,7 +517,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Reports & Export</span>
-            <span className="text-[9px] sm:text-[10px] bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-extrabold px-1.5 py-0.2 rounded-md">
+            <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-extrabold px-1.5 py-0.2 rounded-md">
               CSV/PDF
             </span>
             {activeTab === 'reports' && (
@@ -315,13 +527,13 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
         </div>
 
         {/* TIME RANGE FILTER */}
-        <div className="flex items-center bg-slate-200/60 dark:bg-[#1e232d] p-1 rounded-xl shrink-0 self-stretch sm:self-auto mb-2 md:mb-2.5">
+        <div className="flex items-center bg-slate-200/60 dark:bg-[#1e232d] p-1 rounded-xl shrink-0 self-stretch sm:self-auto mb-2.5">
           {(['today', 'week', 'month', 'year'] as TimeRangeFilter[]).map(
             (range) => (
               <button
                 key={range}
                 onClick={() => onTimeRangeChange(range)}
-                className={`flex-1 sm:flex-initial px-3 py-1 text-xs rounded-lg font-bold transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs rounded-lg font-bold transition-all cursor-pointer ${
                   timeRange === range
                     ? 'bg-(--color-primary) text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -476,7 +688,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
             })()}
 
             <div className="space-y-3 pt-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                 <div>
                   <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white uppercase font-heading">
                     Revenue Velocity • {rangeLabel}
@@ -488,18 +700,59 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                 </div>
 
                 {hasCombinedData && (
-                  <div className="flex items-center gap-3 text-xs font-bold">
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-3 h-3 rounded-xs bg-[#123c73] dark:bg-blue-400" />
-                      <span className="text-slate-600 dark:text-slate-300 text-[11px]">
-                        Product - Sales
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-3 h-3 rounded-xs bg-[#10b981]" />
-                      <span className="text-slate-600 dark:text-slate-300 text-[11px]">
-                        Member - Logbook
-                      </span>
+                  <div className="flex items-center flex-wrap gap-2">
+                    {/* Interactive Series Filter Chips */}
+                    <button
+                      type="button"
+                      onClick={() => toggleRevenueSeries('sales')}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer active:scale-95 ${
+                        visibleRevenueSeries.sales
+                          ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300'
+                          : 'bg-slate-100 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-400 line-through opacity-70'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#2563eb]" />
+                      <span>Product - Sales</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleRevenueSeries('logbook')}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer active:scale-95 ${
+                        visibleRevenueSeries.logbook
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-400 line-through opacity-70'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#10b981]" />
+                      <span>Member - Logbook</span>
+                    </button>
+
+                    {/* Chart Mode Toggle: Area vs Stacked Bar */}
+                    <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                      <button
+                        type="button"
+                        onClick={() => setCombinedChartType('area')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          combinedChartType === 'area'
+                            ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Activity className="w-3 h-3" />
+                        <span>Trend</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCombinedChartType('bar')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          combinedChartType === 'bar'
+                            ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <BarChart2 className="w-3 h-3" />
+                        <span>Bars</span>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -509,111 +762,240 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                 <EmptyChartPlaceholder
                   title="No Revenue Activity Recorded"
                   description={`There are no sales transactions or membership entries logged for ${rangeLabel.toLowerCase()}. Check back once activity is recorded.`}
-                  className="h-60 sm:h-75 lg:h-80"
+                  className="h-56 sm:h-72 lg:h-80"
                 />
               ) : (
-                <div className="h-60 sm:h-75 lg:h-80 w-full pt-2">
+                <div className="h-56 sm:h-72 lg:h-80 w-full pt-2">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={revenueTimeline}
-                      margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient
-                          id="colorSales"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor={THEME_BLUE}
-                            stopOpacity={0.4}
+                    {combinedChartType === 'area' ? (
+                      <AreaChart
+                        data={revenueTimeline}
+                        margin={{ top: 12, right: 12, left: -8, bottom: 0 }}
+                      >
+                        <defs>
+                          <linearGradient
+                            id="colorSales"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop offset="5%" stopColor={THEME_BLUE} stopOpacity={0.36} />
+                            <stop offset="95%" stopColor={THEME_BLUE} stopOpacity={0.0} />
+                          </linearGradient>
+                          <linearGradient
+                            id="colorLogbook"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop offset="5%" stopColor={THEME_GREEN} stopOpacity={0.36} />
+                            <stop offset="95%" stopColor={THEME_GREEN} stopOpacity={0.0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          vertical={false}
+                          stroke="#94a3b8"
+                          strokeOpacity={0.18}
+                        />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fontSize: 10, fill: '#64748b' }}
+                          axisLine={{ stroke: '#94a3b8', strokeOpacity: 0.2 }}
+                          tickLine={false}
+                          minTickGap={16}
+                        />
+                        <YAxis
+                          width={48}
+                          tick={{ fontSize: 10, fill: '#64748b' }}
+                          axisLine={false}
+                          tickLine={false}
+                          tickFormatter={(val) =>
+                            `₱${val >= 1000 ? `${(val / 1000).toFixed(val >= 10000 ? 0 : 1)}k` : val}`
+                          }
+                        />
+                        {averageCombinedRevenue > 0 && (
+                          <ReferenceLine
+                            y={averageCombinedRevenue}
+                            stroke="#64748b"
+                            strokeDasharray="4 4"
+                            strokeOpacity={0.65}
+                            label={{
+                              value: `Avg ${formatPHP(averageCombinedRevenue)}`,
+                              position: 'insideTopRight',
+                              fill: '#94a3b8',
+                              fontSize: 10,
+                              fontWeight: 700,
+                            }}
                           />
-                          <stop
-                            offset="95%"
-                            stopColor={THEME_BLUE}
-                            stopOpacity={0.0}
+                        )}
+                        <Tooltip
+                          cursor={{ stroke: '#38bdf8', strokeWidth: 1.2, strokeDasharray: '3 3' }}
+                          content={({ active, payload, label }) => {
+                            if (!active || !payload || payload.length === 0) return null;
+                            const pt = payload[0].payload as RevenueTimelinePoint;
+                            const rows = [];
+                            if (visibleRevenueSeries.sales) {
+                              rows.push({
+                                label: 'Product POS',
+                                value: formatPHP(pt.salesRevenue || 0),
+                                color: THEME_BLUE,
+                              });
+                            }
+                            if (visibleRevenueSeries.logbook) {
+                              rows.push({
+                                label: 'Passes & Plans',
+                                value: formatPHP(pt.logbookRevenue || 0),
+                                color: THEME_GREEN,
+                              });
+                            }
+                            const total =
+                              (visibleRevenueSeries.sales ? pt.salesRevenue || 0 : 0) +
+                              (visibleRevenueSeries.logbook ? pt.logbookRevenue || 0 : 0);
+                            return (
+                              <ModernChartTooltip
+                                active={active}
+                                label={String(label || '')}
+                                rows={rows}
+                                footerLabel={rows.length > 1 ? 'Combined' : undefined}
+                                footerValue={rows.length > 1 ? formatPHP(total) : undefined}
+                              />
+                            );
+                          }}
+                        />
+                        {visibleRevenueSeries.sales && (
+                          <Area
+                            type="monotone"
+                            dataKey="salesRevenue"
+                            stroke={THEME_BLUE}
+                            strokeWidth={2.5}
+                            fillOpacity={1}
+                            fill="url(#colorSales)"
+                            name="salesRevenue"
+                            isAnimationActive={animateCharts}
+                            animationDuration={320}
+                            activeDot={{ r: 4.5, fill: THEME_BLUE, stroke: '#fff', strokeWidth: 2 }}
                           />
-                        </linearGradient>
-                        <linearGradient
-                          id="colorLogbook"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor={THEME_GREEN}
-                            stopOpacity={0.4}
+                        )}
+                        {visibleRevenueSeries.logbook && (
+                          <Area
+                            type="monotone"
+                            dataKey="logbookRevenue"
+                            stroke={THEME_GREEN}
+                            strokeWidth={2.5}
+                            fillOpacity={1}
+                            fill="url(#colorLogbook)"
+                            name="logbookRevenue"
+                            isAnimationActive={animateCharts}
+                            animationDuration={320}
+                            activeDot={{ r: 4.5, fill: THEME_GREEN, stroke: '#fff', strokeWidth: 2 }}
                           />
-                          <stop
-                            offset="95%"
-                            stopColor={THEME_GREEN}
-                            stopOpacity={0.0}
+                        )}
+                      </AreaChart>
+                    ) : (
+                      <BarChart
+                        data={revenueTimeline}
+                        margin={{ top: 12, right: 12, left: -8, bottom: 0 }}
+                      >
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          vertical={false}
+                          stroke="#94a3b8"
+                          strokeOpacity={0.18}
+                        />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fontSize: 10, fill: '#64748b' }}
+                          axisLine={{ stroke: '#94a3b8', strokeOpacity: 0.2 }}
+                          tickLine={false}
+                          minTickGap={16}
+                        />
+                        <YAxis
+                          width={48}
+                          tick={{ fontSize: 10, fill: '#64748b' }}
+                          axisLine={false}
+                          tickLine={false}
+                          tickFormatter={(val) =>
+                            `₱${val >= 1000 ? `${(val / 1000).toFixed(val >= 10000 ? 0 : 1)}k` : val}`
+                          }
+                        />
+                        {averageCombinedRevenue > 0 && (
+                          <ReferenceLine
+                            y={averageCombinedRevenue}
+                            stroke="#64748b"
+                            strokeDasharray="4 4"
+                            strokeOpacity={0.65}
+                            label={{
+                              value: `Avg ${formatPHP(averageCombinedRevenue)}`,
+                              position: 'insideTopRight',
+                              fill: '#94a3b8',
+                              fontSize: 10,
+                              fontWeight: 700,
+                            }}
                           />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        vertical={false}
-                        stroke="#94a3b8"
-                        strokeOpacity={0.2}
-                      />
-                      <XAxis
-                        dataKey="label"
-                        tick={{ fontSize: 10, fill: '#64748b' }}
-                        axisLine={{ stroke: '#94a3b8', strokeOpacity: 0.2 }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        width={45}
-                        tick={{ fontSize: 10, fill: '#64748b' }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(val) =>
-                          `₱${val >= 1000 ? (val / 1000).toFixed(0) + 'k' : val}`
-                        }
-                      />
-                      <Tooltip
-                        formatter={(val: any, name: any) => [
-                          formatPHP(Number(val)),
-                          name === 'salesRevenue'
-                            ? 'Product POS'
-                            : 'Passes & Plans',
-                        ]}
-                        labelFormatter={(label) => `${label}`}
-                        contentStyle={{
-                          backgroundColor: '#161920',
-                          borderColor: '#334155',
-                          borderRadius: '12px',
-                          color: '#f8fafc',
-                          fontSize: '12px',
-                          fontWeight: 'bold',
-                          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.4)',
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="salesRevenue"
-                        stroke={THEME_BLUE}
-                        strokeWidth={2.5}
-                        fillOpacity={1}
-                        fill="url(#colorSales)"
-                        name="salesRevenue"
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="logbookRevenue"
-                        stroke={THEME_GREEN}
-                        strokeWidth={2.5}
-                        fillOpacity={1}
-                        fill="url(#colorLogbook)"
-                        name="logbookRevenue"
-                      />
-                    </AreaChart>
+                        )}
+                        <Tooltip
+                          cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+                          content={({ active, payload, label }) => {
+                            if (!active || !payload || payload.length === 0) return null;
+                            const pt = payload[0].payload as RevenueTimelinePoint;
+                            const rows = [];
+                            if (visibleRevenueSeries.sales) {
+                              rows.push({
+                                label: 'Product POS',
+                                value: formatPHP(pt.salesRevenue || 0),
+                                color: THEME_BLUE,
+                              });
+                            }
+                            if (visibleRevenueSeries.logbook) {
+                              rows.push({
+                                label: 'Passes & Plans',
+                                value: formatPHP(pt.logbookRevenue || 0),
+                                color: THEME_GREEN,
+                              });
+                            }
+                            const total =
+                              (visibleRevenueSeries.sales ? pt.salesRevenue || 0 : 0) +
+                              (visibleRevenueSeries.logbook ? pt.logbookRevenue || 0 : 0);
+                            return (
+                              <ModernChartTooltip
+                                active={active}
+                                label={String(label || '')}
+                                rows={rows}
+                                footerLabel={rows.length > 1 ? 'Combined' : undefined}
+                                footerValue={rows.length > 1 ? formatPHP(total) : undefined}
+                              />
+                            );
+                          }}
+                        />
+                        {visibleRevenueSeries.sales && (
+                          <Bar
+                            dataKey="salesRevenue"
+                            stackId="rev"
+                            fill={THEME_BLUE}
+                            name="salesRevenue"
+                            radius={visibleRevenueSeries.logbook ? [0, 0, 0, 0] : [5, 5, 0, 0]}
+                            maxBarSize={36}
+                            isAnimationActive={animateCharts}
+                            animationDuration={300}
+                          />
+                        )}
+                        {visibleRevenueSeries.logbook && (
+                          <Bar
+                            dataKey="logbookRevenue"
+                            stackId="rev"
+                            fill={THEME_GREEN}
+                            name="logbookRevenue"
+                            radius={[5, 5, 0, 0]}
+                            maxBarSize={36}
+                            isAnimationActive={animateCharts}
+                            animationDuration={300}
+                          />
+                        )}
+                      </BarChart>
+                    )}
                   </ResponsiveContainer>
                 </div>
               )}
@@ -633,7 +1015,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                 </h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                   Ranking retail items by total quantity sold, revenue share,
-                  and gross sales generation.
+                  and gross sales generation. Tap a slice or item to inspect.
                 </p>
               </div>
 
@@ -649,7 +1031,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                     }`}
                   >
                     <PieChartIcon className="w-3.5 h-3.5" />
-                    <span>Pie Chart</span>
+                    <span>Donut</span>
                   </button>
                   <button
                     type="button"
@@ -671,128 +1053,182 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
               <EmptyChartPlaceholder
                 title="No Product Sales Yet"
                 description={`No products have been sold or logged for ${rangeLabel.toLowerCase()}. When POS sales occur, ranking breakdowns will appear here.`}
-                className="h-75 sm:h-85"
+                className="h-72 sm:h-80"
               />
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 items-start">
                 <div className="lg:col-span-2 space-y-3">
                   {salesChartView === 'pie' ? (
-                    <div className="h-80 sm:h-88 w-full flex items-center justify-center p-2">
+                    <div className="relative h-72 sm:h-84 w-full flex items-center justify-center">
+                      {/* Center Live KPI Readout inside Donut cutout */}
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 max-w-[128px] truncate">
+                          {activeProduct ? activeProduct.name : 'Total Sold'}
+                        </span>
+                        <span className="text-xl sm:text-2xl font-black font-heading tabular-nums text-slate-900 dark:text-white leading-tight mt-0.5">
+                          {formatNumber(
+                            activeProduct ? activeProduct.value : totalProductUnits
+                          )}
+                        </span>
+                        <span className="text-[10px] sm:text-[11px] font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400 mt-0.5">
+                          {activeProduct
+                            ? `${activeProductPct}% • ${formatPHP(activeProduct.revenue || 0)}`
+                            : formatPHP(totalProductRevenue)}
+                        </span>
+                      </div>
+
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
                             data={pieProductData}
                             cx="50%"
-                            cy="45%"
-                            innerRadius={56}
-                            outerRadius={90}
-                            paddingAngle={4}
+                            cy="50%"
+                            innerRadius={64}
+                            outerRadius={104}
+                            paddingAngle={3.5}
+                            cornerRadius={6}
                             dataKey="value"
                             nameKey="name"
+                            isAnimationActive={animateCharts}
+                            animationDuration={320}
+                            onMouseEnter={(_, idx) => setActiveProductIndex(idx)}
+                            onMouseLeave={() => setActiveProductIndex(null)}
+                            onClick={(_, idx) =>
+                              setActiveProductIndex((prev) => (prev === idx ? null : idx))
+                            }
                           >
-                            {pieProductData.map((_, index) => (
-                              <Cell
-                                key={`pie-cell-${index}`}
-                                fill={PIE_COLORS[index % PIE_COLORS.length]}
-                              />
-                            ))}
+                            {pieProductData.map((_, index) => {
+                              const isDimmed =
+                                activeProductIndex !== null && activeProductIndex !== index;
+                              return (
+                                <Cell
+                                  key={`pie-cell-${index}`}
+                                  fill={PIE_COLORS[index % PIE_COLORS.length]}
+                                  fillOpacity={isDimmed ? 0.3 : 1}
+                                  stroke="none"
+                                  className="cursor-pointer transition-opacity duration-200 outline-none"
+                                />
+                              );
+                            })}
                           </Pie>
                           <Tooltip
-                            formatter={(val: any, name: any, item: any) => [
-                              `${val} units sold (${formatPHP(item.payload.revenue || 0)})`,
-                              name,
-                            ]}
-                            contentStyle={{
-                              backgroundColor: '#161920',
-                              borderColor: '#334155',
-                              borderRadius: '12px',
-                              color: '#f8fafc',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
-                              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.4)',
+                            content={({ active, payload }) => {
+                              if (!active || !payload || payload.length === 0) return null;
+                              const pt = payload[0].payload;
+                              const idx = pieProductData.findIndex((p) => p.name === pt.name);
+                              const share =
+                                totalProductUnits > 0
+                                  ? Math.round((Number(pt.value) / totalProductUnits) * 100)
+                                  : 0;
+                              return (
+                                <ModernChartTooltip
+                                  active={active}
+                                  label={pt.name}
+                                  rows={[
+                                    {
+                                      label: 'Units Sold',
+                                      value: `${formatNumber(pt.value)} (${share}%)`,
+                                      color: PIE_COLORS[Math.max(0, idx) % PIE_COLORS.length],
+                                    },
+                                    {
+                                      label: 'Revenue',
+                                      value: formatPHP(pt.revenue || 0),
+                                      color: '#10b981',
+                                    },
+                                  ]}
+                                />
+                              );
                             }}
-                          />
-                          <Legend
-                            verticalAlign="bottom"
-                            iconType="circle"
-                            wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
-                            formatter={(val) => (
-                              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                                {val.length > 20
-                                  ? val.slice(0, 20) + '...'
-                                  : val}
-                              </span>
-                            )}
                           />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
                   ) : (
-                    <div className="h-76 sm:h-84 w-full">
+                    <div className="h-72 sm:h-84 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart
-                          data={topProducts
-                            .filter((p) => (p.total_sold || 0) > 0)
-                            .slice(0, 5)}
+                          data={rankingProducts}
                           layout="vertical"
-                          margin={{ top: 5, right: 20, left: 0, bottom: 5 }}
+                          margin={{ top: 6, right: 24, left: 4, bottom: 6 }}
                         >
                           <CartesianGrid
                             strokeDasharray="3 3"
                             horizontal={false}
                             stroke="#94a3b8"
-                            strokeOpacity={0.2}
+                            strokeOpacity={0.18}
                           />
                           <XAxis
                             type="number"
                             tick={{ fontSize: 10, fill: '#64748b' }}
                             allowDecimals={false}
+                            axisLine={false}
+                            tickLine={false}
                           />
                           <YAxis
                             dataKey="product_name"
                             type="category"
-                            width={116}
+                            width={112}
                             tick={{ fontSize: 11, fill: '#64748b' }}
+                            axisLine={false}
+                            tickLine={false}
                             tickFormatter={(name) =>
-                              name.length > 16
-                                ? name.slice(0, 16) + '...'
-                                : name
+                              name.length > 15 ? `${name.slice(0, 15)}…` : name
                             }
                           />
                           <Tooltip
-                            formatter={(val: any) => [
-                              `${val} units sold`,
-                              'Volume Sold',
-                            ]}
-                            contentStyle={{
-                              backgroundColor: '#161920',
-                              borderColor: '#334155',
-                              borderRadius: '12px',
-                              color: '#f8fafc',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
+                            cursor={{ fill: 'rgba(148, 163, 184, 0.1)' }}
+                            content={({ active, payload }) => {
+                              if (!active || !payload || payload.length === 0) return null;
+                              const pt = payload[0].payload as TopProductMetric;
+                              const share =
+                                totalProductUnits > 0
+                                  ? Math.round((Number(pt.total_sold) / totalProductUnits) * 100)
+                                  : 0;
+                              return (
+                                <ModernChartTooltip
+                                  active={active}
+                                  label={pt.product_name}
+                                  rows={[
+                                    {
+                                      label: 'Volume Sold',
+                                      value: `${formatNumber(pt.total_sold)} units`,
+                                      sub: `${share}% share`,
+                                      color: THEME_BLUE,
+                                    },
+                                    {
+                                      label: 'Revenue',
+                                      value: formatPHP(pt.total_revenue || 0),
+                                      color: THEME_GREEN,
+                                    },
+                                  ]}
+                                />
+                              );
                             }}
                           />
                           <Bar
                             dataKey="total_sold"
-                            fill="#123c73"
-                            radius={[0, 6, 6, 0]}
+                            radius={[0, 8, 8, 0]}
+                            maxBarSize={30}
+                            isAnimationActive={animateCharts}
+                            animationDuration={320}
+                            onMouseEnter={(_, idx) => setActiveProductIndex(idx)}
+                            onMouseLeave={() => setActiveProductIndex(null)}
+                            onClick={(_, idx) =>
+                              setActiveProductIndex((prev) => (prev === idx ? null : idx))
+                            }
                           >
-                            {topProducts
-                              .filter((p) => (p.total_sold || 0) > 0)
-                              .slice(0, 5)
-                              .map((_, index) => (
-                              <Cell
-                                key={`cell-${index}`}
-                                fill={
-                                  index === 0
-                                    ? '#123c73'
-                                    : index === 1
-                                      ? '#2563eb'
-                                      : '#3b82f6'
-                                }
-                              />
-                            ))}
+                            {rankingProducts.map((_, index) => {
+                              const isDimmed =
+                                activeProductIndex !== null && activeProductIndex !== index;
+                              return (
+                                <Cell
+                                  key={`bar-cell-${index}`}
+                                  fill={PIE_COLORS[index % PIE_COLORS.length]}
+                                  fillOpacity={isDimmed ? 0.35 : 1}
+                                  className="cursor-pointer transition-opacity duration-200"
+                                />
+                              );
+                            })}
                           </Bar>
                         </BarChart>
                       </ResponsiveContainer>
@@ -800,59 +1236,92 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   )}
                 </div>
 
-                <div className="border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 bg-slate-50/50 dark:bg-[#1e232d]/40 flex flex-col justify-between">
-                  <div>
-                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 mb-3 font-heading flex items-center gap-1.5">
+                <div className="border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 bg-slate-50/50 dark:bg-[#1e232d]/40">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 font-heading flex items-center gap-1.5">
                       <TrendingUp className="w-4 h-4 text-[#123c73] dark:text-blue-400" />
                       Top Seller Leaderboard
                     </h4>
-                    <div className="space-y-3">
-                      {topProducts
-                        .filter((p) => (p.total_sold || 0) > 0)
-                        .slice(0, 5)
-                        .map((p, idx) => (
-                        <div
+                    {activeProductIndex !== null && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveProductIndex(null)}
+                        className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    {rankingProducts.map((p, idx) => {
+                      const isSelected = activeProductIndex === idx;
+                      const sharePct =
+                        totalProductUnits > 0
+                          ? Math.round(((p.total_sold || 0) / totalProductUnits) * 100)
+                          : 0;
+                      return (
+                        <button
                           key={p.id}
-                          className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60 dark:border-slate-800 last:border-0 last:pb-0"
+                          type="button"
+                          onMouseEnter={() => setActiveProductIndex(idx)}
+                          onMouseLeave={() => setActiveProductIndex(null)}
+                          onClick={() =>
+                            setActiveProductIndex((prev) => (prev === idx ? null : idx))
+                          }
+                          className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-white dark:bg-[#161920] border-blue-400/70 dark:border-blue-500/70 shadow-xs'
+                              : 'bg-transparent border-transparent hover:bg-white/70 dark:hover:bg-[#161920]/70 hover:border-slate-200/80 dark:hover:border-slate-700/60'
+                          }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black text-white shrink-0"
+                                style={{
+                                  backgroundColor: PIE_COLORS[idx % PIE_COLORS.length],
+                                }}
+                              >
+                                #{idx + 1}
+                              </span>
+                              <div className="min-w-0">
+                                <p
+                                  className="text-xs font-bold text-slate-900 dark:text-white truncate"
+                                  title={p.product_name}
+                                >
+                                  {p.product_name}
+                                </p>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  {p.total_sold} units • {formatPHP(p.total_revenue)}
+                                </p>
+                              </div>
+                            </div>
+
                             <span
-                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 ${
-                                idx === 0
-                                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300'
-                                  : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
+                                p.status === 'Low Stock'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                  : p.status === 'Out of Stock'
+                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                               }`}
                             >
-                              #{idx + 1}
+                              {p.status}
                             </span>
-                            <div className="min-w-0">
-                              <p
-                                className="text-xs font-bold text-slate-900 dark:text-white truncate"
-                                title={p.product_name}
-                              >
-                                {p.product_name}
-                              </p>
-                              <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                                {p.total_sold} units •{' '}
-                                {formatPHP(p.total_revenue)}
-                              </p>
-                            </div>
                           </div>
-
-                          <span
-                            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
-                              p.status === 'Low Stock'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                : p.status === 'Out of Stock'
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            }`}
-                          >
-                            {p.status}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                          {/* Share Progress Micro-Bar */}
+                          <div className="mt-2 h-1 w-full rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${sharePct}%`,
+                                backgroundColor: PIE_COLORS[idx % PIE_COLORS.length],
+                              }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -912,14 +1381,65 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
 
             {logbookViewMode === 'traffic' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    Hourly check-in volume aggregated by member type.
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleTrafficSeries('members')}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer active:scale-95 ${
+                        visibleTrafficSeries.members
+                          ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300'
+                          : 'bg-slate-100 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-400 line-through opacity-70'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#2563eb]" />
+                      <span>Members</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleTrafficSeries('walkIns')}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer active:scale-95 ${
+                        visibleTrafficSeries.walkIns
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-400 line-through opacity-70'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#10b981]" />
+                      <span>Walk-Ins</span>
+                    </button>
+                    <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                      <button
+                        type="button"
+                        onClick={() => setTrafficChartType('bar')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          trafficChartType === 'bar'
+                            ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <BarChart2 className="w-3 h-3" />
+                        <span>Bars</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTrafficChartType('area')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          trafficChartType === 'area'
+                            ? 'bg-white dark:bg-[#161920] text-[#123c73] dark:text-blue-400 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Activity className="w-3 h-3" />
+                        <span>Curve</span>
+                      </button>
+                    </div>
                   </div>
                   {hasTrafficData && (
-                    <div className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-3 py-1 rounded-xl text-xs font-bold text-[#123c73] dark:text-blue-300 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>Peak Hour: {metrics.peakHourLabel}</span>
+                    <div className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-3 py-1 rounded-xl text-xs font-bold text-[#123c73] dark:text-blue-300 flex items-center gap-1.5 self-start sm:self-auto">
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {String(metrics.peakHourLabel || '').replace(/^Peak(\s+(Day|Hour))?:\s*/i, 'Peak: ')}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -928,63 +1448,203 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   <EmptyChartPlaceholder
                     title="No Foot Traffic Recorded"
                     description={`No member or guest check-ins recorded for ${rangeLabel.toLowerCase()}. Turnstile or counter logs will plot peak hours here.`}
-                    className="h-65 sm:h-75"
+                    className="h-60 sm:h-75"
                   />
                 ) : (
-                  <div className="h-65 sm:h-75 w-full">
+                  <div className="h-60 sm:h-75 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={attendanceHourly}
-                        margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          vertical={false}
-                          stroke="#94a3b8"
-                          strokeOpacity={0.2}
-                        />
-                        <XAxis
-                          dataKey="hour"
-                          tick={{ fontSize: 10, fill: '#64748b' }}
-                          tickFormatter={(val) => val.replace(':00', '')}
-                        />
-                        <YAxis
-                          width={40}
-                          tick={{ fontSize: 10, fill: '#64748b' }}
-                          allowDecimals={false}
-                          domain={[0, 'auto']}
-                        />
-                        <Tooltip
-                          formatter={(val: any, name: any) => [
-                            `${val} visits`,
-                            name === 'members'
-                              ? 'Registered Members'
-                              : 'Walk-In Guests',
-                          ]}
-                          labelFormatter={(label) => `${label}`}
-                          contentStyle={{
-                            backgroundColor: '#161920',
-                            borderColor: '#334155',
-                            borderRadius: '12px',
-                            color: '#f8fafc',
-                            fontSize: '12px',
-                            fontWeight: 'bold',
-                          }}
-                        />
-                        <Bar
-                          dataKey="members"
-                          stackId="a"
-                          fill="#123c73"
-                          name="members"
-                        />
-                        <Bar
-                          dataKey="walkIns"
-                          stackId="a"
-                          fill="#10b981"
-                          radius={[4, 4, 0, 0]}
-                          name="walkIns"
-                        />
-                      </BarChart>
+                      {trafficChartType === 'bar' ? (
+                        <BarChart
+                          data={attendanceHourly}
+                          margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            vertical={false}
+                            stroke="#94a3b8"
+                            strokeOpacity={0.18}
+                          />
+                          <XAxis
+                            dataKey="hour"
+                            tick={{ fontSize: 10, fill: '#64748b' }}
+                            tickFormatter={(val) => String(val).replace(':00', '')}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            width={38}
+                            tick={{ fontSize: 10, fill: '#64748b' }}
+                            allowDecimals={false}
+                            domain={[0, 'auto']}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+                            content={({ active, payload, label }) => {
+                              if (!active || !payload || payload.length === 0) return null;
+                              const pt = payload[0].payload as AttendanceHourData;
+                              const rows = [];
+                              if (visibleTrafficSeries.members) {
+                                rows.push({
+                                  label: 'Registered Members',
+                                  value: `${pt.members || 0} visits`,
+                                  color: THEME_BLUE,
+                                });
+                              }
+                              if (visibleTrafficSeries.walkIns) {
+                                rows.push({
+                                  label: 'Walk-In Guests',
+                                  value: `${pt.walkIns || 0} visits`,
+                                  color: THEME_GREEN,
+                                });
+                              }
+                              const total =
+                                (visibleTrafficSeries.members ? pt.members || 0 : 0) +
+                                (visibleTrafficSeries.walkIns ? pt.walkIns || 0 : 0);
+                              return (
+                                <ModernChartTooltip
+                                  active={active}
+                                  label={`${label}${pt.hour === peakTrafficHourKey ? ' • Peak' : ''}`}
+                                  rows={rows}
+                                  footerLabel={rows.length > 1 ? 'Total Check-ins' : undefined}
+                                  footerValue={rows.length > 1 ? `${total}` : undefined}
+                                />
+                              );
+                            }}
+                          />
+                          {visibleTrafficSeries.members && (
+                            <Bar
+                              dataKey="members"
+                              stackId="a"
+                              name="members"
+                              maxBarSize={32}
+                              radius={visibleTrafficSeries.walkIns ? [0, 0, 0, 0] : [5, 5, 0, 0]}
+                              isAnimationActive={animateCharts}
+                              animationDuration={300}
+                            >
+                              {attendanceHourly.map((h, i) => (
+                                <Cell
+                                  key={`m-bar-${i}`}
+                                  fill={h.hour === peakTrafficHourKey ? THEME_BLUE_PEAK : THEME_BLUE}
+                                  fillOpacity={h.hour === peakTrafficHourKey ? 1 : 0.78}
+                                />
+                              ))}
+                            </Bar>
+                          )}
+                          {visibleTrafficSeries.walkIns && (
+                            <Bar
+                              dataKey="walkIns"
+                              stackId="a"
+                              radius={[5, 5, 0, 0]}
+                              name="walkIns"
+                              maxBarSize={32}
+                              isAnimationActive={animateCharts}
+                              animationDuration={300}
+                            >
+                              {attendanceHourly.map((h, i) => (
+                                <Cell
+                                  key={`w-bar-${i}`}
+                                  fill={h.hour === peakTrafficHourKey ? '#059669' : THEME_GREEN}
+                                  fillOpacity={h.hour === peakTrafficHourKey ? 1 : 0.8}
+                                />
+                              ))}
+                            </Bar>
+                          )}
+                        </BarChart>
+                      ) : (
+                        <AreaChart
+                          data={attendanceHourly}
+                          margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient id="trafficMembersGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor={THEME_BLUE} stopOpacity={0.35} />
+                              <stop offset="95%" stopColor={THEME_BLUE} stopOpacity={0} />
+                            </linearGradient>
+                            <linearGradient id="trafficWalkInGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor={THEME_GREEN} stopOpacity={0.35} />
+                              <stop offset="95%" stopColor={THEME_GREEN} stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            vertical={false}
+                            stroke="#94a3b8"
+                            strokeOpacity={0.18}
+                          />
+                          <XAxis
+                            dataKey="hour"
+                            tick={{ fontSize: 10, fill: '#64748b' }}
+                            tickFormatter={(val) => String(val).replace(':00', '')}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            width={38}
+                            tick={{ fontSize: 10, fill: '#64748b' }}
+                            allowDecimals={false}
+                            domain={[0, 'auto']}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            content={({ active, payload, label }) => {
+                              if (!active || !payload || payload.length === 0) return null;
+                              const pt = payload[0].payload as AttendanceHourData;
+                              const rows = [];
+                              if (visibleTrafficSeries.members) {
+                                rows.push({
+                                  label: 'Registered Members',
+                                  value: `${pt.members || 0} visits`,
+                                  color: THEME_BLUE,
+                                });
+                              }
+                              if (visibleTrafficSeries.walkIns) {
+                                rows.push({
+                                  label: 'Walk-In Guests',
+                                  value: `${pt.walkIns || 0} visits`,
+                                  color: THEME_GREEN,
+                                });
+                              }
+                              const total =
+                                (visibleTrafficSeries.members ? pt.members || 0 : 0) +
+                                (visibleTrafficSeries.walkIns ? pt.walkIns || 0 : 0);
+                              return (
+                                <ModernChartTooltip
+                                  active={active}
+                                  label={String(label || '')}
+                                  rows={rows}
+                                  footerLabel={rows.length > 1 ? 'Total Check-ins' : undefined}
+                                  footerValue={rows.length > 1 ? `${total}` : undefined}
+                                />
+                              );
+                            }}
+                          />
+                          {visibleTrafficSeries.members && (
+                            <Area
+                              type="monotone"
+                              dataKey="members"
+                              stroke={THEME_BLUE}
+                              strokeWidth={2.5}
+                              fill="url(#trafficMembersGrad)"
+                              isAnimationActive={animateCharts}
+                              animationDuration={320}
+                            />
+                          )}
+                          {visibleTrafficSeries.walkIns && (
+                            <Area
+                              type="monotone"
+                              dataKey="walkIns"
+                              stroke={THEME_GREEN}
+                              strokeWidth={2.5}
+                              fill="url(#trafficWalkInGrad)"
+                              isAnimationActive={animateCharts}
+                              animationDuration={320}
+                            />
+                          )}
+                        </AreaChart>
+                      )}
                     </ResponsiveContainer>
                   </div>
                 )}
@@ -1137,7 +1797,7 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-end gap-4 text-xs font-bold">
                       <div className="flex items-center gap-1.5">
-                        <div className="w-3 h-3 rounded-xs bg-[#123c73] dark:bg-blue-500" />
+                        <div className="w-3 h-3 rounded-xs bg-[#2563eb]" />
                         <span className="text-slate-600 dark:text-slate-300 text-[11px]">
                           Monthly Subscriptions
                         </span>
@@ -1154,51 +1814,74 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart
                           data={subscriptionBreakdown?.timeline || []}
-                          margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                          margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
                         >
                           <CartesianGrid
                             strokeDasharray="3 3"
                             vertical={false}
                             stroke="#94a3b8"
-                            strokeOpacity={0.2}
+                            strokeOpacity={0.18}
                           />
                           <XAxis
                             dataKey="label"
                             tick={{ fontSize: 10, fill: '#64748b' }}
+                            axisLine={false}
+                            tickLine={false}
                           />
                           <YAxis
                             width={35}
                             tick={{ fontSize: 10, fill: '#64748b' }}
                             allowDecimals={false}
                             domain={[0, 'auto']}
+                            axisLine={false}
+                            tickLine={false}
                           />
                           <Tooltip
-                            formatter={(val: any, name: any, item: any) => [
-                              `${val} subscribers (${formatPHP(name === 'monthly' ? item.payload.monthlyRevenue : item.payload.yearlyRevenue)})`,
-                              name === 'monthly'
-                                ? 'Monthly Plan'
-                                : 'Yearly Plan',
-                            ]}
-                            labelFormatter={(label) => `${label}`}
-                            contentStyle={{
-                              backgroundColor: '#161920',
-                              borderColor: '#334155',
-                              borderRadius: '12px',
-                              color: '#f8fafc',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
+                            cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+                            content={({ active, payload, label }) => {
+                              if (!active || !payload || payload.length === 0) return null;
+                              const pt = payload[0].payload;
+                              return (
+                                <ModernChartTooltip
+                                  active={active}
+                                  label={String(label || '')}
+                                  rows={[
+                                    {
+                                      label: 'Monthly Plan',
+                                      value: `${pt.monthly || 0} signups`,
+                                      sub: formatPHP(pt.monthlyRevenue || 0),
+                                      color: THEME_BLUE,
+                                    },
+                                    {
+                                      label: 'Yearly Plan',
+                                      value: `${pt.yearly || 0} signups`,
+                                      sub: formatPHP(pt.yearlyRevenue || 0),
+                                      color: THEME_GREEN,
+                                    },
+                                  ]}
+                                  footerLabel="Total"
+                                  footerValue={formatPHP((pt.monthlyRevenue || 0) + (pt.yearlyRevenue || 0))}
+                                />
+                              );
                             }}
                           />
                           <Bar
                             dataKey="monthly"
-                            fill="#123c73"
+                            fill={THEME_BLUE}
+                            radius={[5, 5, 0, 0]}
+                            maxBarSize={28}
                             name="monthly"
+                            isAnimationActive={animateCharts}
+                            animationDuration={300}
                           />
                           <Bar
                             dataKey="yearly"
-                            fill="#10b981"
-                            radius={[4, 4, 0, 0]}
+                            fill={THEME_GREEN}
+                            radius={[5, 5, 0, 0]}
+                            maxBarSize={28}
                             name="yearly"
+                            isAnimationActive={animateCharts}
+                            animationDuration={300}
                           />
                         </BarChart>
                       </ResponsiveContainer>
@@ -1206,47 +1889,77 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                    <div className="h-65 sm:h-70 w-full flex items-center justify-center">
+                    <div className="relative h-65 sm:h-70 w-full flex items-center justify-center">
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                          {activeSubSlice ? activeSubSlice.shortName : 'Total Plans'}
+                        </span>
+                        <span className="text-2xl font-black font-heading tabular-nums text-slate-900 dark:text-white leading-tight mt-0.5">
+                          {formatNumber(
+                            activeSubSlice
+                              ? activeSubSlice.value
+                              : subscriptionBreakdown?.totalSubscribers || 0
+                          )}
+                        </span>
+                        <span className="text-[11px] font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                          {activeSubSlice
+                            ? `${activeSubSlice.percentage}% • ${formatPHP(activeSubSlice.revenue)}`
+                            : formatPHP(subscriptionBreakdown?.totalRevenue || 0)}
+                        </span>
+                      </div>
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
-                            data={[
-                              {
-                                name: 'Monthly Membership',
-                                value: subscriptionBreakdown?.monthlyCount || 1,
-                                revenue:
-                                  subscriptionBreakdown?.monthlyRevenue || 0,
-                              },
-                              {
-                                name: 'Yearly Membership',
-                                value: subscriptionBreakdown?.yearlyCount || 1,
-                                revenue:
-                                  subscriptionBreakdown?.yearlyRevenue || 0,
-                              },
-                            ]}
+                            data={subscriptionDonutData}
                             cx="50%"
                             cy="50%"
-                            innerRadius={65}
-                            outerRadius={100}
-                            paddingAngle={5}
+                            innerRadius={66}
+                            outerRadius={102}
+                            paddingAngle={4}
+                            cornerRadius={6}
                             dataKey="value"
                             nameKey="name"
+                            isAnimationActive={animateCharts}
+                            animationDuration={320}
+                            onMouseEnter={(_, idx) => setActiveSubSliceIndex(idx)}
+                            onMouseLeave={() => setActiveSubSliceIndex(null)}
                           >
-                            <Cell fill="#123c73" />
-                            <Cell fill="#10b981" />
+                            {subscriptionDonutData.map((entry, idx) => (
+                              <Cell
+                                key={`sub-cell-${idx}`}
+                                fill={entry.color}
+                                stroke="none"
+                                fillOpacity={
+                                  activeSubSliceIndex !== null && activeSubSliceIndex !== idx
+                                    ? 0.35
+                                    : 1
+                                }
+                                className="cursor-pointer transition-opacity duration-200"
+                              />
+                            ))}
                           </Pie>
                           <Tooltip
-                            formatter={(val: any, name: any, item: any) => [
-                              `${val} members (${formatPHP(item.payload.revenue)})`,
-                              name,
-                            ]}
-                            contentStyle={{
-                              backgroundColor: '#161920',
-                              borderColor: '#334155',
-                              borderRadius: '12px',
-                              color: '#f8fafc',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
+                            content={({ active, payload }) => {
+                              if (!active || !payload || payload.length === 0) return null;
+                              const pt = payload[0].payload;
+                              return (
+                                <ModernChartTooltip
+                                  active={active}
+                                  label={pt.name}
+                                  rows={[
+                                    {
+                                      label: 'Signups',
+                                      value: `${formatNumber(pt.value)} (${pt.percentage}%)`,
+                                      color: pt.color,
+                                    },
+                                    {
+                                      label: 'Revenue',
+                                      value: formatPHP(pt.revenue || 0),
+                                      color: '#38bdf8',
+                                    },
+                                  ]}
+                                />
+                              );
                             }}
                           />
                         </PieChart>
@@ -1254,9 +1967,31 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                     </div>
 
                     <div className="space-y-3">
+                      {/* Horizontal Ratio Bar */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-bold">
+                          <span className="text-blue-600 dark:text-blue-400">
+                            Monthly {subscriptionBreakdown?.monthlyPercentage || 0}%
+                          </span>
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            Yearly {subscriptionBreakdown?.yearlyPercentage || 0}%
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden flex gap-0.5">
+                          <div
+                            className="h-full bg-[#2563eb] transition-all duration-500"
+                            style={{ width: `${subscriptionBreakdown?.monthlyPercentage || 0}%` }}
+                          />
+                          <div
+                            className="h-full bg-[#10b981] transition-all duration-500"
+                            style={{ width: `${subscriptionBreakdown?.yearlyPercentage || 0}%` }}
+                          />
+                        </div>
+                      </div>
+
                       <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#1e232d]/40 flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="w-3.5 h-3.5 rounded-full bg-[#123c73] shrink-0" />
+                          <div className="w-3.5 h-3.5 rounded-full bg-[#2563eb] shrink-0" />
                           <div>
                             <div className="text-xs font-bold text-slate-900 dark:text-white">
                               Monthly Memberships
@@ -1267,10 +2002,10 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-sm font-black text-slate-900 dark:text-white font-heading">
+                          <div className="text-sm font-black text-slate-900 dark:text-white font-heading tabular-nums">
                             {subscriptionBreakdown?.monthlyPercentage || 0}%
                           </div>
-                          <div className="text-[10px] text-slate-500 font-medium">
+                          <div className="text-[10px] text-slate-500 font-medium tabular-nums">
                             {subscriptionBreakdown?.monthlyCount || 0} signups
                           </div>
                         </div>
@@ -1289,10 +2024,10 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-sm font-black text-emerald-600 dark:text-emerald-400 font-heading">
+                          <div className="text-sm font-black text-emerald-600 dark:text-emerald-400 font-heading tabular-nums">
                             {subscriptionBreakdown?.yearlyPercentage || 0}%
                           </div>
-                          <div className="text-[10px] text-slate-500 font-medium">
+                          <div className="text-[10px] text-slate-500 font-medium tabular-nums">
                             {subscriptionBreakdown?.yearlyCount || 0} signups
                           </div>
                         </div>
@@ -1831,3 +2566,5 @@ export const RevenueAnalyticsTab: React.FC<RevenueAnalyticsTabProps> = ({
     </div>
   );
 };
+
+export const RevenueAnalyticsTab = React.memo(RevenueAnalyticsTabBase);

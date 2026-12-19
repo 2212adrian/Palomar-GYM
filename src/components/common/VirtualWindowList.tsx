@@ -46,6 +46,10 @@ export function VirtualWindowList<T>({
   const measuredHeights = useRef<{ [index: number]: number }>({});
   const observerRef = useRef<ResizeObserver | null>(null);
   const nodeIndexMapRef = useRef<WeakMap<Element, number>>(new WeakMap());
+  const observedNodesRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const refCallbacksRef = useRef<Map<number, (el: HTMLDivElement | null) => void>>(
+    new Map()
+  );
 
   const [isMobile, setIsMobile] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -90,6 +94,7 @@ export function VirtualWindowList<T>({
     return () => {
       ro.disconnect();
       observerRef.current = null;
+      observedNodesRef.current.clear();
     };
   }, []);
 
@@ -195,12 +200,25 @@ export function VirtualWindowList<T>({
 
   const visibleItems = items.slice(range.start, range.end);
 
-  const attachMeasureObserver =
-    (index: number) => (el: HTMLDivElement | null) => {
-      if (!el) return;
-      nodeIndexMapRef.current.set(el, index);
-      observerRef.current?.observe(el);
-    };
+  const getMeasureRef = (index: number) => {
+    let cb = refCallbacksRef.current.get(index);
+    if (!cb) {
+      cb = (el: HTMLDivElement | null) => {
+        const prevEl = observedNodesRef.current.get(index);
+        if (prevEl && prevEl !== el) {
+          observerRef.current?.unobserve(prevEl);
+          observedNodesRef.current.delete(index);
+        }
+        if (el) {
+          nodeIndexMapRef.current.set(el, index);
+          observedNodesRef.current.set(index, el);
+          observerRef.current?.observe(el);
+        }
+      };
+      refCallbacksRef.current.set(index, cb);
+    }
+    return cb;
+  };
 
   return (
     <div ref={containerRef} className={className}>
@@ -213,8 +231,8 @@ export function VirtualWindowList<T>({
         return (
           <div
             key={key}
-            ref={attachMeasureObserver(actualIndex)}
-            className={itemClassName}
+            ref={getMeasureRef(actualIndex)}
+            className={`[contain:layout_style] ${itemClassName}`.trim()}
           >
             {renderItem(item, actualIndex)}
           </div>

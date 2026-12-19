@@ -18,6 +18,10 @@ import {
   AlertCircle,
   Sparkles,
   Users,
+  Globe,
+  FlaskConical,
+  MessageSquare,
+  Send,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Modal } from '../../../components/ui/Modal';
@@ -43,11 +47,38 @@ import { supabase } from '../../../lib/supabase/client';
 import { toast } from 'react-toastify';
 import { useAuthStore } from '../../../stores/authStore';
 import { useNotificationStore } from '../../../stores/useNotificationStore';
+import { isCapacitorApp, isPWA } from '../../../lib/platform';
+import { logAudit } from '../../../lib/supabase/audit';
+import {
+  getAppEnvironment,
+  getEnvironmentMeta,
+  isDevelopmentEnv,
+} from '../../../lib/environment';
+
+const FEEDBACK_CATEGORIES = [
+  'Suggestion / Feature Idea',
+  'Bug Report',
+  'UI / Design Improvement',
+  'Performance / Speed',
+  'Notifications & Alerts',
+  'Other',
+] as const;
+
+type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 
 export const SystemInformation: React.FC = () => {
+  const appEnvironment = getAppEnvironment();
+  const isDevEnv = isDevelopmentEnv();
+  const envMeta = getEnvironmentMeta();
   const BUNDLED_VERSION = String(pkg.version || '0.0.0').replace(/^v/i, '');
-  const isNativePlatform = Capacitor.isNativePlatform();
+  const isNativePlatform = isCapacitorApp();
+  const isPwaApp = !isNativePlatform && isPWA();
   const runtimePlatform = Capacitor.getPlatform();
+  const runtimeEnvLabel = isNativePlatform
+    ? `Capacitor ${runtimePlatform || 'native'}`
+    : isPwaApp
+      ? 'PWA'
+      : 'Web';
 
   const [installedVersion, setInstalledVersion] =
     useState<string>(BUNDLED_VERSION);
@@ -69,6 +100,17 @@ export const SystemInformation: React.FC = () => {
   >(null);
   const [isReloadingCore, setIsReloadingCore] = useState<boolean>(false);
   const [isReleaseDetailsOpen, setIsReleaseDetailsOpen] = useState<boolean>(false);
+
+  // Feedback & Suggestions Modal (written directly to audit_logs)
+  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState<boolean>(false);
+  const [feedbackCategory, setFeedbackCategory] = useState<FeedbackCategory>(
+    FEEDBACK_CATEGORIES[0]
+  );
+  const [feedbackSubject, setFeedbackSubject] = useState<string>('');
+  const [feedbackMessage, setFeedbackMessage] = useState<string>('');
+  const [feedbackError, setFeedbackError] = useState<string>('');
+  const [isSubmittingFeedback, setIsSubmittingFeedback] =
+    useState<boolean>(false);
 
   // Storage and DB Gauges (Live from Supabase RPCs with safe defaults)
   const [totalDbBytes, setTotalDbBytes] = useState<number>(17.6 * 1024 * 1024);
@@ -293,6 +335,43 @@ export const SystemInformation: React.FC = () => {
     }
   };
 
+  const handleSubmitFeedback = async () => {
+    if (isSubmittingFeedback) return;
+    const trimmedSubject = feedbackSubject.trim();
+    const trimmedMessage = feedbackMessage.trim();
+
+    if (trimmedSubject.length < 3) {
+      setFeedbackError('Please enter a short subject (at least 3 characters).');
+      return;
+    }
+    if (trimmedMessage.length < 10) {
+      setFeedbackError(
+        'Please share a little more detail (at least 10 characters).'
+      );
+      return;
+    }
+
+    setFeedbackError('');
+    setIsSubmittingFeedback(true);
+    try {
+      const details = `Category: ${feedbackCategory} | Subject: ${trimmedSubject} | Message: ${trimmedMessage} | App: v${installedVersion} (${runtimeEnvLabel}) | Env: ${appEnvironment.toUpperCase()}`;
+      await logAudit(
+        'USER_FEEDBACK_SUBMITTED',
+        details,
+        feedbackCategory
+      );
+      setIsFeedbackModalOpen(false);
+      setFeedbackCategory(FEEDBACK_CATEGORIES[0]);
+      setFeedbackSubject('');
+      setFeedbackMessage('');
+      toast.success('Thank you! Your feedback has been saved to Audit Logs.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to submit feedback right now.');
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
+  };
+
   const dbUsagePercent = Math.min(100, (totalDbBytes / maxDbBytes) * 100);
   const storageUsagePercent = Math.min(
     100,
@@ -307,10 +386,38 @@ export const SystemInformation: React.FC = () => {
           System Information
         </h2>
         <p className="text-xs sm:text-sm text-slate-400 mt-1 font-medium">
-          Application specifications, live Supabase release updates, storage
-          health, and facility legal documentation.
+          Application specifications, live Supabase release updates, feedback,
+          and facility documentation.
         </p>
       </div>
+
+      {/* Development-Only Environment Notice (Hidden in Production) */}
+      {isDevEnv && (
+        <div
+          role="status"
+          className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 flex items-start gap-3 text-left"
+        >
+          <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+            <FlaskConical className="w-4 h-4" />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-xs font-heading font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                {envMeta.label}
+              </h3>
+              <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-mono font-bold uppercase">
+                {envMeta.shortLabel}
+              </span>
+            </div>
+            <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+              {envMeta.message}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {envMeta.detail}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Two-Column Balanced Layout Grid: 7 cols (Left) / 5 cols (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
@@ -381,14 +488,14 @@ export const SystemInformation: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between py-1.5 border-b border-(--border-color)">
-                <span className="text-slate-400 font-medium">Environment</span>
-                <span className="font-mono font-bold text-(--color-text) uppercase">
-                  {latestRelease?.environment ||
-                    import.meta.env.MODE ||
-                    'Production'}
-                </span>
-              </div>
+              {isDevEnv && (
+                <div className="flex items-center justify-between py-1.5 border-b border-(--border-color)">
+                  <span className="text-slate-400 font-medium">Environment</span>
+                  <span className="font-mono font-bold uppercase text-amber-600 dark:text-amber-400">
+                    {appEnvironment}
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center justify-between py-1.5 border-b border-(--border-color)">
                 <span className="text-slate-400 font-medium">Framework</span>
@@ -405,10 +512,15 @@ export const SystemInformation: React.FC = () => {
                       <Smartphone className="w-3.5 h-3.5 text-emerald-500" />
                       <span>Capacitor {runtimePlatform}</span>
                     </>
-                  ) : (
+                  ) : isPwaApp ? (
                     <>
                       <Monitor className="w-3.5 h-3.5 text-blue-500" />
-                      <span>Web / PWA</span>
+                      <span>Installed PWA</span>
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Web Browser</span>
                     </>
                   )}
                 </span>
@@ -504,7 +616,6 @@ export const SystemInformation: React.FC = () => {
               </div>
             )}
 
-            {/* Version Status Summary Banner */}
             {!isUpdateAvailable && (
               <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -521,7 +632,7 @@ export const SystemInformation: React.FC = () => {
 
             {/* Update & Action Buttons */}
             <div className="space-y-2.5">
-              {isUpdateAvailable && (
+              {isUpdateAvailable && !isPwaApp && (
                 <button
                   type="button"
                   onClick={handleUpdateToLatest}
@@ -541,22 +652,37 @@ export const SystemInformation: React.FC = () => {
                 </button>
               )}
 
-              {/* Install Android App Option */}
-              {hasValidDownloadUrl && latestRelease && (
+              {/* Restart now button: Web & PWA only (hidden on Capacitor native app) */}
+              {!isNativePlatform && isUpdateAvailable && (
                 <button
                   type="button"
-                  onClick={() =>
-                    triggerDirectDownload(
-                      latestRelease.downloadUrl,
-                      latestRelease.fileName
-                    )
-                  }
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-heading font-black tracking-widest uppercase transition-all cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                  onClick={() => void reloadPwaApp()}
+                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-heading font-black tracking-widest uppercase transition-all cursor-pointer shadow-md bg-(--color-primary) hover:bg-(--color-primary-hover) text-white"
                 >
-                  <Smartphone className="w-4 h-4" />
-                  <span>Download Android App</span>
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Restart now</span>
                 </button>
               )}
+
+              {/* Install Android App Option: Regular Web Browser only (hidden in PWA & Capacitor) */}
+              {!isPwaApp &&
+                !isNativePlatform &&
+                hasValidDownloadUrl &&
+                latestRelease && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerDirectDownload(
+                        latestRelease.downloadUrl,
+                        latestRelease.fileName
+                      )
+                    }
+                    className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-heading font-black tracking-widest uppercase transition-all cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                  >
+                    <Smartphone className="w-4 h-4" />
+                    <span>Download Android App</span>
+                  </button>
+                )}
 
               <button
                 type="button"
@@ -571,7 +697,7 @@ export const SystemInformation: React.FC = () => {
                 />
                 <span>
                   {isReloadingCore
-                    ? 'Checking for Updates...'
+                    ? 'Checking...'
                     : 'Check for Updates'}
                 </span>
               </button>
@@ -736,6 +862,30 @@ export const SystemInformation: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Feedback & Suggestions Card (Logs straight to Audit Logs) */}
+          <div className="bg-(--bg-card) border border-(--border-color) p-4 sm:p-5 rounded-2xl space-y-3">
+            <div>
+              <h3 className="text-sm font-heading tracking-widest uppercase text-(--color-text) flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-(--color-primary) shrink-0" />
+                <span>Feedback &amp; Suggestions</span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5 font-semibold">
+                Share ideas, report issues, or suggest improvements. Submissions are recorded directly in Audit Logs.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFeedbackError('');
+                setIsFeedbackModalOpen(true);
+              }}
+              className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-(--color-primary) hover:bg-(--color-primary-hover) text-white text-xs font-heading font-black uppercase tracking-widest transition-all cursor-pointer shadow-sm"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Write Feedback</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -821,6 +971,134 @@ export const SystemInformation: React.FC = () => {
             >
               Close
             </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Feedback & Suggestions Modal (Written to Audit Logs) */}
+      <Modal
+        isOpen={isFeedbackModalOpen}
+        onClose={() => {
+          if (!isSubmittingFeedback) setIsFeedbackModalOpen(false);
+        }}
+        title="Feedback & Suggestions"
+        className="w-full max-w-md"
+        footer={
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              disabled={isSubmittingFeedback}
+              onClick={() => setIsFeedbackModalOpen(false)}
+              className="flex-1 py-2.5 rounded-xl border border-(--border-color) bg-(--bg-page) text-slate-600 dark:text-slate-300 text-xs font-heading font-bold uppercase tracking-wider cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 transition-colors disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isSubmittingFeedback}
+              onClick={() => void handleSubmitFeedback()}
+              className="flex-1 py-2.5 rounded-xl bg-(--color-primary) hover:bg-(--color-primary-hover) text-white text-xs font-heading font-black uppercase tracking-wider cursor-pointer shadow-md inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>
+                {isSubmittingFeedback ? 'Submitting...' : 'Submit Feedback'}
+              </span>
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4 font-body text-left text-xs">
+          <div className="p-3 rounded-xl bg-(--bg-page) border border-(--border-color) text-[11px] text-slate-500 dark:text-slate-300 leading-snug">
+            Your feedback will be logged directly in <strong>Audit Logs</strong>{' '}
+            along with version <span className="font-mono font-bold">v{installedVersion}</span>{' '}
+            and platform <span className="font-mono font-bold">{runtimeEnvLabel}</span>
+            {isDevEnv ? (
+              <>
+                {' '}
+                (<span className="font-mono font-bold text-amber-600 dark:text-amber-400">DEVELOPMENT</span>)
+              </>
+            ) : null}
+            .
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="feedback-category-select"
+              className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+            >
+              Category
+            </label>
+            <select
+              id="feedback-category-select"
+              value={feedbackCategory}
+              onChange={(e) =>
+                setFeedbackCategory(e.target.value as FeedbackCategory)
+              }
+              className="w-full px-3 py-2.5 rounded-xl border border-(--border-color) bg-(--bg-page) text-(--color-text) text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-(--color-primary)"
+            >
+              {FEEDBACK_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="feedback-subject-input"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+              >
+                Subject *
+              </label>
+              <span className="text-[10px] font-mono text-slate-400">
+                {feedbackSubject.length}/80
+              </span>
+            </div>
+            <input
+              id="feedback-subject-input"
+              type="text"
+              maxLength={80}
+              value={feedbackSubject}
+              onChange={(e) => {
+                setFeedbackSubject(e.target.value.slice(0, 80));
+                if (feedbackError) setFeedbackError('');
+              }}
+              placeholder="e.g., Faster renewal reminder shortcut"
+              className="w-full px-3 py-2.5 rounded-xl border border-(--border-color) bg-(--bg-page) text-(--color-text) text-xs focus:outline-none focus:ring-2 focus:ring-(--color-primary)"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="feedback-message-textarea"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+              >
+                Suggestion / Details *
+              </label>
+              <span className="text-[10px] font-mono text-slate-400">
+                {feedbackMessage.length}/500
+              </span>
+            </div>
+            <textarea
+              id="feedback-message-textarea"
+              rows={4}
+              maxLength={500}
+              value={feedbackMessage}
+              onChange={(e) => {
+                setFeedbackMessage(e.target.value.slice(0, 500));
+                if (feedbackError) setFeedbackError('');
+              }}
+              placeholder="Tell us what would make your daily workflow easier or report any issue you noticed..."
+              className="w-full px-3 py-2.5 rounded-xl border border-(--border-color) bg-(--bg-page) text-(--color-text) text-xs resize-none focus:outline-none focus:ring-2 focus:ring-(--color-primary)"
+            />
+            {feedbackError && (
+              <p className="text-[11px] font-semibold text-rose-500">
+                {feedbackError}
+              </p>
+            )}
           </div>
         </div>
       </Modal>

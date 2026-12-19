@@ -40,6 +40,11 @@ import {
   getSynchronousInitialSettings,
   normalizeMemberFullName,
 } from '../memberService';
+import {
+  fetchMemberSignaturesFromSources,
+  readCachedMemberSignatures,
+} from '../../../lib/memberSignatures';
+import { MemberSignatureViewer } from './MemberSignatureViewer';
 import { sanitizeFilterValue } from '../../../lib/securityUtils';
 import type {
   Member,
@@ -512,49 +517,14 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     parent: string | null;
   } | null>(null);
   const [isLoadingSignatures, setIsLoadingSignatures] = useState<boolean>(false);
+  const [hasLoadedSignaturesOnce, setHasLoadedSignaturesOnce] = useState<boolean>(false);
 
-  // Caching helpers for digital signatures
+  // Caching helper backed by shared signature cache store
   const getCachedSignatures = (
-    memberId: string
-  ): { applicant: string | null; parent: string | null } | null => {
-    if (!memberId) return null;
-    try {
-      const raw = localStorage.getItem('palomar_member_signatures_cache_v1');
-      if (!raw) return null;
-      const cache = JSON.parse(raw);
-      const entry = cache[memberId] || cache[memberId.toLowerCase()];
-      if (entry) {
-        return {
-          applicant: entry.applicant ?? null,
-          parent: entry.parent ?? null,
-        };
-      }
-    } catch {}
-    return null;
-  };
-
-  const setCachedSignatures = (
     memberId: string,
-    applicant: string | null,
-    parent: string | null
-  ) => {
-    if (!memberId) return;
-    try {
-      const raw = localStorage.getItem('palomar_member_signatures_cache_v1');
-      const cache = raw ? JSON.parse(raw) : {};
-      cache[memberId] = {
-        applicant,
-        parent,
-        cached_at: new Date().toISOString(),
-      };
-      localStorage.setItem(
-        'palomar_member_signatures_cache_v1',
-        JSON.stringify(cache)
-      );
-    } catch (e) {
-      console.warn('Failed to cache member signatures:', e);
-    }
-  };
+    fallbackId?: string
+  ): { applicant: string | null; parent: string | null } | null =>
+    readCachedMemberSignatures([memberId, fallbackId]);
 
   // Supabase Async Collections State
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
@@ -726,13 +696,14 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     setNotes(member.notes || '');
     setIsEditing(false);
     setShowSignatures(false);
+    setHasLoadedSignaturesOnce(false);
     setSignaturesData(
       member.applicant_signature || (member as any).parent_signature
         ? {
             applicant: member.applicant_signature || null,
             parent: (member as any).parent_signature || null,
           }
-        : getCachedSignatures(member.member_id || member.id)
+        : getCachedSignatures(member.member_id, member.id)
     );
   }, [member]);
 
@@ -1080,18 +1051,18 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       return;
     }
 
-    // 1. Check if already loaded in component state
-    if (signaturesData) {
+    // 1. Check if already loaded with at least one signature in component state
+    if (signaturesData?.applicant || signaturesData?.parent) {
       setShowSignatures(true);
+      setHasLoadedSignaturesOnce(true);
       return;
     }
 
-    // 2. Check local storage cache
-    const cached = getCachedSignatures(
-      localMember.member_id || localMember.id
-    );
-    if (cached) {
+    // 2. Check shared local storage cache
+    const cached = getCachedSignatures(localMember.member_id, localMember.id);
+    if (cached?.applicant || cached?.parent) {
       setSignaturesData(cached);
+      setHasLoadedSignaturesOnce(true);
       setShowSignatures(true);
       return;
     }
@@ -1105,90 +1076,35 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       return;
     }
 
-    // 4. On-demand fetch from Supabase
+    // 4. Shared on-demand fetch from Supabase
     setIsLoadingSignatures(true);
     try {
-      const safeId = sanitizeFilterValue(localMember.id);
-      const safeMemberId = sanitizeFilterValue(localMember.member_id);
-      const orFilter = [
-        safeId && `id.eq.${safeId}`,
-        safeMemberId && `member_id.eq.${safeMemberId}`,
-      ]
-        .filter(Boolean)
-        .join(',');
+      const result = await fetchMemberSignaturesFromSources(localMember, {
+        backfillMemberRow: isAdmin || !hasActiveSubscription,
+      });
 
-      const { data, error } = orFilter
-        ? await supabase
-            .from('members')
-            .select(
-              'applicant_signature, parent_signature, parent_name, parent_relationship, parent_phone, parent_email, consent_date'
-            )
-            .or(orFilter)
-            .maybeSingle()
-        : { data: null, error: null };
-
-      if (error) throw error;
-
-      let applicant = data?.applicant_signature || null;
-      let parent = data?.parent_signature || null;
-
-      // Fallback: check online_registrations if member row lacked signatures
-      if (!applicant && !parent && localMember.phone) {
-        const { data: regData } = await supabase
-          .from('online_registrations')
-          .select(
-            'applicant_signature, parent_signature, parent_name, parent_relationship, parent_phone, parent_email, consent_date'
-          )
-          .eq('phone', localMember.phone)
-          .order('submitted_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (
-          regData &&
-          (regData.applicant_signature || regData.parent_signature)
-        ) {
-          applicant = regData.applicant_signature || null;
-          parent = regData.parent_signature || null;
-
-          if (isAdmin || !hasActiveSubscription) {
-            await supabase
-              .from('members')
-              .update({
-                applicant_signature: applicant,
-                parent_signature: parent,
-                parent_name: localMember.parent_name || regData.parent_name,
-                parent_phone: localMember.parent_phone || regData.parent_phone,
-                parent_relationship:
-                  localMember.parent_relationship || regData.parent_relationship,
-                parent_email: localMember.parent_email || regData.parent_email,
-                consent_date: localMember.consent_date || regData.consent_date,
-              })
-              .eq('id', localMember.id);
-          }
-        }
+      if (result.error && !result.foundAny) {
+        toast.error('Failed to load signatures: ' + result.error);
+        return;
       }
 
-      setSignaturesData({ applicant, parent });
-      setCachedSignatures(
-        localMember.member_id || localMember.id,
-        applicant,
-        parent
-      );
+      setSignaturesData({
+        applicant: result.data.applicant,
+        parent: result.data.parent,
+      });
+      setHasLoadedSignaturesOnce(true);
 
-      if (data) {
-        setLocalMember((prev: any) => ({
-          ...prev,
-          parent_name: prev.parent_name || data.parent_name,
-          parent_relationship:
-            prev.parent_relationship || data.parent_relationship,
-          parent_phone: prev.parent_phone || data.parent_phone,
-          parent_email: prev.parent_email || data.parent_email,
-          consent_date: prev.consent_date || data.consent_date,
-          applicant_signature: applicant,
-          parent_signature: parent,
-        }));
-      }
+      setLocalMember((prev: any) => ({
+        ...prev,
+        parent_name: prev.parent_name || result.data.parent_name,
+        parent_relationship:
+          prev.parent_relationship || result.data.parent_relationship,
+        parent_phone: prev.parent_phone || result.data.parent_phone,
+        parent_email: prev.parent_email || result.data.parent_email,
+        consent_date: prev.consent_date || result.data.consent_date,
+        applicant_signature: result.data.applicant,
+        parent_signature: result.data.parent,
+      }));
 
       setShowSignatures(true);
     } catch (err: any) {
@@ -2547,90 +2463,19 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
 {/* Digital Signatures Indicator & On-Demand Loader */}
                   <div className="pt-2 border-t border-(--border-color) space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-slate-400 font-bold flex items-center gap-1.5">
-                        <FileSignature className="w-3.5 h-3.5 text-blue-500" />
-                        Digital Signatures
-                      </span>
-                      <button
-                        type="button"
-                        disabled={isLoadingSignatures}
-                        onClick={handleToggleSignatures}
-                        className={`px-3 py-1.5 border rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
-                          isLoadingSignatures
-                            ? 'bg-slate-500/10 text-slate-400 border-(--border-color) cursor-wait'
-                            : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/20 cursor-pointer'
-                        }`}
-                      >
-                        {isLoadingSignatures ? (
-                          <>
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            <span>Loading...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>
-                              {showSignatures
-                                ? 'Hide Signatures'
-                                : 'View Signatures'}
-                            </span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {showSignatures && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 animate-fade-in">
-                        <div>
-                          <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1 flex items-center gap-1">
-                            <FileSignature className="w-3.5 h-3.5 text-blue-500" />{' '}
-                            Applicant Signature
-                          </span>
-                          {signaturesData?.applicant ||
-                          extMember.applicant_signature ? (
-                            <div className="p-2 bg-white rounded-xl border border-slate-300 h-20 flex items-center justify-center">
-                              <img
-                                src={
-                                  signaturesData?.applicant ||
-                                  extMember.applicant_signature
-                                }
-                                alt="Applicant Signature"
-                                className="max-h-full max-w-full object-contain"
-                              />
-                            </div>
-                          ) : (
-                            <div className="p-3 bg-(--bg-card) rounded-xl border border-(--border-color) text-xs text-slate-400 italic text-center">
-                              No e-signature attached
-                            </div>
-                          )}
-                        </div>
-
-                        <div>
-                          <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1 flex items-center gap-1">
-                            <FileSignature className="w-3.5 h-3.5 text-amber-500" />{' '}
-                            Parent Signature
-                          </span>
-                          {signaturesData?.parent ||
-                          extMember.parent_signature ? (
-                            <div className="p-2 bg-white rounded-xl border border-slate-300 h-20 flex items-center justify-center">
-                              <img
-                                src={
-                                  signaturesData?.parent ||
-                                  extMember.parent_signature
-                                }
-                                alt="Parent Signature"
-                                className="max-h-full max-w-full object-contain"
-                              />
-                            </div>
-                          ) : (
-                            <div className="p-3 bg-(--bg-card) rounded-xl border border-(--border-color) text-xs text-slate-400 italic text-center">
-                              No e-signature attached
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
+                    <MemberSignatureViewer
+                      applicantSignature={
+                        signaturesData?.applicant ||
+                        extMember.applicant_signature
+                      }
+                      parentSignature={
+                        signaturesData?.parent || extMember.parent_signature
+                      }
+                      isExpanded={showSignatures}
+                      isLoading={isLoadingSignatures}
+                      hasLoadedOnce={hasLoadedSignaturesOnce}
+                      onToggle={handleToggleSignatures}
+                    />
                   </div>
                 </div>
               )}
@@ -3748,24 +3593,8 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           isOpen={isEditConfirmModalOpen}
           onClose={() => setIsEditConfirmModalOpen(false)}
           title="CONFIRM PROFILE UPDATE"
-        >
-          <div className="space-y-4 text-left font-body">
-            <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-700 dark:text-amber-300 text-xs space-y-1">
-              <p className="font-bold flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
-                <span>Active Subscription Warning</span>
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                <strong>{localMember.full_name}</strong> currently holds an active subscription contract (
-                <strong>{activeContract?.plan_name || 'Active Membership'}</strong>). Updating this member's details will immediately apply to their account records.
-              </p>
-            </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-              Are you sure you want to proceed with saving changes to this profile?
-            </p>
-
-            <div className="flex gap-3 justify-end pt-2 border-t border-(--border-color)">
+          footer={
+            <div className="flex gap-3 justify-end">
               <button
                 type="button"
                 onClick={() => setIsEditConfirmModalOpen(false)}
@@ -3782,6 +3611,23 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 <span>Confirm &amp; Save Changes</span>
               </button>
             </div>
+          }
+        >
+          <div className="space-y-4 text-left font-body">
+            <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-700 dark:text-amber-300 text-xs space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+                <span>Active Subscription Warning</span>
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <strong>{localMember.full_name}</strong> currently holds an active subscription contract (
+                <strong>{activeContract?.plan_name || 'Active Membership'}</strong>). Updating this member's details will immediately apply to their account records.
+              </p>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+              Are you sure you want to proceed with saving changes to this profile?
+            </p>
           </div>
         </Modal>
 

@@ -418,6 +418,7 @@ const currentDateFormatted = format(new Date(), 'EEEE, MMMM dd, yyyy');
             <MembershipOverviewSection
               metrics={metrics}
               expiringMembers={expiringSoonList}
+              isOffline={isOffline}
               onRenewMember={(member) => {
                 navigate(
                   `/members/list?renewMemberId=${encodeURIComponent(member.member_id)}&memberName=${encodeURIComponent(member.full_name)}`,

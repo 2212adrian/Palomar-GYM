@@ -28,6 +28,8 @@ import {
   UserCheck,
   UserX,
   Wallet,
+  RotateCcw,
+  MessageSquare,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -264,6 +266,10 @@ export const AuditLogs: React.FC = () => {
       return 'Created System Backup';
     if (act.includes('RESTORE_DATABASE') || act.includes('RESTORE_BACKUP'))
       return 'Restored System Backup';
+    if (act.includes('VERSION_REVERTED')) return 'Reverted App Version';
+    if (act.includes('VERSION_RESTORED')) return 'Restored App Version';
+    if (act.includes('USER_FEEDBACK_SUBMITTED') || act.includes('FEEDBACK_SUBMITTED'))
+      return 'Submitted User Feedback';
     if (act.includes('LOGIN') || act.includes('SIGN_IN'))
       return 'User Logged In';
     if (act.includes('LOGOUT') || act.includes('SIGN_OUT'))
@@ -358,7 +364,10 @@ export const AuditLogs: React.FC = () => {
       act.includes('logout') ||
       act.includes('password') ||
       act.includes('setting') ||
-      act.includes('system')
+      act.includes('system') ||
+      act.includes('version') ||
+      act.includes('revert') ||
+      act.includes('feedback')
     ) {
       return 'settings';
     }
@@ -394,6 +403,7 @@ export const AuditLogs: React.FC = () => {
       act.includes('SAVE') ||
       act.includes('RESOLVED') ||
       act.includes('RESTORED') ||
+      act.includes('REVERTED') ||
       act.includes('EXTENDED')
     ) {
       return 'warning';
@@ -448,6 +458,10 @@ export const AuditLogs: React.FC = () => {
       return <User className={`${style} text-blue-400`} />;
     if (act.includes('BACKUP') || act.includes('SNAPSHOT'))
       return <Database className={`${style} text-amber-500`} />;
+    if (act.includes('VERSION_REVERTED'))
+      return <RotateCcw className={`${style} text-amber-500`} />;
+    if (act.includes('FEEDBACK'))
+      return <MessageSquare className={`${style} text-blue-500`} />;
     if (act.includes('RESTORE'))
       return <RefreshCw className={`${style} text-red-500`} />;
     if (act.includes('LOGIN'))
